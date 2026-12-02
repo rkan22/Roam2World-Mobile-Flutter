@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_state.dart';
+import '../../design_system/components/b2b_sim_icon.dart';
+import '../../design_system/components/b2b_surface.dart';
 import 'sim_stock_repository.dart';
 
 class SimStockScreen extends StatefulWidget {
@@ -187,6 +189,7 @@ class _SimStockScreenState extends State<SimStockScreen> {
             DropdownButtonFormField<String>(
               key: ValueKey('provider-$_provider'),
               initialValue: _provider,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Operator'),
               items: [
                 for (final provider in providers)
@@ -205,6 +208,7 @@ class _SimStockScreenState extends State<SimStockScreen> {
             DropdownButtonFormField<String>(
               key: ValueKey('status-$_status'),
               initialValue: _status,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Status'),
               items: [
                 for (final status in [
@@ -229,13 +233,15 @@ class _SimStockScreenState extends State<SimStockScreen> {
             Text('${filtered.length} SIM cards'),
 
             for (final item in filtered)
-              Card(
+              B2BSurface(
+                padding: EdgeInsets.zero,
                 child: ListTile(
-                  leading: const Icon(
-                    Icons.sim_card_outlined,
-                    color: Color(0xFF03A9F4),
+                  leading: const B2BSimIcon(physical: true),
+                  title: Text(
+                    item.iccid,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  title: Text(item.iccid),
                   subtitle: Text(
                     '${_brand(item.provider)}'
                     ' • ${item.status}',

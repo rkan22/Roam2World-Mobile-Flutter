@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/auth/auth_state.dart';
+import '../../core/currency/currency_controller.dart';
+import '../../shared/widgets/currency_switcher_button.dart';
 import '../../core/theme/app_colors.dart';
 import '../../design_system/components/b2b_metric_card.dart';
 import '../../design_system/components/b2b_surface.dart';
@@ -27,6 +30,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
   final _dashboardRepository = DashboardRepository();
   final _ordersRepository = OrdersRepository();
 
+  final _revision = AuthState.instance.sessionRevision;
+  DateTimeRange? _range;
+  int _reportedCount = 0;
+
+  bool get _valid =>
+      mounted &&
+      AuthState.instance.isAuthenticated &&
+      AuthState.instance.sessionRevision == _revision;
+
   DashboardData? _dashboard;
   List<MobileOrderSummary> _orders = const [];
   bool _loading = true;
@@ -35,10 +47,67 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   void initState() {
     super.initState();
+    AuthState.instance.addListener(_sessionChanged);
+    CurrencyController.instance.addListener(_currencyChanged);
+    CurrencyController.instance.initialize();
     _load();
   }
 
+  void _currencyChanged() {
+    if (_valid) setState(() {});
+  }
+
+  void _sessionChanged() {
+    if (mounted && !_valid) {
+      setState(() {
+        _dashboard = null;
+        _orders = const [];
+        _loading = false;
+        _error = 'Session expired.';
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    AuthState.instance.removeListener(_sessionChanged);
+    CurrencyController.instance.removeListener(_currencyChanged);
+    super.dispose();
+  }
+
+  Future<void> _selectDateRange() async {
+    final now = DateTime.now();
+
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      initialDateRange: _range,
+    );
+
+    if (!_valid || selected == null) return;
+    setState(() => _range = selected);
+  }
+
+  List<MobileOrderSummary> get _filteredOrders {
+    final range = _range;
+    if (range == null) return _orders;
+
+    final end = DateTime(range.end.year, range.end.month, range.end.day + 1);
+
+    return _orders
+        .where((order) {
+          final date = order.createdAt?.toLocal();
+
+          return date != null &&
+              !date.isBefore(range.start) &&
+              date.isBefore(end);
+        })
+        .toList(growable: false);
+  }
+
   Future<void> _load({bool forceRefresh = false}) async {
+    if (!_valid) return;
     setState(() {
       _loading = _dashboard == null;
       _error = null;
@@ -48,22 +117,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _dashboardRepository.fetchDashboard(forceRefresh: forceRefresh),
         _ordersRepository.fetchOrders(),
       ]);
-      if (!mounted) return;
+      if (!_valid) return;
       setState(() {
         _dashboard = results[0] as DashboardData;
-        _orders = (results[1] as OrderHistory).orders;
+        final history = results[1] as OrderHistory;
+        _orders = history.orders;
+        _reportedCount = history.count;
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (_valid) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Reports could not be loaded.');
+      if (_valid) setState(() => _error = 'Reports could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (_valid) setState(() => _loading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_valid) {
+      return const Scaffold(body: Center(child: Text('Session expired.')));
+    }
+
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
@@ -78,7 +153,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             children: [
               _Header(
-                onBack: () => context.pop(),
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/dashboard'),
                 onRefresh: () => _load(forceRefresh: true),
               ),
               const SizedBox(height: B2BSpacing.lg),
@@ -101,38 +177,103 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   List<Widget> _content(DashboardData data) {
-    final completed = _orders
+    final selected = _filteredOrders;
+    final completed = selected
         .where((order) => _isCompleted(order.status))
         .toList(growable: false);
-    final completedRevenue = completed.fold<double>(
-      0,
-      (sum, order) => sum + order.amount,
-    );
-    final averageOrder = completed.isEmpty
-        ? 0
-        : completedRevenue / completed.length;
-    final daily = _dailyRevenue(completed);
-    final packages = _topPackages(completed);
+
+    final currencies = completed
+        .map((order) => order.currency.trim().toUpperCase())
+        .toSet();
+
+    final comparable =
+        completed.isNotEmpty &&
+        currencies.length == 1 &&
+        completed.every((order) => order.amount.isFinite);
+
+    final sourceCurrency = comparable ? currencies.single : data.currency;
+
+    final completedRevenue = comparable
+        ? completed.fold<double>(0, (sum, order) => sum + order.amount)
+        : 0.0;
+
+    final averageOrder = comparable ? completedRevenue / completed.length : 0.0;
+
+    final daily = comparable ? _dailyRevenue(completed) : <_DailyRevenue>[];
+
+    final packages = comparable
+        ? _topPackages(completed)
+        : <_PackagePerformance>[];
+
+    final partial = _reportedCount > _orders.length;
+
+    String money(double amount, String currency) =>
+        CurrencyController.instance.format(amount, fromCurrency: currency);
 
     return [
       _ReportSummary(
         currency: data.currency,
         monthlySales: data.monthlySales,
         todaySales: data.todaySales,
-        completedOrders: completed.length,
+        completedOrders: _orders
+            .where((order) => _isCompleted(order.status))
+            .length,
       ),
-      const SizedBox(height: B2BSpacing.lg),
+      const SizedBox(height: 20),
+      B2BSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Order history period',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _selectDateRange,
+              icon: const Icon(Icons.date_range_rounded),
+              label: Text(
+                _range == null
+                    ? 'All loaded records'
+                    : '${_range!.start.toIso8601String().substring(0, 10)}'
+                          ' - '
+                          '${_range!.end.toIso8601String().substring(0, 10)}',
+              ),
+            ),
+            if (_range != null)
+              TextButton(
+                onPressed: () => setState(() => _range = null),
+                child: const Text('Clear date filter'),
+              ),
+            Text(
+              partial
+                  ? 'Partial history: ${_orders.length} of '
+                        '$_reportedCount records loaded.'
+                  : '${_orders.length} order records loaded.',
+            ),
+            const Text(
+              'Filtered figures cover loaded orders only. '
+              'Dashboard sales above are not date-filtered.',
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
       ReportsKpiLayout(
         children: [
           B2BMetricCard(
-            label: 'Monthly sales',
-            value: '${data.currency} ${data.monthlySales.toStringAsFixed(2)}',
+            label: 'Loaded completed sales',
+            value: comparable
+                ? money(completedRevenue, sourceCurrency)
+                : completed.isEmpty
+                ? 'No orders'
+                : 'Mixed / invalid amounts',
             icon: Icons.show_chart_rounded,
           ),
           B2BMetricCard(
-            label: 'Today sales',
-            value: '${data.currency} ${data.todaySales.toStringAsFixed(2)}',
-            icon: Icons.today_rounded,
+            label: 'Loaded orders',
+            value: '${selected.length}',
+            icon: Icons.receipt_long_rounded,
           ),
           B2BMetricCard(
             label: 'Completed orders',
@@ -141,19 +282,62 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           B2BMetricCard(
             label: 'Average order',
-            value: '${data.currency} ${averageOrder.toStringAsFixed(2)}',
-            icon: Icons.receipt_long_rounded,
+            value: comparable
+                ? money(averageOrder, sourceCurrency)
+                : 'Unavailable',
+            icon: Icons.analytics_outlined,
           ),
         ],
       ),
       const SizedBox(height: B2BSpacing.xl),
-      ReportsInsightsLayout(
-        primary: _RevenuePanel(daily: daily),
-        secondary: _PackagesPanel(
-          packages: packages,
-          completedOrders: completed.length,
-          currency: data.currency,
+      if (comparable)
+        ReportsInsightsLayout(
+          primary: _RevenuePanel(daily: daily),
+          secondary: _PackagesPanel(
+            packages: packages,
+            completedOrders: completed.length,
+            currency: sourceCurrency,
+          ),
         ),
+      if (!comparable && completed.isNotEmpty)
+        const Text(
+          'Revenue aggregation unavailable for mixed currencies '
+          'or invalid amounts.',
+        ),
+      const SizedBox(height: 20),
+      Text('Recent Orders', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 12),
+      B2BSurface(
+        padding: EdgeInsets.zero,
+        child: selected.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(20),
+                child: Text('No loaded orders in this period.'),
+              )
+            : Column(
+                children: [
+                  for (final order
+                      in (selected.toList()..sort(
+                            (a, b) => (b.createdAt ?? DateTime(1970)).compareTo(
+                              a.createdAt ?? DateTime(1970),
+                            ),
+                          ))
+                          .take(10))
+                    ListTile(
+                      title: Text(
+                        order.packageName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text('${order.orderNumber} • ${order.status}'),
+                      trailing: Text(
+                        order.amount.isFinite
+                            ? money(order.amount, order.currency)
+                            : 'Unavailable',
+                      ),
+                    ),
+                ],
+              ),
       ),
       const SizedBox(height: B2BSpacing.xl),
       _PortfolioCard(
@@ -195,6 +379,7 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        const CurrencySwitcherButton(),
         IconButton.filledTonal(
           onPressed: onRefresh,
           icon: const Icon(Icons.refresh_rounded),
@@ -290,7 +475,7 @@ class _ReportSummary extends StatelessWidget {
               Expanded(
                 child: _HeroStat(
                   label: 'Tamamlanan',
-                  value: '$completedOrders sipariş',
+                  value: '$completedOrders loaded',
                 ),
               ),
             ],
@@ -348,7 +533,10 @@ class _RevenuePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle(title: 'Revenue trend', caption: 'Last 7 days'),
+        const _SectionTitle(
+          title: 'Revenue trend',
+          caption: 'Last 7 days · loaded orders',
+        ),
         const SizedBox(height: B2BSpacing.md),
         B2BSurface(
           child: SizedBox(
