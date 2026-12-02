@@ -28,17 +28,18 @@ class PackagesScreen extends StatefulWidget {
 class _PackagesScreenState extends State<PackagesScreen> {
   final _repository = PackagesRepository();
   final _searchController = TextEditingController();
-  final _operators = const [
-    ('All Operators', ''),
-    ('Vodafone', 'vodafone'),
-    ('Orange Europe', 'worldmove'),
-    ('Orange World', 'orange-world'),
-    ('KPN Europe', 'kpn'),
-    ('T.T Turkey', 'turkey'),
-    ('Orange Big Data', 'flexnet'),
-    ('Orange Balkans', 'orange-balkans'),
-    ('Manual Fulfillment', 'manual'),
-  ];
+  List<(String, String)> get _operators {
+    final labels = <String, String>{};
+    for (final package in _packages) {
+      final key = package.operatorKey;
+      if (key.isEmpty) continue;
+      labels.putIfAbsent(key, () => package.displayProvider.trim().isEmpty
+          ? key : package.displayProvider.trim());
+    }
+    final entries = labels.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    return [('All Operators', ''), for (final entry in entries) (entry.value, entry.key)];
+  }
 
   Timer? _searchTimer;
   List<MobilePackage> _packages = const [];
@@ -216,7 +217,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           onRefresh: () => _load(forceRefresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
             children: [
               if (_showingStaleData) ...[
                 const _StaleDataBanner(),
@@ -260,6 +261,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 onFiltersPressed: _showCatalogFilters,
                 onClearAll: _clearFilters,
               ),
+              const SizedBox(height: 12),
+              _quickFilters(),
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -309,6 +312,47 @@ class _PackagesScreenState extends State<PackagesScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _quickFilters() {
+    final operators = _operators;
+    final selectedOperator = operators.any((item) => item.$2 == _filters.operatorKey)
+        ? _filters.operatorKey : '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: '', label: Text('All')),
+            ButtonSegment(value: 'esim', label: Text('eSIM')),
+            ButtonSegment(value: 'simcard', label: Text('SIM')),
+          ],
+          selected: {_filters.packageType},
+          showSelectedIcon: false,
+          onSelectionChanged: (values) => setState(() {
+            _filters = _filters.copyWith(packageType: values.first);
+          }),
+        ),
+        const SizedBox(height: 10),
+        InputDecorator(
+          decoration: const InputDecoration(labelText: 'Operator'),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: selectedOperator,
+              isExpanded: true,
+              isDense: true,
+              items: [
+                for (final item in operators)
+                  DropdownMenuItem(value: item.$2, child: Text(item.$1, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (value) => setState(() {
+                _filters = _filters.copyWith(operatorKey: value ?? '');
+              }),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
