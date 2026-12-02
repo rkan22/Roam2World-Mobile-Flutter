@@ -10,6 +10,9 @@ class AuthState extends ChangeNotifier {
   AuthStatus _status = AuthStatus.unknown;
 
   AuthStatus get status => _status;
+
+  int _sessionRevision = 0;
+  int get sessionRevision => _sessionRevision;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
 
   void initialize({required bool hasSession}) {
@@ -23,7 +26,8 @@ class AuthState extends ChangeNotifier {
   void sessionExpired() => _setStatus(AuthStatus.expired);
 
   void _setStatus(AuthStatus value) {
-    if (_status == value) return;
+    if (_status == value && value != AuthStatus.authenticated) return;
+    _sessionRevision++;
     _status = value;
     notifyListeners();
   }

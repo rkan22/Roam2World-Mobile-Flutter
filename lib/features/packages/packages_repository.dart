@@ -3,15 +3,19 @@ import 'package:flutter/foundation.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
 import '../../core/cache/timed_cache.dart';
+import '../../core/auth/auth_state.dart';
+import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
 
 class PackagesRepository {
-  PackagesRepository({ApiClient? apiClient})
-    : _apiClient = apiClient ?? ApiClient();
+  PackagesRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
+    : _apiClient = apiClient ?? ApiClient(),
+      _tokenStorage = tokenStorage ?? TokenStorage();
 
   static final Map<String, TimedCache<PackageCatalog>> _caches = {};
   static final ValueNotifier<int> catalogRevision = ValueNotifier<int>(0);
   final ApiClient _apiClient;
+  final TokenStorage _tokenStorage;
   bool lastFetchUsedStale = false;
 
   Future<PackageCatalog> fetchPackages({
@@ -22,20 +26,36 @@ class PackagesRepository {
     bool forceRefresh = false,
   }) async {
     lastFetchUsedStale = false;
+    final sessionRevision = AuthState.instance.sessionRevision;
+
+    void ensureCurrentSession() {
+      if (AuthState.instance.sessionRevision != sessionRevision) {
+        throw StateError('Catalog session changed.');
+      }
+    }
+
     final normalizedSearch = search?.trim() ?? '';
     final normalizedDestination = destination?.trim() ?? '';
     final normalizedType = packageType?.trim() ?? '';
+    final profile = await _tokenStorage.readProfile();
+    ensureCurrentSession();
+    final userId = profile?['user_id']?.toString() ?? '';
+    final role = profile?['role']?.toString() ?? '';
+    final accountScope = '$userId|$role';
     final cacheKey = [
+      accountScope,
       normalizedSearch.toLowerCase(),
       normalizedDestination.toLowerCase(),
       normalizedType.toLowerCase(),
       limit.toString(),
     ].join('|');
 
-    final cache = _caches.putIfAbsent(
-      cacheKey,
-      () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
-    );
+    final cache = userId.isEmpty || role.isEmpty
+        ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3))
+        : _caches.putIfAbsent(
+            cacheKey,
+            () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
+          );
     if (!forceRefresh) {
       final cached = cache.value;
       if (cached != null) return cached;
@@ -154,9 +174,11 @@ class PackagesRepository {
           });
 
       final catalog = PackageCatalog(packages: filtered, hasMore: hasMore);
+      ensureCurrentSession();
       cache.set(catalog);
       return catalog;
     } catch (_) {
+      ensureCurrentSession();
       final stale = cache.staleValue;
       if (stale != null) {
         lastFetchUsedStale = true;
@@ -259,12 +281,15 @@ class PackagesRepository {
         },
       );
       final pricedById = <String, MobilePackage>{
-        for (final item in pricedBatch) item.id: item,
+        for (final item in pricedBatch) '${item.provider}|${item.id}': item,
       };
       // Keep unpriced packages visible, but zero their customer price so the
       // UI renders Contact Admin instead of leaking provider cost.
       return batch
-          .map((item) => pricedById[item.id] ?? item.withPrice(0))
+          .map(
+            (item) =>
+                pricedById['${item.provider}|${item.id}'] ?? item.withPrice(0),
+          )
           .toList(growable: false);
     } catch (_) {
       return batch.map((item) => item.withPrice(0)).toList(growable: false);

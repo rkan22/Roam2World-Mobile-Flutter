@@ -3,6 +3,7 @@ import '../../core/api/api_endpoints.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/storage/token_storage.dart';
 import '../../core/notifications/push_notification_service.dart';
+import '../packages/packages_repository.dart';
 import 'auth_session.dart';
 
 class AuthRepository {
@@ -36,6 +37,7 @@ class AuthRepository {
       refreshToken: session.refreshToken,
     );
     await _tokenStorage.saveProfile(session.toStoredProfile());
+    PackagesRepository().invalidateCache();
     AuthState.instance.signedIn();
     await PushNotificationService.instance.enableForAuthenticatedUser();
     return session;
@@ -60,6 +62,7 @@ class AuthRepository {
       }
     } finally {
       await _tokenStorage.clear();
+      PackagesRepository().invalidateCache();
       AuthState.instance.signedOut();
     }
   }

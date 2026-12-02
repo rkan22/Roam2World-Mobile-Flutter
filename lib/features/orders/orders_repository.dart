@@ -158,6 +158,8 @@ class OrdersRepository {
               ? package.packageType
               : package.destinationKey,
           'package_id': package.id,
+          if (package.provider.trim().toLowerCase() == 'cxtravel')
+            'provider': 'cxtravel',
           'quantity': 1,
           'customer_first_name': firstName.trim(),
           'customer_last_name': lastName.trim(),
@@ -186,6 +188,7 @@ class OrdersRepository {
     String? simNumber,
   }) {
     return [
+      package.provider.trim().toLowerCase(),
       package.id,
       package.packageType,
       firstName.trim().toLowerCase(),
