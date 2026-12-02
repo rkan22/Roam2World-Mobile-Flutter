@@ -31,12 +31,16 @@ class _PackagesScreenState extends State<PackagesScreen> {
   final _operators = const [
     ('All Operators', ''),
     ('Vodafone', 'vodafone'),
-    ('Orange Europe', 'worldmove'),
+    ('Pluscell Lite', 'worldmove'),
     ('Orange World', 'orange-world'),
-    ('KPN Europe', 'kpn'),
-    ('T.T Turkey', 'turkey'),
+    ('KPN', 'kpn'),
+    ('Turkcell', 'turkey'),
     ('Orange Big Data', 'flexnet'),
     ('Orange Balkans', 'orange-balkans'),
+    ('Pluscell', 'pluscell'),
+    ('Llamaya', 'llamaya'),
+    ('Movistar', 'movistar'),
+    ('MasOrange', 'masorange'),
     ('Manual Fulfillment', 'manual'),
   ];
 
@@ -465,9 +469,9 @@ class _OperatorPlanCard extends StatelessWidget {
               Text(
                 package.isPriceAvailable
                     ? CurrencyController.instance.format(
-                          package.price,
-                          fromCurrency: package.currency,
-                        )
+                        package.price,
+                        fromCurrency: package.currency,
+                      )
                     : 'Contact Admin',
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: package.isPriceAvailable
@@ -524,9 +528,9 @@ class _OperatorPlanCard extends StatelessWidget {
                       label: 'Price',
                       value: package.isPriceAvailable
                           ? CurrencyController.instance.format(
-                          package.price,
-                          fromCurrency: package.currency,
-                        )
+                              package.price,
+                              fromCurrency: package.currency,
+                            )
                           : 'Request',
                     ),
                   ),

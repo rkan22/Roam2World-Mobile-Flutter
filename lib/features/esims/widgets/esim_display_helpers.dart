@@ -8,12 +8,19 @@ String esimDisplayPackageName(String rawName) {
   if (name.isEmpty) return 'eSIM package';
 
   const providerPrefixes = <String>[
+    'Pluscell Lite',
+    'Pluscell',
+    'Turkcell',
+    'Llamaya',
+    'Lyca Spain',
+    'MasOrange',
     'Orange Big Data',
     'Orange Balkans',
     'Orange Europe',
     'Orange World',
     'T.T Turkey',
     'KPN Europe',
+    'KPN',
     'Roam2World',
     'Worldmove',
     'Vodafone',

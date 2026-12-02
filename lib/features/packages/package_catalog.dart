@@ -336,6 +336,11 @@ class MobilePackage {
     if (p == 'manual') return 'manual';
 
     if (label.contains('movistar')) return 'movistar';
+    if (label == 'pluscell lite') return 'worldmove';
+    if (label == 'pluscell' || p == 'tsim') return 'pluscell';
+    if (label == 'llamaya') return 'llamaya';
+    if (label == 'masorange') return 'masorange';
+    if (label == 'turkcell') return 'turkey';
     if (label.contains('kpn')) return 'kpn';
     if (label.contains('orange') && label.contains('europe')) {
       return 'worldmove';
@@ -381,16 +386,16 @@ class MobilePackage {
     if (p == 'worldmove') {
       final code = wmCode.isNotEmpty ? wmCode : identity.toUpperCase();
       final operator = code.startsWith('WM-EU-B-')
-          ? 'KPN Europe'
+          ? 'KPN'
           : code.startsWith('WM-TR-')
-          ? 'Turkey'
+          ? 'Turkcell'
           : code.startsWith('WM-E-J1-WLD-')
           ? 'Orange World'
           : code.startsWith('WM-E-J1-VDFES-')
           ? 'Vodafone'
           : code.startsWith('WM-E-J1-O-')
-          ? 'Orange Europe'
-          : 'Worldmove';
+          ? 'Pluscell Lite'
+          : 'Pluscell Lite';
       return suffix.isEmpty ? fallbackName : '$operator $suffix';
     }
     if (p == 'tgt') {
@@ -412,12 +417,12 @@ class MobilePackage {
   ) {
     if (_text(j, ['provider']).toLowerCase() == 'worldmove') {
       final c = wmCode.isNotEmpty ? wmCode : identity.toUpperCase();
-      if (c.startsWith('WM-EU-B-')) return 'KPN Europe';
-      if (c.startsWith('WM-TR-')) return 'T.T Turkey';
+      if (c.startsWith('WM-EU-B-')) return 'KPN';
+      if (c.startsWith('WM-TR-')) return 'Turkcell';
       if (c.startsWith('WM-E-J1-WLD-')) return 'Orange World';
       if (c.startsWith('WM-E-J1-VDFES-')) return 'Vodafone';
-      if (c.startsWith('WM-E-J1-O-')) return 'Orange Europe';
-      return 'Worldmove';
+      if (c.startsWith('WM-E-J1-O-')) return 'Pluscell Lite';
+      return 'Pluscell Lite';
     }
     final value = _text(j, [
       'display_provider',
@@ -425,6 +430,19 @@ class MobilePackage {
       'operator_name',
       'provider',
     ]);
+    final provider = _text(j, ['provider', 'source_provider']).toLowerCase();
+    final label = value.toLowerCase();
+
+    if (label.contains('movistar')) return 'Movistar';
+    if (provider.contains('masorange') || label.contains('masorange'))
+      return 'MasOrange';
+    if (provider == 'tsim' || label == 'tsim' || label == 'pluscell')
+      return 'Pluscell';
+    if (label.contains('lyca spain') ||
+        label.contains('lycamobile spain') ||
+        label.contains('llamaya'))
+      return 'Llamaya';
+
     return value.isEmpty ? 'Roam2World' : value;
   }
 

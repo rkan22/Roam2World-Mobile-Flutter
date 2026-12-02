@@ -84,7 +84,7 @@ void main() {
     expect(catalog.packages.first.dataLabel, '45 GB');
     expect(catalog.packages.first.validityLabel, '30 Days');
     expect(catalog.packages.first.packageType, 'esim');
-    expect(catalog.packages.last.displayProvider, 'T.T Turkey');
+    expect(catalog.packages.last.displayProvider, 'Turkcell');
     expect(catalog.packages.last.operatorKey, 'turkey');
     expect(catalog.packages.last.destinationKey, 'turkey');
     expect(catalog.packages.last.packageType, 'simcard');

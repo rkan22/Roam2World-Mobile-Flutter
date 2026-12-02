@@ -336,7 +336,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       if (!mounted) return;
       if (packages.isEmpty) {
         throw const ApiException(
-          message: 'No Worldmove top-up package is available.',
+          message: 'No compatible top-up package is available.',
         );
       }
       setState(() => _operating = false);
@@ -356,7 +356,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      'Choose Worldmove top-up',
+                      'Choose top-up package',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   );
