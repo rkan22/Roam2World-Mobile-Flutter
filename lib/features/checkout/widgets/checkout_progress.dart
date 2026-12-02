@@ -7,7 +7,7 @@ class CheckoutProgress extends StatelessWidget {
 
   final int currentStep;
 
-  static const _labels = <String>['Cart', 'Details', 'Review', 'Success'];
+  static const _labels = <String>['Cart', 'Details', 'Review', 'Result'];
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +19,7 @@ class CheckoutProgress extends StatelessWidget {
         children: [
           for (var index = 0; index < _labels.length; index++) ...[
             Expanded(
-              flex: 0,
+              flex: 1,
               child: _ProgressStep(
                 number: index + 1,
                 label: _labels[index],
@@ -29,14 +29,10 @@ class CheckoutProgress extends StatelessWidget {
               ),
             ),
             if (index < _labels.length - 1)
-              Expanded(
-                child: Container(
-                  height: 1.5,
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  color: index < currentStep
-                      ? AppColors.primary
-                      : theme.colorScheme.outlineVariant,
-                ),
+              SizedBox(
+                width: 14,
+                child: Divider(color: index < currentStep
+                    ? AppColors.primary : theme.colorScheme.outlineVariant),
               ),
           ],
         ],
@@ -66,13 +62,13 @@ class _ProgressStep extends StatelessWidget {
         ? AppColors.primary
         : theme.colorScheme.onSurfaceVariant;
 
-    return Row(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          width: 24,
-          height: 24,
+          width: 30,
+          height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: current
@@ -95,9 +91,11 @@ class _ProgressStep extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(height: 5),
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelSmall?.copyWith(
             color: foreground,
             fontWeight: current ? FontWeight.w900 : FontWeight.w700,
