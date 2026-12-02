@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nlpa2/models/euicc_profile.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -47,8 +47,9 @@ class _ManagerState extends State<EuiccProfileManagerScreen> {
     try {
       await _installer.disconnect();
       final readers = await _installer.listReaders();
-      if (readers.isEmpty)
+      if (readers.isEmpty) {
         throw StateError('USB CCID kart okuyucu bulunamadı.');
+      }
       final connection = await _installer.connect(readerName: readers.first);
       final profiles = await _installer.listProfiles();
       if (!mounted) return;

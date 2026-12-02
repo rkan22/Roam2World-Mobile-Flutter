@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../shared/widgets/currency_switcher_button.dart';
 import '../../design_system/components/b2b_operator_card.dart';
 

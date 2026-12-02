@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class B2BSimIcon extends StatelessWidget {
   const B2BSimIcon({super.key, required this.physical, this.size = 32});

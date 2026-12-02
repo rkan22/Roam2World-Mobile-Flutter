@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../routing/branded_page_transitions.dart';

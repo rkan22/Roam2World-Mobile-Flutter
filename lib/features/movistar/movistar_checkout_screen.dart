@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'movistar_secure_qr_dialog.dart';
 
 import '../../core/auth/auth_state.dart';

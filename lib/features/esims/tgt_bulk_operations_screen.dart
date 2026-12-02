@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../design_system/tokens/b2b_tokens.dart';

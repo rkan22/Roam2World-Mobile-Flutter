@@ -55,6 +55,8 @@ dependencies:
   firebase_crashlytics: ^5.2.7
   share_plus: ^12.0.2
   crypto: ^3.0.7
+  material_ui: 1.12.0
+  cupertino_ui: 1.1.7
 
 dev_dependencies:
   flutter_test:

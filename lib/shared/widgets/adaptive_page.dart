@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Constrains business screens on tablets and desktop-sized windows while
 /// preserving the current full-width phone layout.

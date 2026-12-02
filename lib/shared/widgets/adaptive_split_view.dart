@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Displays [primary] and [secondary] vertically on phones and side by side on
 /// tablet-sized layouts.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps the complete mobile workspace comfortable on tablets and resizable
 /// windows. Phone layouts remain edge-to-edge, while wider screens receive a
