@@ -119,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final value = _profile?.fullName.trim() ?? '';
     if (value.isNotEmpty) return value;
     final stored = _session?.displayName?.trim() ?? '';
-    return stored.isNotEmpty ? stored : 'Dealer account';
+    return stored.isNotEmpty ? stored : 'Business account';
   }
 
   String get _email {
@@ -352,7 +352,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Profile Settings',
+                          'My Profile',
                           style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(fontWeight: FontWeight.w900),
                         ),
@@ -372,6 +372,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: const Text('Edit Profile'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 18),
+              B2BSurface(
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      child: Icon(
+                        Icons.person_outline_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _fullName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            _roleLabel(_profile?.role ?? _session?.role),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 18),
               _section('Personal Information', _personalInformation()),
@@ -457,8 +494,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         _info(
           'Status',
-          _profile?.isActive == false ? 'Inactive' : 'Active',
-          valueColor: _profile?.isActive == false
+          _profile == null
+              ? 'Unavailable'
+              : _profile!.isActive == false
+              ? 'Inactive'
+              : 'Active',
+          valueColor: _profile == null
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : _profile!.isActive == false
               ? AppColors.danger
               : AppColors.success,
         ),

@@ -917,7 +917,7 @@ class _AdminWalletTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(B2BRadius.lg),
         border: Border.all(color: AppColors.border),
       ),
@@ -962,7 +962,9 @@ class _AdminWalletTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? Colors.white : Colors.transparent,
+      color: selected
+          ? Theme.of(context).colorScheme.surface
+          : Colors.transparent,
       borderRadius: BorderRadius.circular(B2BRadius.md),
       child: InkWell(
         onTap: onTap,
@@ -1352,19 +1354,23 @@ class _TransactionFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['All', 'Credits', 'Debits'];
-    return SizedBox(
-      height: 42,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: labels.length,
-        separatorBuilder: (_, _) => const SizedBox(width: B2BSpacing.xs),
-        itemBuilder: (context, index) => ChoiceChip(
-          label: Text(labels[index]),
-          selected: selectedIndex == index,
-          onSelected: (_) => onSelected(index),
-        ),
+    const labels = ['All transactions', 'Credits', 'Debits'];
+
+    return DropdownButtonFormField<int>(
+      key: ValueKey(selectedIndex),
+      initialValue: selectedIndex,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Transaction type',
+        prefixIcon: Icon(Icons.filter_list_rounded),
       ),
+      items: [
+        for (var index = 0; index < labels.length; index++)
+          DropdownMenuItem(value: index, child: Text(labels[index])),
+      ],
+      onChanged: (value) {
+        if (value != null) onSelected(value);
+      },
     );
   }
 }

@@ -40,6 +40,7 @@ class _PartnerBusinessDashboardScreenState
   bool _refreshing = false;
   bool _balanceVisible = true;
   String _period = '30d';
+  int _loadSequence = 0;
 
   static const _periods = <(String, String)>[
     ('today', 'Today'),
@@ -73,6 +74,7 @@ class _PartnerBusinessDashboardScreenState
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
+    final sequence = ++_loadSequence;
     if (mounted) {
       setState(() {
         _loading = _data == null;
@@ -84,16 +86,18 @@ class _PartnerBusinessDashboardScreenState
         forceRefresh: forceRefresh,
         period: _period,
       );
-      if (!mounted) return;
+      if (!mounted || sequence != _loadSequence) return;
       setState(() {
         _data = data;
         _error = null;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || sequence != _loadSequence) return;
       setState(() => _error = error);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && sequence == _loadSequence) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -153,6 +157,10 @@ class _PartnerBusinessDashboardScreenState
             _header(),
             const SizedBox(height: 14),
             _periodSelector(),
+            if (_loading || _refreshing) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+            ],
             if (_error != null) ...[const SizedBox(height: 12), _inlineError()],
             if (_isLowBalance(data)) ...[
               const SizedBox(height: 12),
@@ -191,7 +199,7 @@ class _PartnerBusinessDashboardScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _isDealer ? 'Dealer Operations' : 'Reseller Operations',
+                _isDealer ? 'Dealer Dashboard' : 'Reseller Dashboard',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.headlineSmall?.copyWith(
@@ -241,36 +249,21 @@ class _PartnerBusinessDashboardScreenState
   }
 
   Widget _periodSelector() {
-    final theme = Theme.of(context);
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _periods.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final item = _periods[index];
-          final selected = _period == item.$1;
-          return ChoiceChip(
-            label: Text(item.$2),
-            selected: selected,
-            onSelected: (_) => _selectPeriod(item.$1),
-            visualDensity: VisualDensity.compact,
-            labelStyle: theme.textTheme.labelMedium?.copyWith(
-              color: selected ? Colors.white : AppColors.textSecondary,
-              fontWeight: FontWeight.w800,
-            ),
-            selectedColor: AppColors.primary,
-            backgroundColor: theme.colorScheme.surface,
-            side: BorderSide(
-              color: selected ? AppColors.primary : AppColors.border,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          );
-        },
+    return DropdownButtonFormField<String>(
+      key: ValueKey(_period),
+      initialValue: _period,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Reporting period',
+        prefixIcon: Icon(Icons.date_range_outlined),
       ),
+      items: [
+        for (final period in _periods)
+          DropdownMenuItem(value: period.$1, child: Text(period.$2)),
+      ],
+      onChanged: (value) {
+        if (value != null) _selectPeriod(value);
+      },
     );
   }
 
@@ -350,7 +343,7 @@ class _PartnerBusinessDashboardScreenState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.navy,
+        gradient: B2BGradients.primary,
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -363,19 +356,14 @@ class _PartnerBusinessDashboardScreenState
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          Positioned(
-            right: -12,
-            bottom: -16,
+          const Positioned(
+            right: 0,
+            bottom: 4,
             child: IgnorePointer(
-              child: Opacity(
-                opacity: .96,
-                child: Image.asset(
-                  'assets/images/lpa/active_profile.png',
-                  width: 154,
-                  height: 154,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                ),
+              child: Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 100,
+                color: Color(0x18FFFFFF),
               ),
             ),
           ),

@@ -9,7 +9,6 @@ import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/content_state.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
-import '../../shared/widgets/product_pack_image.dart';
 import 'order_history.dart';
 import 'orders_repository.dart';
 import 'widgets/orders_adaptive_grid.dart';
@@ -29,6 +28,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   final _searchController = TextEditingController();
   final _tabs = const ['All', 'Completed', 'Pending', 'Failed'];
   Timer? _searchTimer;
+  int _loadSequence = 0;
   List<MobileOrderSummary> _orders = const [];
   int _selectedTab = 0;
   bool _loading = true;
@@ -61,6 +61,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   };
 
   Future<void> _load() async {
+    final sequence = ++_loadSequence;
     setState(() {
       _loading = true;
       _error = null;
@@ -70,15 +71,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
         status: _status,
         search: _searchController.text,
       );
-      if (!mounted) return;
+      if (!mounted || sequence != _loadSequence) return;
       setState(() => _orders = result.orders);
       _openInitialOrder(result.orders);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted && sequence == _loadSequence) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Orders could not be loaded.');
+      if (mounted && sequence == _loadSequence) {
+        setState(() => _error = 'Orders could not be loaded.');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && sequence == _loadSequence) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -123,31 +130,39 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 decoration: const InputDecoration(
                   hintText: 'Search order, package or customer',
                   prefixIcon: Icon(Icons.search_rounded),
-                  suffixIcon: Icon(Icons.tune_rounded),
                 ),
               ),
               const SizedBox(height: B2BSpacing.md),
-              SizedBox(
-                height: 42,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _tabs.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: B2BSpacing.xs),
-                  itemBuilder: (context, index) => ChoiceChip(
-                    label: Text(_tabs[index]),
-                    selected: _selectedTab == index,
-                    onSelected: (_) {
-                      setState(() => _selectedTab = index);
-                      _load();
-                    },
-                  ),
+              DropdownButtonFormField<int>(
+                key: ValueKey(_selectedTab),
+                initialValue: _selectedTab,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Order status',
+                  prefixIcon: Icon(Icons.filter_list_rounded),
                 ),
+                items: [
+                  for (var index = 0; index < _tabs.length; index++)
+                    DropdownMenuItem(value: index, child: Text(_tabs[index])),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _selectedTab = value);
+                  _load();
+                },
               ),
               const SizedBox(height: B2BSpacing.lg),
-              if (!_loading && _error == null && _orders.isNotEmpty) ...[
+              if (!_loading &&
+                  _error == null &&
+                  _orders.isNotEmpty &&
+                  _orders
+                          .map((order) => order.currency.trim().toUpperCase())
+                          .toSet()
+                          .length ==
+                      1 &&
+                  _orders.every((order) => order.amount.isFinite)) ...[
                 _OrdersSummary(
-                  label: _tabs[_selectedTab],
+                  label: '${_tabs[_selectedTab]} · loaded orders',
                   count: _orders.length,
                   total: _orders.fold<double>(
                     0,
@@ -297,7 +312,15 @@ class _OrderCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ProductPackImage(label: order.packageName, width: 48, height: 62),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(Icons.receipt_long_outlined, color: scheme.primary),
+              ),
               const SizedBox(width: B2BSpacing.sm),
               Expanded(
                 child: Column(

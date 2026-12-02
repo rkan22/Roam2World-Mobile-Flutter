@@ -112,7 +112,7 @@ Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
               ),
               const SizedBox(height: 6),
               Text(
-                'Web panel navigation is available here so mobile does not hide partner features.',
+                'Manage your business tools and services.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
@@ -120,22 +120,18 @@ Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                   child: Text(
-                    group.$1.toUpperCase(),
+                    group.$1,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
                 for (final item in group.$2)
                   ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: theme.colorScheme.primaryContainer,
-                      child: Icon(
-                        item.icon,
-                        color: theme.colorScheme.primary,
-                        size: 20,
-                      ),
+                    leading: Icon(
+                      item.icon,
+                      color: theme.colorScheme.primary,
+                      size: 24,
                     ),
                     title: Text(
                       item.label,
