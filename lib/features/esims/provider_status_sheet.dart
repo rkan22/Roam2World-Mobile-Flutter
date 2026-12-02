@@ -69,9 +69,8 @@ class ProviderStatusSheet extends StatelessWidget {
     );
     final normalizedStatus = status.toLowerCase();
     final active =
-        normalizedStatus.contains('active') &&
-        !normalizedStatus.contains('notactive');
-    final statusColor = active ? AppColors.success : AppColors.danger;
+        const {'active', 'activated'}.contains(normalizedStatus);
+    final statusColor = active ? AppColors.success : AppColors.warning;
 
     final iccid = _text(
       _read([
@@ -95,6 +94,13 @@ class ProviderStatusSheet extends StatelessWidget {
       ['raw', 'data', 'dataResidual'],
       ['data', 'remaining_mb'],
     ]);
+    final totalMb = _number(total);
+    final remainingMb = _number(remaining);
+    final fraction = totalMb != null && totalMb.isFinite && totalMb > 0 &&
+            remainingMb != null && remainingMb.isFinite && remainingMb >= 0 &&
+            remainingMb <= totalMb
+        ? remainingMb / totalMb
+        : null;
     final profileStatus = _text(
       _read([
         ['usage', 'profile_status'],
@@ -215,31 +221,27 @@ class ProviderStatusSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _Surface(
-              title: 'Usage',
-              child: Row(
+              title: 'Data usage',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _UsageCard(
-                      label: 'Total',
-                      value: _usage(total),
-                      icon: Icons.cloud_upload_outlined,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _UsageCard(
-                      label: 'Used',
-                      value: _usage(used),
-                      icon: Icons.pie_chart_outline_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _UsageCard(
-                      label: 'Remaining',
-                      value: _usage(remaining),
-                      icon: Icons.sync_rounded,
-                    ),
+                  Text('Remaining data', style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 4),
+                  Text(_usage(remaining), style: theme.textTheme.headlineMedium),
+                  if (fraction != null) ...[
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(value: fraction, minHeight: 9),
+                    const SizedBox(height: 5),
+                    Text('${(fraction * 100).toStringAsFixed(0)}% remaining',
+                        style: theme.textTheme.bodySmall),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(child: _UsageCard(label: 'Total', value: _usage(total), icon: Icons.cloud_outlined)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _UsageCard(label: 'Used', value: _usage(used), icon: Icons.pie_chart_outline_rounded)),
+                    ],
                   ),
                 ],
               ),
