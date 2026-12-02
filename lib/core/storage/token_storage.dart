@@ -58,6 +58,15 @@ class TokenStorage {
     return _storage.write(key: _profileKey, value: jsonEncode(profile));
   }
 
+  Future<String?> readCheckoutReference(String key) =>
+      _storage.read(key: 'checkout_reference_v1:$key');
+
+  Future<void> saveCheckoutReference(String key, String reference) =>
+      _storage.write(key: 'checkout_reference_v1:$key', value: reference);
+
+  Future<void> deleteCheckoutReference(String key) =>
+      _storage.delete(key: 'checkout_reference_v1:$key');
+
   Future<void> clear() async {
     await Future.wait([
       _storage.delete(key: _accessTokenKey),

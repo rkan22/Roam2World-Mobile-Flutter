@@ -1,4 +1,9 @@
 import 'dart:math';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
+import '../../core/auth/auth_state.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
@@ -6,6 +11,7 @@ import '../../core/routing/app_role.dart';
 import '../../core/storage/token_storage.dart';
 import '../esims/esim_history_repository.dart';
 import '../packages/package_catalog.dart';
+import '../packages/cxtravel_catalog.dart';
 import 'order_history.dart';
 import 'order_result.dart';
 
@@ -13,6 +19,8 @@ class OrdersRepository {
   OrdersRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
     : _apiClient = apiClient ?? ApiClient(),
       _tokenStorage = tokenStorage ?? TokenStorage();
+
+  static final Set<String> _activeCxTravelCheckouts = <String>{};
 
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
@@ -114,6 +122,42 @@ class OrdersRepository {
     }
   }
 
+  Future<void> _verifyCxTravelOffer(MobilePackage package, String role) async {
+    final path = switch (role) {
+      'reseller' => '/api/v1/cxtravel/reseller-pricing-catalog/',
+      'dealer' => '/api/v1/cxtravel/dealer-catalog-preview/',
+      _ => null,
+    };
+
+    if (path == null) {
+      throw StateError('CXTravel checkout is not available for this account.');
+    }
+
+    final catalog = await _apiClient.get<PackageCatalog>(
+      path,
+      parser: (response) => CxTravelCatalog.fromResponse(response, role: role),
+    );
+
+    final matches = catalog.packages
+        .where((item) => item.id == package.id)
+        .toList();
+
+    if (matches.length != 1) {
+      throw StateError('CXTravel package is no longer available.');
+    }
+
+    final current = matches.single;
+
+    if (current.currency != package.currency ||
+        (current.price - package.price).abs() > 0.000001) {
+      throw StateError('Package price changed. Refresh the catalog.');
+    }
+
+    if (current.activationDateRequired != package.activationDateRequired) {
+      throw StateError('Activation requirements changed.');
+    }
+  }
+
   Future<MobileOrderResult> createOrder({
     required MobilePackage package,
     required String firstName,
@@ -122,6 +166,7 @@ class OrdersRepository {
     String? email,
     String? imei,
     String? simNumber,
+    DateTime? activationDate,
   }) async {
     final isAdmin = package.provider.toLowerCase() == 'manual';
     if (isAdmin) {
@@ -145,12 +190,86 @@ class OrdersRepository {
       imei: imei,
       simNumber: normalizedSim,
     );
-    final clientOrderId = _checkoutClientOrderIds.putIfAbsent(
-      key,
-      _newClientOrderId,
-    );
+    final isCxTravel = package.provider.trim().toLowerCase() == 'cxtravel';
+
+    String? activeTime;
+
+    if (isCxTravel && activationDate != null) {
+      final today = DateTime.now();
+      final selected = DateTime(
+        activationDate.year,
+        activationDate.month,
+        activationDate.day,
+      );
+
+      final minimum = DateTime(today.year, today.month, today.day);
+
+      if (selected.isBefore(minimum)) {
+        throw ArgumentError('Activation date cannot be in the past.');
+      }
+
+      activeTime = selected.toIso8601String().substring(0, 10);
+    }
+
+    final sessionRevision = AuthState.instance.sessionRevision;
+    String? persistentKey;
+    String? checkoutRole;
+    late final String clientOrderId;
+
+    if (isCxTravel) {
+      final profile = await _tokenStorage.readProfile();
+      final userId = profile?['user_id']?.toString() ?? '';
+      final role = profile?['role']?.toString() ?? '';
+      checkoutRole = role;
+
+      if (userId.isEmpty || role.isEmpty) {
+        throw StateError('Authenticated checkout identity required.');
+      }
+
+      persistentKey = sha256
+          .convert(utf8.encode(jsonEncode([userId, role, key])))
+          .toString();
+
+      if (!_activeCxTravelCheckouts.add(persistentKey)) {
+        throw StateError('Checkout already in progress.');
+      }
+    }
 
     try {
+      if (persistentKey != null) {
+        final stored = await _tokenStorage.readCheckoutReference(persistentKey);
+
+        if (stored == null) {
+          await _verifyCxTravelOffer(package, checkoutRole!);
+
+          if (package.activationDateRequired && activeTime == null) {
+            throw StateError('Activation date is required.');
+          }
+
+          if (AuthState.instance.sessionRevision != sessionRevision) {
+            throw StateError('Checkout session changed.');
+          }
+        }
+
+        clientOrderId =
+            stored ??
+            _checkoutClientOrderIds.putIfAbsent(
+              persistentKey,
+              _newClientOrderId,
+            );
+
+        await _tokenStorage.saveCheckoutReference(persistentKey, clientOrderId);
+
+        if (AuthState.instance.sessionRevision != sessionRevision) {
+          throw StateError('Checkout session changed.');
+        }
+      } else {
+        clientOrderId = _checkoutClientOrderIds.putIfAbsent(
+          key,
+          _newClientOrderId,
+        );
+      }
+
       final result = await _apiClient.post<MobileOrderResult>(
         '/api/v1/mobile/b2b/checkout/',
         data: {
@@ -160,6 +279,7 @@ class OrdersRepository {
           'package_id': package.id,
           if (package.provider.trim().toLowerCase() == 'cxtravel')
             'provider': 'cxtravel',
+          if (isCxTravel && activeTime != null) 'active_time': activeTime,
           'quantity': 1,
           'customer_first_name': firstName.trim(),
           'customer_last_name': lastName.trim(),
@@ -171,10 +291,23 @@ class OrdersRepository {
         },
         parser: (response) => MobileOrderResult.fromResponse(response),
       );
-      _checkoutClientOrderIds.remove(key);
+      if (isCxTravel && AuthState.instance.sessionRevision != sessionRevision) {
+        throw StateError('Checkout session changed.');
+      }
+
+      if (result.isCompleted) {
+        if (persistentKey != null) {
+          await _tokenStorage.deleteCheckoutReference(persistentKey);
+          _checkoutClientOrderIds.remove(persistentKey);
+        } else {
+          _checkoutClientOrderIds.remove(key);
+        }
+      }
       return result;
-    } catch (_) {
-      rethrow;
+    } finally {
+      if (persistentKey != null) {
+        _activeCxTravelCheckouts.remove(persistentKey);
+      }
     }
   }
 

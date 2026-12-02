@@ -41,7 +41,7 @@ class FakeCatalogApi extends ApiClient {
     if (path == ApiEndpoints.mobilePackages) {
       fetchCount++;
       return parser({
-        'packages': external ? [] : [product('cxtravel')],
+        'packages': external ? [] : [product('tsim')],
         'has_more': false,
       });
     }

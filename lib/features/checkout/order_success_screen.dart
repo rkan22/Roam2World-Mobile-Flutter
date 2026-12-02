@@ -77,10 +77,13 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
 
   @override
   Widget build(BuildContext context) {
+    final completed = result.isCompleted;
+    final failed = result.isFailed;
     final hasInstall =
-        result.installAvailable ||
-        (result.qrCode?.isNotEmpty ?? false) ||
-        (result.activationCode?.isNotEmpty ?? false);
+        completed &&
+        (result.installAvailable ||
+            (result.qrCode?.isNotEmpty ?? false) ||
+            (result.activationCode?.isNotEmpty ?? false));
 
     return Scaffold(
       appBar: AppBar(
@@ -119,13 +122,14 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: CustomPaint(
-                                  painter: _CelebrationPainter(_controller),
+                            if (completed)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: CustomPaint(
+                                    painter: _CelebrationPainter(_controller),
+                                  ),
                                 ),
                               ),
-                            ),
                             ScaleTransition(
                               key: const Key('success-check-scale'),
                               scale: _successScale,
@@ -146,8 +150,12 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                                     ),
                                   ],
                                 ),
-                                child: const Icon(
-                                  Icons.check_rounded,
+                                child: Icon(
+                                  completed
+                                      ? Icons.check_rounded
+                                      : failed
+                                      ? Icons.error_outline_rounded
+                                      : Icons.hourglass_top_rounded,
                                   size: 48,
                                   color: Colors.white,
                                 ),
@@ -157,8 +165,12 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                         ),
                       ),
                       const SizedBox(height: B2BSpacing.lg),
-                      const Text(
-                        'Order completed',
+                      Text(
+                        completed
+                            ? 'Order completed'
+                            : failed
+                            ? 'Order requires review'
+                            : 'Order processing',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.white,
@@ -171,7 +183,11 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                       Text(
                         hasInstall
                             ? 'Your eSIM is ready. Installation details are available now.'
-                            : 'Your order is confirmed. Installation details will appear after provisioning.',
+                            : failed
+                            ? 'Check your order status before making another purchase.'
+                            : completed
+                            ? 'Installation details will appear after provisioning.'
+                            : 'Your order is awaiting confirmation or QR delivery. Do not submit another purchase.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Colors.white70,
@@ -260,6 +276,8 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                         child: Text(
                           hasInstall
                               ? 'Installation is ready for this order.'
+                              : failed
+                              ? 'Order requires reconciliation.'
                               : 'Provisioning is still in progress.',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
@@ -268,7 +286,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                   ),
                 ),
                 const SizedBox(height: B2BSpacing.xl),
-                if (result.esimId != null || hasInstall)
+                if (completed && (result.esimId != null || hasInstall))
                   FilledButton.icon(
                     onPressed: () => context.go('/esims'),
                     icon: const Icon(Icons.qr_code_2_rounded),
@@ -281,11 +299,12 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                     label: const Text('View order'),
                   ),
                 const SizedBox(height: B2BSpacing.sm),
-                OutlinedButton.icon(
-                  onPressed: () => context.go('/packages'),
-                  icon: const Icon(Icons.add_shopping_cart_rounded),
-                  label: const Text('Buy another package'),
-                ),
+                if (completed)
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/packages'),
+                    icon: const Icon(Icons.add_shopping_cart_rounded),
+                    label: const Text('Buy another package'),
+                  ),
                 TextButton(
                   onPressed: () => context.go('/dashboard'),
                   child: const Text('Back to dashboard'),

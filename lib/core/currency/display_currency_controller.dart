@@ -8,6 +8,10 @@ import '../api/api_client.dart';
 
 enum DisplayCurrency { usd, eur, tryCurrency }
 
+class _CurrencyChangeNotifier extends ChangeNotifier {
+  void emit() => notifyListeners();
+}
+
 class DisplayCurrencyController {
   DisplayCurrencyController._();
 
@@ -17,7 +21,9 @@ class DisplayCurrencyController {
   static final ValueNotifier<DisplayCurrency> selected =
       ValueNotifier<DisplayCurrency>(DisplayCurrency.eur);
 
-  static final ChangeNotifier changes = ChangeNotifier();
+  static final _currencyChanges = _CurrencyChangeNotifier();
+
+  static Listenable get changes => _currencyChanges;
 
   static final Map<String, double> _rates = {'USD': 1.0};
 
@@ -103,7 +109,7 @@ class DisplayCurrencyController {
         ..['USD'] = 1.0;
     }
 
-    changes.notifyListeners();
+    _currencyChanges.emit();
   }
 
   static bool get hasEurRate => _rates.containsKey('EUR');
@@ -116,7 +122,7 @@ class DisplayCurrencyController {
 
   static void setCurrency(DisplayCurrency value) {
     selected.value = value;
-    changes.notifyListeners();
+    _currencyChanges.emit();
     unawaited(_persist(value));
   }
 

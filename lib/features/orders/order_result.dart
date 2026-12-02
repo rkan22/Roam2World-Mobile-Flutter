@@ -46,7 +46,7 @@ class MobileOrderResult {
           (order['status'] ??
                   data['order_status'] ??
                   data['status'] ??
-                  'completed')
+                  'unknown')
               .toString(),
       packageName:
           (order['product_name'] ??
@@ -63,6 +63,22 @@ class MobileOrderResult {
       installAvailable: data['install_available'] == true,
     );
   }
+
+  bool get isCompleted => status.trim().toLowerCase() == 'completed';
+
+  bool get isPending => const {
+    'pending',
+    'processing',
+    'provisioning',
+    'unknown',
+  }.contains(status.trim().toLowerCase());
+
+  bool get isFailed => const {
+    'failed',
+    'cancelled',
+    'refunded',
+    'rejected',
+  }.contains(status.trim().toLowerCase());
 
   String get formattedTotal => '$currency ${totalAmount.toStringAsFixed(2)}';
 }

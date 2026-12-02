@@ -36,6 +36,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _accepted = false;
   bool _submitting = false;
   String? _error;
+  DateTime? _activationDate;
+
+  bool get _requiresActivationDate => widget.package.activationDateRequired;
+
+  String get _activationDateLabel =>
+      _activationDate?.toIso8601String().substring(0, 10) ??
+      'Select activation date';
+
+  Future<void> _selectActivationDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _activationDate ?? today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+    );
+
+    if (!mounted || selected == null) return;
+
+    setState(() {
+      _activationDate = selected;
+      _accepted = false;
+      _error = null;
+    });
+  }
 
   @override
   void initState() {
@@ -101,6 +128,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    if (_requiresActivationDate && _activationDate == null) {
+      setState(() {
+        _error = 'Select the activation date before checkout.';
+      });
+      return;
+    }
+
     if (!_accepted) {
       setState(() {
         _error = 'Confirm the order information before continuing.';
@@ -120,6 +154,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lastName: _lastNameController.text,
         phone: _phoneController.text,
         simNumber: _simNumberController.text,
+        activationDate: _activationDate,
       );
 
       if (!mounted) return;
@@ -332,6 +367,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                           ],
                         ],
+                      ),
+                    ),
+                  ],
+                  if (_currentStep == 2 && _requiresActivationDate) ...[
+                    const SizedBox(height: 14),
+                    _SectionCard(
+                      step: '2',
+                      title: 'Activation date',
+                      subtitle:
+                          'Select when the customer needs the eSIM. QR delivery may occur later.',
+                      child: OutlinedButton.icon(
+                        onPressed: _submitting ? null : _selectActivationDate,
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: Text(_activationDateLabel),
                       ),
                     ),
                   ],

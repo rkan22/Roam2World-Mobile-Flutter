@@ -6,6 +6,7 @@ import '../../core/cache/timed_cache.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
+import 'cxtravel_catalog.dart';
 
 class PackagesRepository {
   PackagesRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
@@ -58,7 +59,50 @@ class PackagesRepository {
           );
     if (!forceRefresh) {
       final cached = cache.value;
-      if (cached != null) return cached;
+      if (cached != null && role != 'reseller' && role != 'dealer') {
+        return cached;
+      }
+
+      if (cached != null) {
+        final cxtravel = await _fetchCxTravelCatalog(role);
+
+        ensureCurrentSession();
+
+        final packages = cached.packages
+            .where((item) => item.provider.trim().toLowerCase() != 'cxtravel')
+            .toList();
+
+        final term = normalizedSearch.toLowerCase();
+
+        packages.addAll(
+          cxtravel.packages.where((item) {
+            if (normalizedType.isNotEmpty &&
+                item.packageType.toLowerCase() !=
+                    normalizedType.toLowerCase()) {
+              return false;
+            }
+
+            if (normalizedDestination.isNotEmpty &&
+                item.destinationKey.toLowerCase() !=
+                    normalizedDestination.toLowerCase()) {
+              return false;
+            }
+
+            return term.isEmpty ||
+                [
+                  item.name,
+                  item.id,
+                  item.provider,
+                  item.displayProvider,
+                  item.destination,
+                  item.dataLabel,
+                  item.validityLabel,
+                ].any((value) => value.toLowerCase().contains(term));
+          }),
+        );
+
+        return PackageCatalog(packages: packages, hasMore: cached.hasMore);
+      }
     }
 
     try {
@@ -132,6 +176,16 @@ class PackagesRepository {
 
       packages.addAll(await _applyCentralPricing(externalPackages));
 
+      final cxtravel = await _fetchCxTravelCatalog(role);
+
+      ensureCurrentSession();
+
+      packages.removeWhere(
+        (package) => package.provider.trim().toLowerCase() == 'cxtravel',
+      );
+
+      packages.addAll(cxtravel.packages);
+
       final term = normalizedSearch.toLowerCase();
       final filtered =
           packages.where((package) {
@@ -182,9 +236,36 @@ class PackagesRepository {
       final stale = cache.staleValue;
       if (stale != null) {
         lastFetchUsedStale = true;
-        return stale;
+        return PackageCatalog(
+          packages: stale.packages
+              .where((item) => item.provider.trim().toLowerCase() != 'cxtravel')
+              .toList(),
+          hasMore: stale.hasMore,
+        );
       }
       rethrow;
+    }
+  }
+
+  Future<PackageCatalog> _fetchCxTravelCatalog(String role) async {
+    final path = switch (role) {
+      'reseller' => '/api/v1/cxtravel/reseller-pricing-catalog/',
+      'dealer' => '/api/v1/cxtravel/dealer-catalog-preview/',
+      _ => null,
+    };
+
+    if (path == null) {
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
+
+    try {
+      return await _apiClient.get<PackageCatalog>(
+        path,
+        parser: (response) =>
+            CxTravelCatalog.fromResponse(response, role: role),
+      );
+    } catch (_) {
+      return const PackageCatalog(packages: [], hasMore: false);
     }
   }
 

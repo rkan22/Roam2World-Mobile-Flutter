@@ -127,6 +127,7 @@ class MobilePackage {
     required this.countryCode,
     required this.isFeatured,
     this.isPriceVisible = true,
+    this.activationDateRequired = false,
     this.badgeLabel,
     this.description = '',
     this.supportedCountries = const [],
@@ -151,6 +152,7 @@ class MobilePackage {
   final double price;
   final bool isFeatured;
   final bool isPriceVisible;
+  final bool activationDateRequired;
   final String? badgeLabel;
   final List<PackageCountry> supportedCountries;
 
@@ -260,6 +262,7 @@ class MobilePackage {
           (!json.containsKey('is_price_visible') &&
               !json.containsKey('isPriceVisible') &&
               price > 0),
+      activationDateRequired: json['activation_date_required'] == true,
       badgeLabel: _badgeLabel(json),
       description: _description(json),
       supportedCountries: countries,
@@ -310,6 +313,7 @@ class MobilePackage {
     countryCode: countryCode,
     isFeatured: isFeatured,
     isPriceVisible: value > 0,
+    activationDateRequired: activationDateRequired,
     badgeLabel: badgeLabel,
     description: description,
     supportedCountries: supportedCountries,
