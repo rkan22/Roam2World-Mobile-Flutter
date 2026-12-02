@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../kpn/kpn_daily_screen.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
@@ -82,6 +83,26 @@ class SimToolsScreen extends StatelessWidget {
             style: TextStyle(color: AppColors.textSecondary),
           ),
           const SizedBox(height: B2BSpacing.lg),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.sim_card_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text(
+                'KPN Daily Top-up',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text('Physical SIM • 10GB/day • 7–30 days'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const KpnDailyScreen())),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
           for (final tool in tools) ...[
             B2BSurface(
               padding: EdgeInsets.zero,
