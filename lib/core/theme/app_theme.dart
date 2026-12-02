@@ -120,10 +120,10 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
+        centerTitle: true,
         foregroundColor: textPrimary,
         titleSpacing: 20,
-        toolbarHeight: 64,
+        toolbarHeight: 60,
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w800,
@@ -133,19 +133,19 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: surface,
-        elevation: isDark ? 0 : 1,
+        elevation: isDark ? 0 : 2,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shadowColor: isDark
             ? Colors.black.withValues(alpha: .28)
-            : const Color(0x0D0F172A),
+            : const Color(0x19204D78),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(B2BRadius.xl),
+          borderRadius: BorderRadius.circular(B2BRadius.md),
           side: BorderSide(color: border),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 74,
+        height: 68,
         backgroundColor: surface,
         elevation: 0,
         shadowColor: Colors.transparent,
