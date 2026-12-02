@@ -280,6 +280,14 @@ class OrdersRepository {
     String? simNumber,
     DateTime? activationDate,
   }) async {
+    if (const {
+      'movistar_api',
+      'movistar',
+      'activationsim',
+    }.contains(package.provider.trim().toLowerCase())) {
+      throw StateError('This provider requires its dedicated checkout flow.');
+    }
+
     final isAdmin = package.provider.toLowerCase() == 'manual';
     if (isAdmin) {
       return _createLegacyManualOrder(

@@ -10,6 +10,9 @@ import '../../design_system/tokens/b2b_tokens.dart';
 import '../esims/esims_repository.dart';
 import 'order_history.dart';
 import 'orders_repository.dart';
+import '../../core/auth/auth_state.dart';
+import '../movistar/movistar_history_qr_repository.dart';
+import '../movistar/movistar_secure_qr_dialog.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -59,6 +62,54 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
     } finally {
       if (mounted) setState(() => _refreshingQr = false);
+    }
+  }
+
+  final _movistarSessionRevision = AuthState.instance.sessionRevision;
+
+  bool _movistarQrLoading = false;
+
+  bool get _isMovistarOrder {
+    final provider = order.provider.toLowerCase();
+
+    return const {'movistar', 'movistar_api'}.contains(provider) ||
+        order.packageName.toLowerCase().contains('movistar');
+  }
+
+  Future<void> _showMovistarQr() async {
+    final auth = AuthState.instance;
+
+    if (_movistarQrLoading ||
+        !_isMovistarOrder ||
+        !auth.isAuthenticated ||
+        auth.sessionRevision != _movistarSessionRevision) {
+      return;
+    }
+
+    setState(() => _movistarQrLoading = true);
+
+    try {
+      final code = await MovistarHistoryQrRepository().fetch(order.id);
+
+      if (!mounted || auth.sessionRevision != _movistarSessionRevision) {
+        return;
+      }
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) => MovistarSecureQrDialog(
+          code: code,
+          sessionRevision: _movistarSessionRevision,
+        ),
+      );
+    } catch (_) {
+      if (mounted && auth.sessionRevision == _movistarSessionRevision) {
+        R2WToast.error(context, 'Stored Movistar QR is unavailable.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _movistarQrLoading = false);
+      }
     }
   }
 
@@ -318,6 +369,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ],
               ),
             ),
+
+            if (_isMovistarOrder &&
+                order.status.toLowerCase() == 'completed') ...[
+              const SizedBox(height: B2BSpacing.lg),
+              FilledButton.icon(
+                onPressed: _movistarQrLoading ? null : _showMovistarQr,
+                icon: const Icon(Icons.qr_code_2),
+                label: Text(
+                  _movistarQrLoading
+                      ? 'Loading QR...'
+                      : 'Show Movistar eSIM QR',
+                ),
+              ),
+            ],
             if (order.canRefreshQr) ...[
               const SizedBox(height: B2BSpacing.lg),
               SizedBox(

@@ -8,6 +8,7 @@ import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
 import 'cxtravel_catalog.dart';
 import 'llamaya_catalog.dart';
+import 'movistar_catalog.dart';
 
 class PackagesRepository {
   PackagesRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
@@ -175,6 +176,8 @@ class PackagesRepository {
         }
       }
 
+      externalPackages.removeWhere(_isProtectedCatalog);
+
       packages.addAll(await _applyCentralPricing(externalPackages));
 
       final cxtravel = await _fetchProtectedCatalogs(role);
@@ -249,13 +252,17 @@ class PackagesRepository {
   bool _isProtectedCatalog(MobilePackage package) {
     final provider = package.provider.trim().toLowerCase();
 
-    return provider == 'cxtravel' || provider == 'activationsim';
+    return provider == 'cxtravel' ||
+        provider == 'activationsim' ||
+        provider == 'movistar_api' ||
+        provider == 'movistar';
   }
 
   Future<PackageCatalog> _fetchProtectedCatalogs(String role) async {
     final catalogs = await Future.wait<PackageCatalog>([
       _fetchCxTravelCatalog(role),
       _fetchLlamayaCatalog(role),
+      _fetchMovistarCatalog(role),
     ]);
 
     return PackageCatalog(
@@ -264,6 +271,22 @@ class PackagesRepository {
           .toList(growable: false),
       hasMore: false,
     );
+  }
+
+  Future<PackageCatalog> _fetchMovistarCatalog(String role) async {
+    if (role != 'reseller' && role != 'dealer') {
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
+
+    try {
+      return await _apiClient.get<PackageCatalog>(
+        '/api/v1/activationsim/sales/movistar/catalog-preview/',
+        parser: (response) =>
+            MovistarCatalog.fromResponse(response, role: role),
+      );
+    } catch (_) {
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
   }
 
   Future<PackageCatalog> _fetchLlamayaCatalog(String role) async {

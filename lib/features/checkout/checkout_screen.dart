@@ -7,6 +7,7 @@ import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/package_type_chip.dart';
 import '../../shared/widgets/package_destination_visual.dart';
 import '../orders/orders_repository.dart';
+import '../movistar/movistar_checkout_screen.dart';
 import '../packages/package_catalog.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
@@ -194,6 +195,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _submit() async {
+    if (const {
+      'movistar_api',
+      'movistar',
+    }.contains(widget.package.provider.trim().toLowerCase())) {
+      setState(() {
+        _error = 'Movistar mobile checkout is not enabled yet.';
+      });
+      return;
+    }
+
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (const {
@@ -278,6 +289,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final package = widget.package;
     final provider = package.provider.toLowerCase();
+
+    if (const {'movistar_api', 'movistar'}.contains(provider)) {
+      return MovistarCheckoutScreen(package: package);
+    }
     final isPhysicalSim = package.packageType.toLowerCase() == 'simcard';
     final requiresTgtIccid = provider == 'tgt' && isPhysicalSim;
     final requiresWorldmoveSim = provider == 'worldmove' && isPhysicalSim;
