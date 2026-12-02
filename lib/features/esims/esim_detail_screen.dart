@@ -17,6 +17,11 @@ import 'euicc_profile_manager_screen.dart';
 import 'esims_repository.dart';
 import 'lpa_install_screen.dart';
 import 'provider_lifecycle_repository.dart';
+import '../pluscell/pluscell_line_screen.dart';
+import '../pluscell/pluscell_operations.dart';
+import 'partner_usage_repository.dart';
+import '../../core/auth/auth_state.dart';
+
 import '../llamaya/widgets/llamaya_owned_usage.dart';
 import '../llamaya/llamaya_provider.dart';
 import 'provider_status_sheet.dart';
@@ -275,11 +280,32 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   }
 
   Future<void> _refreshProviderData() async {
+    if (_operating) return;
+    final revision = AuthState.instance.sessionRevision;
     setState(() => _operating = true);
     try {
       final provider = _esim.providerKey.toLowerCase();
       final ProviderOperationResult result;
-      if (provider.contains('flexnet')) {
+      if (const {'tsim', 'pluscell', 'balcell'}.contains(provider)) {
+        result = await _lifecycleRepository.checkPluscellUsage(_esim.iccid);
+      } else if (const {
+        'tiekom',
+        'masorange',
+        'mas_orange',
+      }.contains(provider)) {
+        final usage = await PartnerUsageRepository().masOrange(_esim.iccid);
+
+        result = ProviderOperationResult(
+          success: true,
+          provider: usage.provider,
+          message: 'Verified monthly consumption',
+          data: {
+            'Used GB': usage.usedGb,
+            'Period': usage.scope,
+            'Remaining GB': 'Not verified',
+          },
+        );
+      } else if (provider.contains('flexnet')) {
         result = await _lifecycleRepository.syncFlexnetEsim(_esim.id);
       } else if (provider.contains('worldmove')) {
         result = await _lifecycleRepository.checkWorldmoveUsage(
@@ -303,7 +329,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
           orderId: _esim.providerOrderId,
         );
       }
-      if (!mounted) return;
+      if (!mounted || AuthState.instance.sessionRevision != revision) return;
       await showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
@@ -314,6 +340,10 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       R2WToast.error(context, error.message);
+    } catch (_) {
+      if (mounted && AuthState.instance.sessionRevision == revision) {
+        R2WToast.error(context, 'Verified provider usage is unavailable.');
+      }
     } finally {
       if (mounted) setState(() => _operating = false);
     }
@@ -682,6 +712,32 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     filled: false,
                     loading: _operating,
                   ),
+
+                if (const {
+                  'tsim',
+                  'pluscell',
+                  'balcell',
+                }.contains(providerKey)) ...[
+                  const SizedBox(height: B2BSpacing.sm),
+                  _ActionButton(
+                    onPressed: _operating
+                        ? null
+                        : () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => PluscellLineScreen(
+                                  operation: PluscellOperation.renewal,
+                                  esimId: _esim.id,
+                                  iccid: _esim.iccid,
+                                ),
+                              ),
+                            );
+                          },
+                    icon: Icons.autorenew_rounded,
+                    label: 'Renew eSIM',
+                    filled: true,
+                  ),
+                ],
                 if (providerKey.contains('tgt')) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(

@@ -61,6 +61,31 @@ class ProviderLifecycleRepository {
 
   final ApiClient _apiClient;
 
+  Future<ProviderOperationResult> checkPluscellUsage(String iccid) async {
+    final value = iccid.trim();
+
+    if (!RegExp(r'^[0-9]{19,20}$').hasMatch(value)) {
+      throw StateError('Invalid Pluscell ICCID.');
+    }
+
+    return _apiClient.post<ProviderOperationResult>(
+      '/api/v1/tsim/usage/',
+      data: {'iccid': value},
+      parser: (response) {
+        if (response is! Map || response['verified_usage'] is! Map) {
+          throw StateError('Verified Pluscell usage unavailable.');
+        }
+
+        return ProviderOperationResult(
+          success: true,
+          provider: 'Pluscell',
+          message: 'Verified usage',
+          data: Map<String, dynamic>.from(response['verified_usage'] as Map),
+        );
+      },
+    );
+  }
+
   Future<ProviderOperationResult> checkTgtUsage({
     String? iccid,
     String? orderNo,

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../pluscell/pluscell_catalog_screen.dart';
+import '../pluscell/pluscell_line_screen.dart';
+import '../pluscell/pluscell_operations.dart';
 import '../kpn/kpn_daily_screen.dart';
 import 'package:go_router/go_router.dart';
 
@@ -100,6 +103,46 @@ class SimToolsScreen extends StatelessWidget {
               onTap: () => Navigator.of(
                 context,
               ).push(MaterialPageRoute(builder: (_) => const KpnDailyScreen())),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.sim_card_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Pluscell eSIM'),
+              subtitle: const Text('Europe packages and verified prices'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PluscellCatalogScreen(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.sim_card_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Pluscell Physical SIM'),
+              subtitle: const Text('OTA inventory and packages'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PluscellLineScreen(
+                    operation: PluscellOperation.ota,
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: B2BSpacing.sm),

@@ -11,6 +11,7 @@ import '../../core/routing/app_role.dart';
 import '../../core/storage/token_storage.dart';
 import '../esims/esim_history_repository.dart';
 import '../packages/package_catalog.dart';
+import '../kpn/kpn_daily_package.dart';
 import '../packages/cxtravel_catalog.dart';
 import 'order_history.dart';
 import 'order_result.dart';
@@ -286,6 +287,23 @@ class OrdersRepository {
       'activationsim',
     }.contains(package.provider.trim().toLowerCase())) {
       throw StateError('This provider requires its dedicated checkout flow.');
+    }
+
+    final sku = package.id.trim().toUpperCase();
+
+    if (sku == KpnDailyPackage.supplierSku || KpnDailyPackage.isDailySku(sku)) {
+      throw StateError('KPN daily packages require dedicated SIM top-up.');
+    }
+
+    if (const {
+      'tsim',
+      'pluscell',
+      'balcell',
+      'tiekom',
+      'masorange',
+      'mas_orange',
+    }.contains(package.provider.trim().toLowerCase())) {
+      throw StateError('Provider requires verified dedicated checkout.');
     }
 
     final isAdmin = package.provider.toLowerCase() == 'manual';
