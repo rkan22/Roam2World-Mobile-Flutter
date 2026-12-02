@@ -26,7 +26,7 @@ class _CurrencySwitcherButtonState extends State<CurrencySwitcherButton> {
       builder: (context, _) {
         final current = controller.selectedCurrency;
         return Tooltip(
-          message: current == 'EUR' ? 'Switch to USD' : 'Switch to EUR',
+          message: 'Switch currency (EUR / USD / TRY)',
           child: _PremiumCurrencyPill(
             currency: current,
             onTap: controller.toggle,
@@ -38,10 +38,7 @@ class _CurrencySwitcherButtonState extends State<CurrencySwitcherButton> {
 }
 
 class _PremiumCurrencyPill extends StatefulWidget {
-  const _PremiumCurrencyPill({
-    required this.currency,
-    required this.onTap,
-  });
+  const _PremiumCurrencyPill({required this.currency, required this.onTap});
 
   final String currency;
   final VoidCallback onTap;
@@ -58,7 +55,11 @@ class _PremiumCurrencyPillState extends State<_PremiumCurrencyPill> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final symbol = widget.currency == 'EUR' ? '€' : r'$';
+    final symbol = switch (widget.currency) {
+      'EUR' => '€',
+      'TRY' => '₺',
+      _ => r'$',
+    };
 
     return AnimatedScale(
       scale: _pressed ? .96 : 1,
@@ -124,11 +125,7 @@ class _PremiumCurrencyPillState extends State<_PremiumCurrencyPill> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Icon(
-                  Icons.swap_vert_rounded,
-                  size: 15,
-                  color: scheme.primary,
-                ),
+                Icon(Icons.swap_vert_rounded, size: 15, color: scheme.primary),
               ],
             ),
           ),

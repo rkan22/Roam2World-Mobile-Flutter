@@ -227,20 +227,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const RadioListTile<DisplayCurrency>(
-                  value: DisplayCurrency.usd,
-                  title: Text('USD (\$)'),
-                ),
-                RadioListTile<DisplayCurrency>(
-                  value: DisplayCurrency.eur,
-                  enabled: DisplayCurrencyController.hasEurRate,
-                  title: const Text('EUR (€)'),
-                  subtitle: Text(
-                    DisplayCurrencyController.hasEurRate
-                        ? 'Uses the automatic exchange rate'
-                        : 'Exchange rate is temporarily unavailable',
+                for (final currency in [
+                  DisplayCurrency.eur,
+                  DisplayCurrency.usd,
+                  DisplayCurrency.tryCurrency,
+                ])
+                  RadioListTile<DisplayCurrency>(
+                    value: currency,
+                    title: Text(
+                      '${DisplayCurrencyController.code(currency)} '
+                      '(${DisplayCurrencyController.symbol(DisplayCurrencyController.code(currency))})',
+                    ),
+                    subtitle: Text(
+                      DisplayCurrencyController.isAvailable(currency)
+                          ? 'Available'
+                          : 'Rate unavailable - original currency shown',
+                    ),
                   ),
-                ),
                 const SizedBox(height: B2BSpacing.sm),
               ],
             ),

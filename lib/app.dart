@@ -42,28 +42,28 @@ class _Roam2WorldAppState extends State<Roam2WorldApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeController.mode,
       builder: (context, themeMode, child) {
-        return ValueListenableBuilder<DisplayCurrency>(
-          valueListenable: DisplayCurrencyController.selected,
-          builder: (context, displayCurrency, child) => MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          title: 'Roam2World B2B',
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: themeMode,
-          builder: (context, child) => Stack(
-            children: [
-              AdaptiveAppFrame(child: child ?? const SizedBox.shrink()),
-              if (_showSplash)
-                NeonSplashOverlay(
-                  onFinished: () {
-                    if (mounted) {
-                      setState(() => _showSplash = false);
-                    }
-                  },
-                ),
-            ],
-          ),
-          routerConfig: router,
+        return ListenableBuilder(
+          listenable: DisplayCurrencyController.changes,
+          builder: (context, child) => MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            title: 'Roam2World B2B',
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: themeMode,
+            builder: (context, child) => Stack(
+              children: [
+                AdaptiveAppFrame(child: child ?? const SizedBox.shrink()),
+                if (_showSplash)
+                  NeonSplashOverlay(
+                    onFinished: () {
+                      if (mounted) {
+                        setState(() => _showSplash = false);
+                      }
+                    },
+                  ),
+              ],
+            ),
+            routerConfig: router,
           ),
         );
       },
