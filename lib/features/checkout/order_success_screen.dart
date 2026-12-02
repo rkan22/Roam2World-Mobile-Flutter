@@ -82,10 +82,15 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
         (result.qrCode?.isNotEmpty ?? false) ||
         (result.activationCode?.isNotEmpty ?? false);
 
+    final status = result.status.trim().toLowerCase();
+    final completed = const {'completed', 'complete', 'success', 'successful', 'delivered'}.contains(status);
+    final failed = const {'failed', 'cancelled', 'canceled', 'refunded', 'rejected'}.contains(status);
+    final statusColor = failed ? AppColors.danger : completed ? AppColors.success : AppColors.warning;
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('Checkout'),
+        title: const Text('Order result'),
       ),
       body: SafeArea(
         child: FadeTransition(
@@ -95,9 +100,9 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
             position: _contentOffset,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
+                B2BSpacing.md,
                 B2BSpacing.lg,
-                B2BSpacing.xl,
-                B2BSpacing.lg,
+                B2BSpacing.md,
                 B2BSpacing.xxl,
               ),
               children: [
@@ -106,9 +111,10 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                 Container(
                   padding: const EdgeInsets.all(B2BSpacing.xl),
                   decoration: BoxDecoration(
-                    gradient: B2BGradients.primary,
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border.all(color: statusColor.withValues(alpha: .20)),
                     borderRadius: BorderRadius.circular(B2BRadius.xl),
-                    boxShadow: B2BShadows.hero,
+                    boxShadow: B2BShadows.card,
                   ),
                   child: Column(
                     children: [
@@ -119,7 +125,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            Positioned.fill(
+                            if (completed) Positioned.fill(
                               child: IgnorePointer(
                                 child: CustomPaint(
                                   painter: _CelebrationPainter(_controller),
@@ -133,23 +139,23 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                                 width: 82,
                                 height: 82,
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: .14),
+                                  color: statusColor.withValues(alpha: .10),
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white24),
+                                  border: Border.all(color: statusColor.withValues(alpha: .20)),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.white.withValues(
-                                        alpha: .18,
+                                      color: statusColor.withValues(
+                                        alpha: .12,
                                       ),
                                       blurRadius: 28,
                                       spreadRadius: 4,
                                     ),
                                   ],
                                 ),
-                                child: const Icon(
-                                  Icons.check_rounded,
+                                child: Icon(
+                                  failed ? Icons.error_outline_rounded : completed ? Icons.check_rounded : Icons.hourglass_top_rounded,
                                   size: 48,
-                                  color: Colors.white,
+                                  color: statusColor,
                                 ),
                               ),
                             ),
@@ -157,24 +163,24 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                         ),
                       ),
                       const SizedBox(height: B2BSpacing.lg),
-                      const Text(
-                        'Order completed',
+                      Text(
+                        failed ? 'Order not completed' : completed ? 'Order completed' : 'Order received',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
+                          color: statusColor,
+                          fontSize: 25,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -.5,
                         ),
                       ),
                       const SizedBox(height: B2BSpacing.xs),
                       Text(
-                        hasInstall
-                            ? 'Your eSIM is ready. Installation details are available now.'
-                            : 'Your order is confirmed. Installation details will appear after provisioning.',
+                        failed ? 'Check the order details for its current status.' : hasInstall
+                            ? 'Installation details are available now.'
+                            : completed ? 'Your order is completed. Check the order details for delivery information.' : 'Check the order details for provisioning updates.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           height: 1.45,
                         ),
                       ),
@@ -239,28 +245,28 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                 const SizedBox(height: B2BSpacing.lg),
                 B2BSurface(
                   showShadow: false,
-                  backgroundColor: hasInstall
+                  backgroundColor: failed ? AppColors.dangerSoft : hasInstall
                       ? AppColors.primaryLight
                       : AppColors.warningSoft,
-                  borderColor: hasInstall
+                  borderColor: failed ? AppColors.danger.withValues(alpha: .28) : hasInstall
                       ? AppColors.primary.withValues(alpha: .18)
                       : AppColors.warning.withValues(alpha: .28),
                   child: Row(
                     children: [
                       Icon(
-                        hasInstall
+                        failed ? Icons.error_outline_rounded : hasInstall
                             ? Icons.install_mobile_rounded
                             : Icons.hourglass_top_rounded,
-                        color: hasInstall
+                        color: failed ? AppColors.danger : hasInstall
                             ? AppColors.primary
                             : AppColors.warning,
                       ),
                       const SizedBox(width: B2BSpacing.sm),
                       Expanded(
                         child: Text(
-                          hasInstall
+                          failed ? 'Review the order status before trying again.' : hasInstall
                               ? 'Installation is ready for this order.'
-                              : 'Provisioning is still in progress.',
+                              : 'See the order details for delivery status.',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -268,7 +274,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                   ),
                 ),
                 const SizedBox(height: B2BSpacing.xl),
-                if (result.esimId != null || hasInstall)
+                if (!failed && (result.esimId != null || hasInstall))
                   FilledButton.icon(
                     onPressed: () => context.go('/esims'),
                     icon: const Icon(Icons.qr_code_2_rounded),
@@ -361,11 +367,11 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final normalized = status.toLowerCase();
-    final color =
-        normalized.contains('complete') || normalized.contains('success')
-        ? AppColors.success
-        : AppColors.warning;
+    final normalized = status.trim().toLowerCase();
+    final color = const {'failed', 'cancelled', 'canceled', 'refunded', 'rejected'}.contains(normalized)
+        ? AppColors.danger
+        : const {'completed', 'complete', 'success', 'successful', 'delivered'}.contains(normalized)
+        ? AppColors.success : AppColors.warning;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -373,7 +379,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(B2BRadius.pill),
       ),
       child: Text(
-        status.isEmpty ? 'Confirmed' : status,
+        status.isEmpty ? 'Unknown' : status,
         style: TextStyle(
           color: color,
           fontSize: 11,
