@@ -11,6 +11,11 @@ import '../packages/package_catalog.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
 import 'widgets/checkout_progress.dart';
+import 'llamaya_checkout_input.dart';
+import 'llamaya_checkout_repository.dart';
+import 'llamaya_result_adapter.dart';
+import 'widgets/llamaya_identity_form.dart';
+import 'widgets/llamaya_stock_selector.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.package});
@@ -27,7 +32,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _lastNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _simNumberController = TextEditingController();
+
+  final _llamayaDocument = TextEditingController();
+  final _llamayaNationality = TextEditingController();
+  final _llamayaEmail = TextEditingController();
+  final _llamayaSurname2 = TextEditingController();
+
+  String _llamayaDocumentType = 'passport';
+  DateTime? _llamayaBirthDate;
   final _ordersRepository = OrdersRepository();
+  final _llamayaRepository = LlamayaCheckoutRepository();
+
+  static const _llamayaCheckoutEnabled = bool.fromEnvironment(
+    'LLAMAYA_MOBILE_CHECKOUT_ENABLED',
+    defaultValue: false,
+  );
   final _walletRepository = WalletRepository();
 
   late Future<WalletData> _walletFuture;
@@ -76,6 +95,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _lastNameController.dispose();
     _phoneController.dispose();
     _simNumberController.dispose();
+    _llamayaDocument.dispose();
+    _llamayaNationality.dispose();
+    _llamayaEmail.dispose();
+    _llamayaSurname2.dispose();
     super.dispose();
   }
 
@@ -84,6 +107,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_currentStep > 0) {
       setState(() {
         _currentStep -= 1;
+        _accepted = false;
         _error = null;
       });
       return;
@@ -114,10 +138,68 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _submit();
   }
 
+  Future<void> _submitLlamaya() async {
+    if (!_llamayaCheckoutEnabled) {
+      setState(() {
+        _error = 'Llamaya mobile checkout is not enabled yet.';
+      });
+      return;
+    }
+
+    final package = widget.package;
+    final birthDate = _llamayaBirthDate;
+    final charge = package.walletChargeAmount;
+    final physical = package.packageType.toLowerCase() == 'simcard';
+
+    if (birthDate == null || charge == null || !package.hasValidWalletCharge) {
+      setState(() {
+        _error = 'Verify customer identity and USD charge.';
+      });
+      return;
+    }
+
+    final input = LlamayaCheckoutInput(
+      productId: package.id,
+      clientReference: 'MOBILE',
+      expectedAmountUsd: charge,
+      name: _firstNameController.text,
+      surname: _lastNameController.text,
+      surname2: _llamayaSurname2.text,
+      documentNumber: _llamayaDocument.text,
+      identificationType: _llamayaDocumentType,
+      dateOfBirth: birthDate,
+      nationalityId: _llamayaNationality.text,
+      email: _llamayaEmail.text,
+      physicalSim: physical,
+      iccid: physical ? _simNumberController.text : null,
+    );
+
+    final result = await _llamayaRepository.checkout(
+      package: package,
+      input: input,
+    );
+
+    if (!mounted) return;
+
+    _walletRepository.invalidateCache();
+
+    setState(() => _accepted = false);
+
+    final receipt = LlamayaResultAdapter.convert(
+      result,
+      packageName: package.name,
+    );
+
+    context.go('/checkout/success', extra: receipt);
+  }
+
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
-    if (widget.package.provider.toLowerCase() == 'cxtravel' &&
+    if (const {
+          'cxtravel',
+          'activationsim',
+        }.contains(widget.package.provider.toLowerCase()) &&
         !widget.package.hasValidWalletCharge) {
       setState(() {
         _error = 'The USD wallet charge is unavailable. Refresh the catalog.';
@@ -156,6 +238,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
+      if (widget.package.provider.toLowerCase() == 'activationsim') {
+        await _submitLlamaya();
+        return;
+      }
+
       final result = await _ordersRepository.createOrder(
         package: widget.package,
         firstName: _firstNameController.text,
@@ -173,7 +260,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = widget.package.provider.toLowerCase() == 'cxtravel'
+          _error =
+              const {
+                'cxtravel',
+                'activationsim',
+              }.contains(widget.package.provider.toLowerCase())
               ? 'Checkout could not be confirmed. Check your existing orders before purchasing again.'
               : 'The B2B order could not be completed. Please try again.';
         });
@@ -328,6 +419,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               return null;
                             },
                           ),
+                          if (provider == 'activationsim')
+                            LlamayaIdentityForm(
+                              document: _llamayaDocument,
+                              nationality: _llamayaNationality,
+                              email: _llamayaEmail,
+                              surname2: _llamayaSurname2,
+                              documentType: _llamayaDocumentType,
+                              birthDate: _llamayaBirthDate,
+                              onDocumentTypeChanged: (value) {
+                                setState(() {
+                                  _llamayaDocumentType = value;
+                                  _accepted = false;
+                                });
+                              },
+                              onBirthDateChanged: (value) {
+                                setState(() {
+                                  _llamayaBirthDate = value;
+                                  _accepted = false;
+                                });
+                              },
+                            ),
+                          if (provider == 'activationsim' && isPhysicalSim)
+                            LlamayaStockSelector(
+                              selectedIccid: _simNumberController.text.isEmpty
+                                  ? null
+                                  : _simNumberController.text,
+                              onSelected: (iccid) {
+                                _simNumberController.text = iccid ?? '';
+                                _accepted = false;
+                              },
+                            ),
                           if (requiresSimIdentifier) ...[
                             const SizedBox(height: 12),
                             TextFormField(
@@ -439,7 +561,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                         subtitle: Text(
-                          package.provider.toLowerCase() == 'cxtravel'
+                          const {
+                                'cxtravel',
+                                'activationsim',
+                              }.contains(package.provider.toLowerCase())
                               ? 'I authorize a wallet deduction of '
                                     '${package.formattedWalletCharge}.'
                               : 'The package price will be deducted from the business wallet.',
@@ -509,7 +634,10 @@ class _CartSummary extends StatelessWidget {
             value: package.formattedPrice,
             emphasized: true,
           ),
-          if (package.provider.toLowerCase() == 'cxtravel') ...[
+          if (const {
+            'cxtravel',
+            'activationsim',
+          }.contains(package.provider.toLowerCase())) ...[
             const Divider(height: 26),
             _SummaryRow(
               label: 'Exact USD wallet charge',
@@ -717,7 +845,10 @@ class _WalletSummary extends StatelessWidget {
 
     final currency = wallet!.currency;
     final available = wallet!.availableAmount;
-    final isCxTravel = package.provider.toLowerCase() == 'cxtravel';
+    final isCxTravel = const {
+      'cxtravel',
+      'activationsim',
+    }.contains(package.provider.toLowerCase());
 
     if (isCxTravel &&
         (!package.hasValidWalletCharge ||

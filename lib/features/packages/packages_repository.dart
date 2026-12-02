@@ -7,6 +7,7 @@ import '../../core/auth/auth_state.dart';
 import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
 import 'cxtravel_catalog.dart';
+import 'llamaya_catalog.dart';
 
 class PackagesRepository {
   PackagesRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
@@ -64,12 +65,12 @@ class PackagesRepository {
       }
 
       if (cached != null) {
-        final cxtravel = await _fetchCxTravelCatalog(role);
+        final cxtravel = await _fetchProtectedCatalogs(role);
 
         ensureCurrentSession();
 
         final packages = cached.packages
-            .where((item) => item.provider.trim().toLowerCase() != 'cxtravel')
+            .where((item) => !_isProtectedCatalog(item))
             .toList();
 
         final term = normalizedSearch.toLowerCase();
@@ -176,13 +177,11 @@ class PackagesRepository {
 
       packages.addAll(await _applyCentralPricing(externalPackages));
 
-      final cxtravel = await _fetchCxTravelCatalog(role);
+      final cxtravel = await _fetchProtectedCatalogs(role);
 
       ensureCurrentSession();
 
-      packages.removeWhere(
-        (package) => package.provider.trim().toLowerCase() == 'cxtravel',
-      );
+      packages.removeWhere((package) => _isProtectedCatalog(package));
 
       packages.addAll(cxtravel.packages);
 
@@ -238,12 +237,47 @@ class PackagesRepository {
         lastFetchUsedStale = true;
         return PackageCatalog(
           packages: stale.packages
-              .where((item) => item.provider.trim().toLowerCase() != 'cxtravel')
+              .where((item) => !_isProtectedCatalog(item))
               .toList(),
           hasMore: stale.hasMore,
         );
       }
       rethrow;
+    }
+  }
+
+  bool _isProtectedCatalog(MobilePackage package) {
+    final provider = package.provider.trim().toLowerCase();
+
+    return provider == 'cxtravel' || provider == 'activationsim';
+  }
+
+  Future<PackageCatalog> _fetchProtectedCatalogs(String role) async {
+    final catalogs = await Future.wait<PackageCatalog>([
+      _fetchCxTravelCatalog(role),
+      _fetchLlamayaCatalog(role),
+    ]);
+
+    return PackageCatalog(
+      packages: catalogs
+          .expand((catalog) => catalog.packages)
+          .toList(growable: false),
+      hasMore: false,
+    );
+  }
+
+  Future<PackageCatalog> _fetchLlamayaCatalog(String role) async {
+    if (role != 'reseller' && role != 'dealer') {
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
+
+    try {
+      return await _apiClient.get<PackageCatalog>(
+        '/api/v1/activationsim/sales/packages/',
+        parser: (response) => LlamayaCatalog.fromResponse(response, role: role),
+      );
+    } catch (_) {
+      return const PackageCatalog(packages: [], hasMore: false);
     }
   }
 

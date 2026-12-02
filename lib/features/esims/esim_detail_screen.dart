@@ -17,6 +17,8 @@ import 'euicc_profile_manager_screen.dart';
 import 'esims_repository.dart';
 import 'lpa_install_screen.dart';
 import 'provider_lifecycle_repository.dart';
+import '../llamaya/widgets/llamaya_owned_usage.dart';
+import '../llamaya/llamaya_provider.dart';
 import 'provider_status_sheet.dart';
 import 'widgets/esim_display_helpers.dart';
 import '../packages/package_catalog.dart';
@@ -409,6 +411,8 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final providerKey = _esim.providerKey.toLowerCase();
+
+    final isLlamaya = LlamayaProvider.matches(_esim);
     final statusColor = _esim.hasQr ? AppColors.success : AppColors.warning;
 
     return Scaffold(
@@ -658,15 +662,26 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   onCopyIccid: () => _copy(_esim.iccid, 'ICCID'),
                 ),
                 const SizedBox(height: B2BSpacing.lg),
+                if (isLlamaya) ...[
+                  LlamayaOwnedUsage(
+                    key: ValueKey('\${_esim.id}:\${_esim.iccid}'),
+                    esimId: '\${_esim.id}',
+                    iccid: _esim.iccid,
+                  ),
+                  const SizedBox(height: B2BSpacing.lg),
+                ],
                 Text('Actions', style: theme.textTheme.titleLarge),
                 const SizedBox(height: B2BSpacing.sm),
-                _ActionButton(
-                  onPressed: _operating ? null : _refreshProviderData,
-                  icon: Icons.sync_rounded,
-                  label: _operating ? 'Checking provider…' : 'Check live usage',
-                  filled: false,
-                  loading: _operating,
-                ),
+                if (!isLlamaya)
+                  _ActionButton(
+                    onPressed: _operating ? null : _refreshProviderData,
+                    icon: Icons.sync_rounded,
+                    label: _operating
+                        ? 'Checking provider…'
+                        : 'Check live usage',
+                    filled: false,
+                    loading: _operating,
+                  ),
                 if (providerKey.contains('tgt')) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
