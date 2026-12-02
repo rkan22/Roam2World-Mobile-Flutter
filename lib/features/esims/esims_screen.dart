@@ -97,7 +97,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
             children: [
               Row(
                 children: [
@@ -106,8 +106,8 @@ class _EsimsScreenState extends State<EsimsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'eSIM Workspace',
-                          style: theme.textTheme.headlineLarge,
+                          'SIM Management',
+                          style: theme.textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 5),
                         Text(
@@ -134,7 +134,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
                 children: [
                   Expanded(
                     child: _SummaryCard(
-                      label: 'Total eSIMs',
+                      label: 'Results',
                       value: '${_esims.length}',
                       icon: Icons.sim_card_rounded,
                       color: AppColors.primary,
@@ -305,14 +305,14 @@ class _EsimCard extends StatelessWidget {
 
     return Material(
       color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(B2BRadius.xl),
+      borderRadius: BorderRadius.circular(B2BRadius.md),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.md),
         child: Container(
-          padding: const EdgeInsets.all(17),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(B2BRadius.xl),
+            borderRadius: BorderRadius.circular(B2BRadius.md),
             border: Border.all(color: theme.colorScheme.outlineVariant),
             boxShadow: theme.brightness == Brightness.light
                 ? B2BShadows.card
@@ -368,7 +368,7 @@ class _EsimCard extends StatelessWidget {
                     ),
                     child: Text(
                       esimDisplayStatus(
-                        esim.hasQr ? 'ready_to_install' : esim.status,
+                        esim.status,
                       ),
                       style: TextStyle(
                         color: color,
@@ -383,7 +383,7 @@ class _EsimCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
+                  color: theme.colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -432,7 +432,7 @@ class _EsimCard extends StatelessWidget {
                     child: Text(
                       esim.hasQr
                           ? 'Installation package ready'
-                          : 'Provisioning in progress',
+                          : 'Installation data unavailable',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
