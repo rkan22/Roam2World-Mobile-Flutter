@@ -487,120 +487,128 @@ class CatalogPlanCard extends StatelessWidget {
     final available = package.isPriceAvailable && package.price.isFinite;
     final manual = package.provider.toLowerCase() == 'manual';
 
-    return B2BSurface(
-      padding: const EdgeInsets.all(12),
-      radius: 18,
-      onTap: available ? onTap : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 180;
+        final inset = compact ? 8.0 : 12.0;
+        final gap = compact ? 4.0 : 8.0;
+
+        return B2BSurface(
+          padding: EdgeInsets.all(inset),
+          radius: 18,
+          onTap: available ? onTap : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              B2BSimIcon(physical: physical, size: 30),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  physical ? 'SIM Card' : 'eSIM',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            package.dataLabel,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: scheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            package.destination,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 14,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  package.validityLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 26,
-            child: package.supportedCountries.isNotEmpty
-                ? _CoveragePreview(countries: package.supportedCountries)
-                : Align(
-                    alignment: Alignment.centerLeft,
-                    child: PackageDestinationVisual(
-                      code: package.countryCode,
-                      destinationKey: package.destinationKey,
-                      size: 24,
+              Row(
+                children: [
+                  B2BSimIcon(physical: physical, size: compact ? 26 : 30),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      physical ? 'SIM Card' : 'eSIM',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium,
                     ),
                   ),
-          ),
-          if (manual)
-            Text(
-              'Manual delivery',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall,
-            ),
-          const Spacer(),
-          const Divider(height: 12),
-          Text(
-            available
-                ? CurrencyController.instance.format(
-                    package.price,
-                    fromCurrency: package.currency,
-                  )
-                : 'Contact Admin',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: available ? scheme.primary : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: available ? onTap : null,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 10,
+                ],
+              ),
+              SizedBox(height: gap),
+              Text(
+                package.dataLabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: scheme.onSurface,
                 ),
               ),
-              child: Text(
-                available ? 'View Package' : 'Unavailable',
+              const SizedBox(height: 4),
+              Text(
+                package.destination,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium,
               ),
-            ),
+              SizedBox(height: compact ? 4 : 6),
+              Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      package.validityLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: gap),
+              SizedBox(
+                height: compact ? 24 : 26,
+                child: package.supportedCountries.isNotEmpty
+                    ? _CoveragePreview(countries: package.supportedCountries)
+                    : Align(
+                        alignment: Alignment.centerLeft,
+                        child: PackageDestinationVisual(
+                          code: package.countryCode,
+                          destinationKey: package.destinationKey,
+                          size: 24,
+                        ),
+                      ),
+              ),
+              if (manual)
+                Text(
+                  'Manual delivery',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall,
+                ),
+              const Spacer(),
+              Divider(height: compact ? 8 : 12),
+              Text(
+                available
+                    ? CurrencyController.instance.format(
+                        package.price,
+                        fromCurrency: package.currency,
+                      )
+                    : 'Contact Admin',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: available ? scheme.primary : scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              SizedBox(height: gap),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: available ? onTap : null,
+                  style: FilledButton.styleFrom(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: compact ? 6 : 10,
+                    ),
+                  ),
+                  child: Text(
+                    available ? 'View Package' : 'Unavailable',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
