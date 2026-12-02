@@ -21,13 +21,6 @@ class PackageDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Plan Details'),
         centerTitle: true,
-        actions: [
-          IconButton(
-            onPressed: () {},
-            tooltip: 'More',
-            icon: const Icon(Icons.more_horiz_rounded),
-          ),
-        ],
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
@@ -50,7 +43,7 @@ class PackageDetailScreen extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
         children: [
           _ProductCard(package: package, typeLabel: typeLabel),
           const SizedBox(height: 14),
@@ -94,24 +87,15 @@ class _ProductCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const _LiveBadge(),
-              const SizedBox(width: 10),
               PackageDestinationVisual(
                 code: package.countryCode,
-                destinationKey: '',
-                size: 38,
+                destinationKey: package.destination,
+                size: 48,
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            package.displayProvider,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -168,20 +152,8 @@ class _ProductCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                FilledButton.icon(
-                  onPressed: package.isPriceAvailable
-                      ? () => context.push('/checkout', extra: package)
-                      : null,
-                  icon: Icon(
-                    package.isPriceAvailable
-                        ? Icons.shopping_cart_outlined
-                        : Icons.chat_bubble_outline_rounded,
-                    size: 18,
-                  ),
-                  label: Text(
-                    package.isPriceAvailable ? 'Add to cart' : 'Contact Admin',
-                  ),
-                ),
+                const Icon(Icons.account_balance_wallet_outlined,
+                    color: AppColors.primaryDark, size: 30),
               ],
             ),
           ),
@@ -421,10 +393,10 @@ class _DetailCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.md),
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: theme.brightness == Brightness.light
             ? B2BShadows.card
@@ -482,25 +454,6 @@ class _ValueChip extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LiveBadge extends StatelessWidget {
-  const _LiveBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE2F8E9),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: const Text(
-        'Live',
-        style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w900),
       ),
     );
   }
