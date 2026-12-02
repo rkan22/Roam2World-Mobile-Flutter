@@ -174,14 +174,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
-                  20,
-                  8,
-                  20,
+                  14,
+                  12,
+                  14,
                   keyboardInset + (keyboardOpen ? 24 : 126),
                 ),
                 children: [
                   CheckoutProgress(currentStep: _currentStep),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   Text(switch (_currentStep) {
                     0 => 'Your cart',
                     1 => 'Customer details',
@@ -394,8 +394,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
           Positioned(
-            left: 20,
-            right: 20,
+            left: 14,
+            right: 14,
             bottom: bottomOffset,
             child: _CheckoutAction(
               package: package,
@@ -429,10 +429,10 @@ class _CartSummary extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.md),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
@@ -468,10 +468,10 @@ class _PackageSummary extends StatelessWidget {
         : 'eSIM';
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.md),
         border: Border.all(color: scheme.outlineVariant),
         boxShadow: theme.brightness == Brightness.light
             ? B2BShadows.card
@@ -483,7 +483,7 @@ class _PackageSummary extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
+              color: scheme.primary.withValues(alpha: .07),
               borderRadius: BorderRadius.circular(B2BRadius.md),
             ),
             child: Row(
@@ -723,9 +723,9 @@ class _CheckoutAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      elevation: 12,
+      elevation: 4,
       color: Theme.of(context).colorScheme.surface,
-      shadowColor: Colors.black.withValues(alpha: .16),
+      shadowColor: AppColors.primaryDark.withValues(alpha: .12),
       borderRadius: BorderRadius.circular(B2BRadius.lg),
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -828,10 +828,10 @@ class _SectionCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.md),
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: theme.brightness == Brightness.light
             ? B2BShadows.card
