@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/widgets/b2b_price.dart';
 import 'b2b_surface.dart';
+import 'b2b_sim_icon.dart';
 
 class B2BOperatorCard extends StatelessWidget {
   const B2BOperatorCard({
@@ -48,7 +49,7 @@ class B2BOperatorCard extends StatelessWidget {
                   color: scheme.primary.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(Icons.sim_card_outlined, color: scheme.primary),
+                child: B2BSimIcon(physical: physical),
               ),
               const SizedBox(width: 12),
               Expanded(
