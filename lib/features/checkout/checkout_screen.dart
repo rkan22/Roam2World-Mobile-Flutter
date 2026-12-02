@@ -117,6 +117,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
+    if (widget.package.provider.toLowerCase() == 'cxtravel' &&
+        !widget.package.hasValidWalletCharge) {
+      setState(() {
+        _error = 'The USD wallet charge is unavailable. Refresh the catalog.';
+      });
+      return;
+    }
+
     if (!widget.package.isPriceAvailable) {
       setState(() {
         _error = 'This package does not currently have an approved B2B price.';
@@ -165,7 +173,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = 'The B2B order could not be completed. Please try again.';
+          _error = widget.package.provider.toLowerCase() == 'cxtravel'
+              ? 'Checkout could not be confirmed. Check your existing orders before purchasing again.'
+              : 'The B2B order could not be completed. Please try again.';
         });
       }
     } finally {
@@ -428,8 +438,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           'Customer and package information is correct',
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        subtitle: const Text(
-                          'The package price will be deducted from the business wallet.',
+                        subtitle: Text(
+                          package.provider.toLowerCase() == 'cxtravel'
+                              ? 'I authorize a wallet deduction of '
+                                    '${package.formattedWalletCharge}.'
+                              : 'The package price will be deducted from the business wallet.',
                         ),
                       ),
                     ),
@@ -496,6 +509,14 @@ class _CartSummary extends StatelessWidget {
             value: package.formattedPrice,
             emphasized: true,
           ),
+          if (package.provider.toLowerCase() == 'cxtravel') ...[
+            const Divider(height: 26),
+            _SummaryRow(
+              label: 'Exact USD wallet charge',
+              value: package.formattedWalletCharge,
+              emphasized: true,
+            ),
+          ],
         ],
       ),
     );
@@ -696,7 +717,26 @@ class _WalletSummary extends StatelessWidget {
 
     final currency = wallet!.currency;
     final available = wallet!.availableAmount;
-    final afterOrder = available - package.price;
+    final isCxTravel = package.provider.toLowerCase() == 'cxtravel';
+
+    if (isCxTravel &&
+        (!package.hasValidWalletCharge ||
+            currency.toUpperCase() != package.walletChargeCurrency)) {
+      return _SectionCard(
+        step: '2',
+        title: 'Business wallet',
+        subtitle: 'Wallet currency or checkout charge could not be verified.',
+        child: OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry balance check'),
+        ),
+      );
+    }
+
+    final charge = isCxTravel ? package.walletChargeValue! : package.price;
+
+    final afterOrder = available - charge;
     final sufficient = afterOrder >= 0;
 
     String money(double value) {
@@ -712,7 +752,9 @@ class _WalletSummary extends StatelessWidget {
           _SummaryRow(label: 'Available balance', value: money(available)),
           _SummaryRow(
             label: 'Order total',
-            value: '-${package.formattedPrice}',
+            value: isCxTravel
+                ? '-${package.formattedWalletCharge}'
+                : '-${package.formattedPrice}',
           ),
           const Divider(height: 28),
           _SummaryRow(

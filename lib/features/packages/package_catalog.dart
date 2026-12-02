@@ -128,6 +128,8 @@ class MobilePackage {
     required this.isFeatured,
     this.isPriceVisible = true,
     this.activationDateRequired = false,
+    this.walletChargeAmount,
+    this.walletChargeCurrency,
     this.badgeLabel,
     this.description = '',
     this.supportedCountries = const [],
@@ -153,6 +155,19 @@ class MobilePackage {
   final bool isFeatured;
   final bool isPriceVisible;
   final bool activationDateRequired;
+  final String? walletChargeAmount;
+  final String? walletChargeCurrency;
+
+  double? get walletChargeValue => double.tryParse(walletChargeAmount ?? '');
+
+  bool get hasValidWalletCharge =>
+      walletChargeCurrency == 'USD' &&
+      walletChargeValue != null &&
+      walletChargeValue!.isFinite &&
+      walletChargeValue! > 0;
+
+  String get formattedWalletCharge =>
+      hasValidWalletCharge ? 'USD $walletChargeAmount' : 'Unavailable';
   final String? badgeLabel;
   final List<PackageCountry> supportedCountries;
 
@@ -263,6 +278,8 @@ class MobilePackage {
               !json.containsKey('isPriceVisible') &&
               price > 0),
       activationDateRequired: json['activation_date_required'] == true,
+      walletChargeAmount: json['wallet_charge_amount']?.toString(),
+      walletChargeCurrency: json['wallet_charge_currency']?.toString(),
       badgeLabel: _badgeLabel(json),
       description: _description(json),
       supportedCountries: countries,
@@ -314,6 +331,8 @@ class MobilePackage {
     isFeatured: isFeatured,
     isPriceVisible: value > 0,
     activationDateRequired: activationDateRequired,
+    walletChargeAmount: walletChargeAmount,
+    walletChargeCurrency: walletChargeCurrency,
     badgeLabel: badgeLabel,
     description: description,
     supportedCountries: supportedCountries,

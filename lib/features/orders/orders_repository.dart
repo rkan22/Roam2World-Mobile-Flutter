@@ -148,6 +148,15 @@ class OrdersRepository {
 
     final current = matches.single;
 
+    if (!package.hasValidWalletCharge ||
+        !current.hasValidWalletCharge ||
+        current.walletChargeCurrency != package.walletChargeCurrency ||
+        current.walletChargeValue != package.walletChargeValue) {
+      throw StateError(
+        'Wallet charge changed. Refresh and confirm the new price.',
+      );
+    }
+
     if (current.currency != package.currency ||
         (current.price - package.price).abs() > 0.000001) {
       throw StateError('Package price changed. Refresh the catalog.');
@@ -156,6 +165,68 @@ class OrdersRepository {
     if (current.activationDateRequired != package.activationDateRequired) {
       throw StateError('Activation requirements changed.');
     }
+  }
+
+  Future<MobileOrderResult> _recoverCxTravelOrder({
+    required String reference,
+    required String packageId,
+    required int sessionRevision,
+  }) async {
+    void ensureSession() {
+      if (AuthState.instance.sessionRevision != sessionRevision) {
+        throw StateError('Checkout session changed.');
+      }
+    }
+
+    ensureSession();
+
+    final current = await _apiClient.get<MobileOrderResult>(
+      '/api/v1/cxtravel/mobile/order-status/',
+      queryParameters: {'client_order_id': reference},
+      parser: (response) {
+        final data = Map<String, dynamic>.from(response as Map);
+
+        if (data['success'] != true ||
+            data['provider'] != 'cxtravel' ||
+            data['client_order_id'] != reference ||
+            data['package_id'] != packageId ||
+            data['read_only'] != true) {
+          throw StateError('Existing order could not be verified.');
+        }
+
+        if (data['manual_reconciliation_required'] == true) {
+          throw StateError('Existing order requires support review.');
+        }
+
+        return MobileOrderResult.fromResponse(data);
+      },
+    );
+
+    ensureSession();
+
+    if (!current.isPending) {
+      return current;
+    }
+
+    final result = await _apiClient.post<MobileOrderResult>(
+      '/api/v1/cxtravel/mobile/order-readback/',
+      data: {'client_order_id': reference},
+      parser: (response) {
+        final data = Map<String, dynamic>.from(response as Map);
+
+        if (data['provider'] != 'cxtravel' ||
+            data['client_order_id'] != reference ||
+            data['order_id']?.toString() != current.orderId) {
+          throw StateError('Readback identity could not be verified.');
+        }
+
+        return MobileOrderResult.fromResponse(data);
+      },
+    );
+
+    ensureSession();
+
+    return result;
   }
 
   Future<MobileOrderResult> createOrder({
@@ -239,6 +310,21 @@ class OrdersRepository {
       if (persistentKey != null) {
         final stored = await _tokenStorage.readCheckoutReference(persistentKey);
 
+        if (stored != null) {
+          final recovered = await _recoverCxTravelOrder(
+            reference: stored,
+            packageId: package.id,
+            sessionRevision: sessionRevision,
+          );
+
+          if (recovered.isCompleted && recovered.hasReadyQr) {
+            await _tokenStorage.deleteCheckoutReference(persistentKey);
+            _checkoutClientOrderIds.remove(persistentKey);
+          }
+
+          return recovered;
+        }
+
         if (stored == null) {
           await _verifyCxTravelOffer(package, checkoutRole!);
 
@@ -280,6 +366,9 @@ class OrdersRepository {
           if (package.provider.trim().toLowerCase() == 'cxtravel')
             'provider': 'cxtravel',
           if (isCxTravel && activeTime != null) 'active_time': activeTime,
+          if (isCxTravel) 'expected_charge_amount': package.walletChargeAmount,
+          if (isCxTravel)
+            'expected_charge_currency': package.walletChargeCurrency,
           'quantity': 1,
           'customer_first_name': firstName.trim(),
           'customer_last_name': lastName.trim(),
@@ -295,7 +384,7 @@ class OrdersRepository {
         throw StateError('Checkout session changed.');
       }
 
-      if (result.isCompleted) {
+      if (result.isCompleted && (!isCxTravel || result.hasReadyQr)) {
         if (persistentKey != null) {
           await _tokenStorage.deleteCheckoutReference(persistentKey);
           _checkoutClientOrderIds.remove(persistentKey);

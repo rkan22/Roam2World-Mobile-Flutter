@@ -11,6 +11,7 @@ class MobileOrderResult {
     this.qrCode,
     this.activationCode,
     this.installAvailable = false,
+    this.qrReady = false,
   });
 
   final String orderId;
@@ -24,6 +25,13 @@ class MobileOrderResult {
   final String? qrCode;
   final String? activationCode;
   final bool installAvailable;
+  final bool qrReady;
+
+  bool get hasReadyQr =>
+      isCompleted &&
+      qrReady &&
+      ((qrCode?.trim().isNotEmpty ?? false) ||
+          (activationCode?.trim().isNotEmpty ?? false));
 
   factory MobileOrderResult.fromResponse(dynamic response) {
     final root = Map<String, dynamic>.from(response as Map);
@@ -61,6 +69,7 @@ class MobileOrderResult {
       qrCode: data['qr_code']?.toString(),
       activationCode: data['activation_code']?.toString(),
       installAvailable: data['install_available'] == true,
+      qrReady: data['qr_ready'] == true,
     );
   }
 

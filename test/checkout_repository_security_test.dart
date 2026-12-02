@@ -33,6 +33,23 @@ class MemoryCheckoutStorage extends TokenStorage {
 
 class FakeCheckoutApi extends ApiClient {
   bool offerEnabled = true;
+  bool existingOrderFound = true;
+  final statusRequests = <String>[];
+
+  Map<String, dynamic> orderResponse(String reference) => {
+    'success': true,
+    'provider': 'cxtravel',
+    'client_order_id': reference,
+    'package_id': 'shared-package-id',
+    'order_id': '100',
+    'order_number': 'TEST-100',
+    'status': status,
+    'currency': 'USD',
+    'total_amount': '16.41',
+    'read_only': true,
+    'qr_ready': status == 'completed',
+    if (status == 'completed') 'qr_code': 'TEST-QR',
+  };
   double offerPrice = 10;
 
   @override
@@ -41,6 +58,18 @@ class FakeCheckoutApi extends ApiClient {
     Map<String, dynamic>? queryParameters,
     required T Function(dynamic data) parser,
   }) async {
+    if (path.endsWith('/order-status/')) {
+      final reference = queryParameters?['client_order_id']?.toString() ?? '';
+
+      statusRequests.add(reference);
+
+      if (!existingOrderFound) {
+        throw StateError('Existing order not found.');
+      }
+
+      return parser(orderResponse(reference));
+    }
+
     return parser({
       'products': [
         if (offerEnabled)
@@ -56,6 +85,8 @@ class FakeCheckoutApi extends ApiClient {
             'commercial_offer': {
               'sku': 'shared-package-id',
               'purchase_enabled': true,
+              'charge_amount': '16.41',
+              'charge_currency': 'USD',
               'activation_type': 2,
             },
             'network_details': {
@@ -90,6 +121,10 @@ class FakeCheckoutApi extends ApiClient {
       throw StateError('Simulated network failure');
     }
 
+    if (path.endsWith('/order-readback/') || data['provider'] == 'cxtravel') {
+      return parser(orderResponse(data['client_order_id'].toString()));
+    }
+
     return parser({
       'success': true,
       'data': {
@@ -119,6 +154,8 @@ MobilePackage makePackage(String provider) {
     countryCode: 'EU',
     isFeatured: false,
     activationDateRequired: provider == 'cxtravel',
+    walletChargeAmount: provider == 'cxtravel' ? '16.41' : null,
+    walletChargeCurrency: provider == 'cxtravel' ? 'USD' : null,
   );
 }
 
@@ -314,8 +351,8 @@ void main() {
 
     await checkout('cxtravel');
 
-    expect(api.requests.length, 2);
-    expect(api.requests.last['client_order_id'], reference);
+    expect(api.requests.length, 1);
+    expect(api.statusRequests.single, reference);
   });
 
   test('persistent checkout key uses SHA-256', () async {
@@ -472,5 +509,117 @@ void main() {
     await checkout('cxtravel');
 
     expect(api.requests.length, 1);
+  });
+
+  test('missing existing order never triggers another purchase', () async {
+    api.fail = true;
+
+    await expectLater(checkout('cxtravel'), throwsStateError);
+
+    api.fail = false;
+    api.existingOrderFound = false;
+
+    await expectLater(checkout('cxtravel'), throwsStateError);
+
+    expect(api.requests.length, 1);
+    expect(api.statusRequests.length, 1);
+    expect(storage.references.length, 1);
+  });
+
+  test('pending order uses readback instead of purchase endpoint', () async {
+    api.status = 'processing';
+
+    await checkout('cxtravel');
+    await checkout('cxtravel');
+
+    expect(
+      api.paths.where((path) => path == '/api/v1/mobile/b2b/checkout/').length,
+      1,
+    );
+
+    expect(api.paths.last, '/api/v1/cxtravel/mobile/order-readback/');
+
+    expect(api.statusRequests.length, 1);
+    expect(storage.references.length, 1);
+  });
+
+  test('CXTravel sends authoritative USD charge', () async {
+    await checkout('cxtravel');
+
+    expect(api.requests.single['expected_charge_amount'], '16.41');
+
+    expect(api.requests.single['expected_charge_currency'], 'USD');
+  });
+
+  test('legacy provider does not send CXTravel charge fields', () async {
+    await checkout('worldmove');
+
+    expect(api.requests.single.containsKey('expected_charge_amount'), isFalse);
+
+    expect(
+      api.requests.single.containsKey('expected_charge_currency'),
+      isFalse,
+    );
+  });
+
+  test('completed order recovery does not submit another purchase', () async {
+    api.status = 'processing';
+
+    await checkout('cxtravel');
+
+    api.status = 'completed';
+
+    await checkout('cxtravel');
+
+    expect(api.requests.length, 1);
+    expect(api.statusRequests.length, 1);
+    expect(storage.references, isEmpty);
+  });
+
+  test('failed recovery preserves original reference', () async {
+    api.status = 'processing';
+
+    await checkout('cxtravel');
+
+    final reference = storage.references.values.single;
+
+    api.fail = true;
+
+    await expectLater(checkout('cxtravel'), throwsStateError);
+
+    expect(storage.references.values.single, reference);
+
+    expect(
+      api.paths.where((path) => path == '/api/v1/mobile/b2b/checkout/').length,
+      1,
+    );
+  });
+
+  test('cancelled existing order never creates replacement purchase', () async {
+    api.status = 'processing';
+
+    await checkout('cxtravel');
+
+    api.status = 'cancelled';
+
+    await checkout('cxtravel');
+
+    expect(api.requests.length, 1);
+    expect(api.statusRequests.length, 1);
+    expect(storage.references.length, 1);
+  });
+
+  test('refunded existing order never creates replacement purchase', () async {
+    api.status = 'processing';
+
+    await checkout('cxtravel');
+
+    api.status = 'refunded';
+
+    await checkout('cxtravel');
+
+    expect(api.requests.length, 1);
+    expect(api.statusRequests.length, 1);
+    expect(storage.references.length, 1);
   });
 }

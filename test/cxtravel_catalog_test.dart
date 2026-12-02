@@ -15,6 +15,8 @@ Map<String, dynamic> product() => {
   'commercial_offer': {
     'sku': 'Pe_TEST_25',
     'purchase_enabled': true,
+    'charge_amount': '16.41',
+    'charge_currency': 'USD',
     'activation_type': 2,
   },
   'network_details': {

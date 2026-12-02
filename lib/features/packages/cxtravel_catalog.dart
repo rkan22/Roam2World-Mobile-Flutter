@@ -40,6 +40,17 @@ class CxTravelCatalog {
         continue;
       }
 
+      final chargeAmount = offer['charge_amount']?.toString() ?? '';
+      final chargeCurrency = offer['charge_currency'];
+      final charge = double.tryParse(chargeAmount);
+
+      if (chargeCurrency != 'USD' ||
+          charge == null ||
+          !charge.isFinite ||
+          charge <= 0) {
+        continue;
+      }
+
       final activationType = offer['activation_type'];
 
       if (activationType != 2 ||
@@ -74,6 +85,8 @@ class CxTravelCatalog {
           'package_type': 'esim',
           'price': price,
           'currency': 'EUR',
+          'wallet_charge_amount': chargeAmount,
+          'wallet_charge_currency': chargeCurrency,
           'is_price_visible': true,
           'description': network['data_description'],
           'activation_date_required': true,
