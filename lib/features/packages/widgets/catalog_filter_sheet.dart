@@ -231,7 +231,7 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _FilterTitle(label: 'Product type'),
-                  _ChoiceWrap(
+                  _FilterDropdown(
                     values: const [
                       ('', 'All'),
                       ('esim', 'eSIM'),
@@ -246,7 +246,13 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                   const SizedBox(height: 24),
                   _FilterTitle(label: 'Country / Coverage'),
                   DropdownButtonFormField<String>(
-                    initialValue: _selection.countryCode,
+                    key: ValueKey('country-${_selection.countryCode}'),
+                    initialValue:
+                        widget.countries.any(
+                          (country) => country.code == _selection.countryCode,
+                        )
+                        ? _selection.countryCode
+                        : '',
                     isExpanded: true,
                     items: [
                       const DropdownMenuItem(
@@ -267,7 +273,7 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                   ),
                   const SizedBox(height: 24),
                   _FilterTitle(label: 'Data allowance'),
-                  _ChoiceWrap(
+                  _FilterDropdown(
                     values: const [
                       ('', 'Any'),
                       ('1-5', '1 – 5 GB'),
@@ -284,7 +290,7 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                   ),
                   const SizedBox(height: 24),
                   _FilterTitle(label: 'Validity'),
-                  _ChoiceWrap(
+                  _FilterDropdown(
                     values: const [
                       ('', 'Any'),
                       ('1-7', '1 – 7 Days'),
@@ -303,7 +309,13 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                   const SizedBox(height: 24),
                   _FilterTitle(label: 'Operator'),
                   DropdownButtonFormField<String>(
-                    initialValue: _selection.operatorKey,
+                    key: ValueKey('operator-${_selection.operatorKey}'),
+                    initialValue:
+                        widget.operators.any(
+                          (operator) => operator.$2 == _selection.operatorKey,
+                        )
+                        ? _selection.operatorKey
+                        : '',
                     isExpanded: true,
                     items: widget.operators
                         .map(
@@ -363,8 +375,8 @@ class _FilterTitle extends StatelessWidget {
   );
 }
 
-class _ChoiceWrap extends StatelessWidget {
-  const _ChoiceWrap({
+class _FilterDropdown extends StatelessWidget {
+  const _FilterDropdown({
     required this.values,
     required this.selected,
     required this.onSelected,
@@ -376,17 +388,18 @@ class _ChoiceWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
+    return DropdownButtonFormField<String>(
+      key: ValueKey(selected),
+      initialValue: values.any((item) => item.$1 == selected) ? selected : '',
+      isExpanded: true,
+      items: [
         for (final item in values)
-          ChoiceChip(
-            label: Text(item.$2),
-            selected: selected == item.$1,
-            onSelected: (_) => onSelected(item.$1),
+          DropdownMenuItem(
+            value: item.$1,
+            child: Text(item.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
       ],
+      onChanged: (value) => onSelected(value ?? ''),
     );
   }
 }
