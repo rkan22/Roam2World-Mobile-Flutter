@@ -50,6 +50,32 @@ class ApiClient {
         onError: (exception, handler) async {
           unawaited(CrashReportingService.recordApiFailure(exception));
           final request = exception.requestOptions;
+
+          final worldmoveIrreversible =
+              request.method.toUpperCase() == 'POST' &&
+              RegExp(
+                r'/worldmove/(order|orders|topup|'
+                r'bulk-topup|bulk/topup)/?$',
+              ).hasMatch(request.path);
+
+          if (worldmoveIrreversible) {
+            handler.next(exception);
+            return;
+          }
+
+          final masOrangeIrreversible =
+              request.method.toUpperCase() == 'POST' &&
+              RegExp(
+                r'/tiekom/orders/owned/[0-9]+/'
+                r'(esim-fund|physical-fund|'
+                r'esim-activate-once|physical-activate)/?$',
+              ).hasMatch(request.path);
+
+          if (masOrangeIrreversible) {
+            handler.next(exception);
+            return;
+          }
+
           final isUnauthorized = exception.response?.statusCode == 401;
           final isRefreshRequest = request.path == ApiEndpoints.tokenRefresh;
           final alreadyRetried = request.extra['retried_after_refresh'] == true;

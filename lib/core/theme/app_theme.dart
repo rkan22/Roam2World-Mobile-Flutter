@@ -51,14 +51,14 @@ class AppTheme {
         color: textPrimary,
       ),
       headlineLarge: TextStyle(
-        fontSize: 30,
+        fontSize: 28,
         height: 1.08,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.8,
         color: textPrimary,
       ),
       headlineMedium: TextStyle(
-        fontSize: 24,
+        fontSize: 23,
         height: 1.15,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.5,
@@ -122,8 +122,8 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         foregroundColor: textPrimary,
-        titleSpacing: 20,
-        toolbarHeight: 64,
+        titleSpacing: 18,
+        toolbarHeight: 60,
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w800,
@@ -133,7 +133,7 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: surface,
-        elevation: isDark ? 0 : 1,
+        elevation: 0,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shadowColor: isDark
@@ -145,7 +145,7 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 74,
+        height: 70,
         backgroundColor: surface,
         elevation: 0,
         shadowColor: Colors.transparent,
@@ -204,7 +204,7 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style:
             FilledButton.styleFrom(
-              minimumSize: const Size(0, 52),
+              minimumSize: const Size(0, 48),
               backgroundColor: primary,
               foregroundColor: AppColors.navy,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -235,7 +235,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style:
             ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 52),
+              minimumSize: const Size(0, 48),
               backgroundColor: primary,
               foregroundColor: AppColors.navy,
               shape: RoundedRectangleBorder(
@@ -265,7 +265,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style:
             OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 50),
+              minimumSize: const Size(0, 48),
               foregroundColor: primary,
               side: BorderSide(
                 color: isDark
@@ -337,7 +337,7 @@ class AppTheme {
           horizontal: B2BSpacing.md,
           vertical: B2BSpacing.xxs,
         ),
-        minTileHeight: 58,
+        minTileHeight: 54,
         iconColor: textSecondary,
         textColor: textPrimary,
         titleTextStyle: TextStyle(

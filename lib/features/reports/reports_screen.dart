@@ -71,9 +71,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
               B2BSpacing.md,
-              B2BSpacing.lg,
+              B2BSpacing.sm,
+              B2BSpacing.md,
               B2BSpacing.xxl,
             ),
             children: [
@@ -330,9 +330,7 @@ class _HeroStat extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
         ],
       ),

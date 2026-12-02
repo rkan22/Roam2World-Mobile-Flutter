@@ -2,20 +2,20 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   // Roam2World web brand palette.
-  static const primary = Color(0xFF07ACE9);
+  static const primary = Color(0xFF03A9F4);
   static const primaryDark = Color(0xFF0891B2);
-  static const primaryLight = Color(0xFFD8F1FD);
-  static const primarySoft = Color(0xFFEAF8FE);
+  static const primaryLight = Color(0xFFE1F5FE);
+  static const primarySoft = Color(0xFFF0F9FF);
 
   static const accent = Color(0xFF22D0F7);
   static const accentSoft = Color(0xFFE6FAFE);
   static const violet = Color(0xFF8B5CF6);
-  static const sky = Color(0xFF07ACE9);
+  static const sky = Color(0xFF03A9F4);
 
   static const navy = Color(0xFF020817);
-  static const background = Color(0xFFF8FAFC);
+  static const background = Color(0xFFF5F7FB);
   static const card = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFF8FAFC);
+  static const surfaceMuted = Color(0xFFF5F7FB);
   static const surfaceRaised = Color(0xFFFFFFFF);
 
   static const textPrimary = Color(0xFF020817);
@@ -35,7 +35,7 @@ class AppColors {
   static const vodafone = Color(0xFFE60000);
 
   // Mirrors the web cyan identity with its violet accent glow.
-  static const heroStart = Color(0xFF07ACE9);
+  static const heroStart = Color(0xFF03A9F4);
   static const heroMiddle = Color(0xFF22D0F7);
   static const heroEnd = Color(0xFF8B5CF6);
 }

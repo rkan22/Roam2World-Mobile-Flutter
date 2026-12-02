@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/b2b_price.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../customers/customers_repository.dart';
@@ -372,10 +373,7 @@ class _KpnDailyScreenState extends State<KpnDailyScreen> {
                       ? 'Physical SIM Top-up'
                       : 'Currently unavailable',
                 ),
-                trailing: Text(
-                  'USD ${offer.amountUsd}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                trailing: B2BPrice(amount: offer.amountUsd.toString(), currency: 'USD', showOriginal: true),
               ),
             ),
           const SizedBox(height: 20),

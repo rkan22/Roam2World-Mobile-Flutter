@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/b2b_price.dart';
 
 import '../../core/auth/auth_state.dart';
 
@@ -307,10 +308,7 @@ class _PluscellLineScreenState extends State<PluscellLineScreen> {
                       ? 'Verified price • Continue'
                       : 'Checkout unavailable',
                 ),
-                trailing: Text(
-                  'USD ${offer.amountUsd}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                trailing: B2BPrice(amount: offer.amountUsd.toString(), currency: 'USD', showOriginal: true),
               ),
             ),
           if (_busy) const LinearProgressIndicator(),

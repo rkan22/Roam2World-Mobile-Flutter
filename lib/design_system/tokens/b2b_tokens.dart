@@ -5,19 +5,19 @@ import '../../core/theme/app_colors.dart';
 abstract final class B2BSpacing {
   static const double xxs = 4;
   static const double xs = 8;
-  static const double sm = 12;
+  static const double sm = 10;
   static const double md = 16;
-  static const double lg = 20;
-  static const double xl = 24;
+  static const double lg = 18;
+  static const double xl = 20;
   static const double xxl = 32;
-  static const double xxxl = 40;
+  static const double xxxl = 36;
 }
 
 abstract final class B2BRadius {
-  static const double sm = 12;
+  static const double sm = 10;
   static const double md = 16;
-  static const double lg = 20;
-  static const double xl = 24;
+  static const double lg = 18;
+  static const double xl = 20;
   static const double xxl = 30;
   static const double pill = 999;
   static const double full = pill;
@@ -30,15 +30,15 @@ abstract final class B2BMotion {
 
 abstract final class B2BShadows {
   static const List<BoxShadow> card = [
-    BoxShadow(color: Color(0x0D0F172A), blurRadius: 24, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 4)),
   ];
 
   static const List<BoxShadow> elevated = [
-    BoxShadow(color: Color(0x140F172A), blurRadius: 34, offset: Offset(0, 14)),
+    BoxShadow(color: Color(0x140F172A), blurRadius: 18, offset: Offset(0, 6)),
   ];
 
   static const List<BoxShadow> hero = [
-    BoxShadow(color: Color(0x2607ACE9), blurRadius: 38, offset: Offset(0, 18)),
+    BoxShadow(color: Color(0x2603A9F4), blurRadius: 38, offset: Offset(0, 18)),
   ];
 }
 

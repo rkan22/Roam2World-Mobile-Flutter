@@ -109,9 +109,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
               B2BSpacing.md,
-              B2BSpacing.lg,
+              B2BSpacing.sm,
+              B2BSpacing.md,
               B2BSpacing.xxl,
             ),
             children: [
@@ -297,11 +297,7 @@ class _OrderCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ProductPackImage(
-                label: order.packageName,
-                width: 48,
-                height: 62,
-              ),
+              ProductPackImage(label: order.packageName, width: 48, height: 62),
               const SizedBox(width: B2BSpacing.sm),
               Expanded(
                 child: Column(

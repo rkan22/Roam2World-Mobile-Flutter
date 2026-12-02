@@ -91,10 +91,22 @@ class ActivationParseResult {
     final data = root['data'] is Map
         ? Map<String, dynamic>.from(root['data'] as Map)
         : root;
+    final address =
+        (data['smdp_address'] ?? data['smdp'] ?? data['smdp_plus'] ?? '')
+            .toString();
+
+    final matchingId = (data['matching_id'] ?? data['matchingId'] ?? '')
+        .toString();
+
     final success =
-        data['valid'] == true ||
-        data['success'] == true ||
-        root['success'] == true;
+        root['success'] != false &&
+        data['success'] != false &&
+        data['valid'] != false &&
+        (data['valid'] == true ||
+            data['success'] == true ||
+            root['success'] == true) &&
+        address.trim().isNotEmpty &&
+        matchingId.trim().isNotEmpty;
     return ActivationParseResult(
       valid: success,
       smdpAddress:

@@ -10,8 +10,8 @@ class B2BSurface extends StatefulWidget {
     this.onTap,
     this.backgroundColor,
     this.borderColor,
-    this.radius = B2BRadius.xl,
-    this.showShadow = true,
+    this.radius = B2BRadius.lg,
+    this.showShadow = false,
   });
 
   final Widget child;

@@ -1,4 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/currency_switcher_button.dart';
+import '../kpn/kpn_bulk_screen.dart';
+import '../sim_stock/sim_stock_screen.dart';
+import '../worldmove/worldmove_bulk_screen.dart';
+
+import '../worldmove/worldmove_fixed_screen.dart';
+import '../masorange/masorange_catalog_screen.dart';
 import '../pluscell/pluscell_catalog_screen.dart';
 import '../pluscell/pluscell_line_screen.dart';
 import '../pluscell/pluscell_operations.dart';
@@ -32,20 +39,19 @@ class SimToolsScreen extends StatelessWidget {
       ),
       _SimTool(
         title: 'SIM Converter',
-        description:
-            'Convert eligible SIM profiles and continue with the LPA flow.',
+        description: 'Activation code validation and conversion history.',
         icon: Icons.sync_alt_rounded,
         route: AppRoutes.simConverter,
       ),
       _SimTool(
-        title: 'TGT Bulk Operations',
+        title: 'Bulk Top-up / TGT',
         description:
             'Run supported TGT bulk actions for reseller and dealer accounts.',
         icon: Icons.playlist_add_check_circle_outlined,
         route: AppRoutes.tgtBulkOperations,
       ),
       _SimTool(
-        title: 'Physical SIM Stock',
+        title: 'Order SIM Cards',
         description: 'Order physical SIM inventory from the live B2B catalog.',
         icon: Icons.inventory_2_outlined,
         route: AppRoutes.simCards,
@@ -60,7 +66,9 @@ class SimToolsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('SIM Tools'),
+        title: const Text('SIM Management'),
+        actions: const [CurrencySwitcherButton(), SizedBox(width: 12)],
+
         leading: IconButton(
           onPressed: () => context.canPop()
               ? context.pop()
@@ -77,7 +85,7 @@ class SimToolsScreen extends StatelessWidget {
         ),
         children: [
           Text(
-            'SIM operations',
+            'SIM Management',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: B2BSpacing.xs),
@@ -146,6 +154,94 @@ class SimToolsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.sim_card_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('MasOrange'),
+              subtitle: const Text('eSIM and physical SIM packages'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const MasOrangeCatalogScreen(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.sim_card_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Operator Packages'),
+              subtitle: const Text('Pluscell Lite, KPN and Turkcell'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const WorldmoveFixedScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.inventory_2_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('SIM Stock'),
+              subtitle: const Text('Owned physical SIM inventory'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SimStockScreen())),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.playlist_add_check_rounded,
+                color: AppColors.primary,
+              ),
+              title: const Text('Bulk Top-up'),
+              subtitle: const Text('Worldmove fixed packages • 1–100 SIMs'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const WorldmoveBulkScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.playlist_add_check_rounded,
+                color: AppColors.primary,
+              ),
+              title: const Text('KPN Daily Bulk'),
+              subtitle: const Text('10GB/day • 7–30 days • Up to 100 SIMs'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const KpnBulkScreen())),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+
           for (final tool in tools) ...[
             B2BSurface(
               padding: EdgeInsets.zero,

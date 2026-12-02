@@ -28,6 +28,14 @@ class SimCardsRepository {
     if (quantity < 1) {
       throw ArgumentError.value(quantity, 'quantity', 'must be at least 1');
     }
+
+    if (quantity != 1) {
+      throw StateError(
+        'Stock order quantity is not verified. '
+        'Multiple-card ordering is unavailable.',
+      );
+    }
+
     return _apiClient.post<SimCardOrderResult>(
       ApiEndpoints.mobileSimOrders,
       data: {

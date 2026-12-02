@@ -76,9 +76,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(
-            B2BSpacing.lg,
             B2BSpacing.md,
-            B2BSpacing.lg,
+            B2BSpacing.sm,
+            B2BSpacing.md,
             B2BSpacing.xxl,
           ),
           children: [

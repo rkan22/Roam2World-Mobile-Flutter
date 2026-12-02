@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/currency_switcher_button.dart';
+import '../../design_system/components/b2b_operator_card.dart';
 
 import '../../core/auth/auth_state.dart';
 import 'pluscell_catalog.dart';
@@ -84,6 +86,7 @@ class _PluscellCatalogScreenState extends State<PluscellCatalogScreen> {
       appBar: AppBar(
         title: const Text('Pluscell'),
         actions: [
+          const CurrencySwitcherButton(),
           IconButton(
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh_rounded),
@@ -128,64 +131,21 @@ class _PluscellCatalogScreenState extends State<PluscellCatalogScreen> {
             if (_error != null) Text(_error!),
             if (!_loading && _error == null && _offers.isEmpty)
               const Text('No packages available.'),
-            for (final offer in _offers)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.sim_card_outlined,
-                            color: Color(0xFF03A9F4),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${offer.dataGb} GB',
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                                Text('${offer.validityDays} Days'),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            'USD ${offer.amountUsd}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            offer.purchaseEnabled
-                                ? Icons.info_outline
-                                : Icons.lock_outline,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              offer.purchaseEnabled
-                                  ? 'Mobile checkout pending'
-                                  : 'Currently unavailable',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+
+            for (final offer in _offers) ...[
+              B2BOperatorCard(
+                brand: 'Pluscell',
+                name: 'Europe eSIM',
+                dataLabel: '${offer.dataGb} GB',
+                validityLabel: '${offer.validityDays} Days',
+                amount: offer.amountUsd,
+                physical: false,
+                actionLabel: offer.purchaseEnabled
+                    ? 'Mobile checkout pending'
+                    : 'Currently unavailable',
               ),
+              const SizedBox(height: 12),
+            ],
           ],
         ),
       ),

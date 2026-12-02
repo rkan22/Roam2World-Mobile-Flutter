@@ -100,10 +100,12 @@ class ProviderLifecycleRepository {
   Future<ProviderOperationResult> topUpWorldmove({
     required String packageId,
     required String simNumber,
-  }) => _post(ApiEndpoints.mobileWorldmoveTopup, {
-    'wmproductId': packageId.trim(),
-    'simNum': simNumber.trim(),
-  });
+  }) async {
+    throw StateError(
+      'Use the dedicated operator checkout. '
+      'Legacy Worldmove top-up is disabled.',
+    );
+  }
 
   Future<ProviderOperationResult> renewTgt({
     required String iccid,
