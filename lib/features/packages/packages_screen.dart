@@ -9,7 +9,6 @@ import '../../core/theme/app_colors.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/package_destination_visual.dart';
-import '../../shared/widgets/product_pack_image.dart';
 import '../../shared/widgets/content_state.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../shared/widgets/currency_switcher_button.dart';
@@ -429,201 +428,83 @@ class _OperatorPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final physical = package.packageType.toLowerCase() == 'simcard';
     final manual = package.provider.trim().toLowerCase() == 'manual';
-    final typeLabel = package.packageType == 'simcard' ? 'SIM Card' : 'eSIM';
-    final providerLabel = package.displayProvider.trim();
-
+    final price = package.isPriceAvailable
+        ? CurrencyController.instance.format(
+            package.price, fromCurrency: package.currency)
+        : 'Contact Admin';
     return B2BSurface(
       onTap: package.isPriceAvailable ? onTap : null,
-      padding: const EdgeInsets.all(16),
-      radius: 20,
+      padding: const EdgeInsets.all(14),
+      radius: 16,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ProductPackImage(
-                label:
-                    '${package.destination} ${package.name} ${package.countryCode}',
-                width: 62,
-                height: 82,
+              PackageDestinationVisual(
+                code: package.countryCode,
+                destinationKey: package.destination,
+                size: 42,
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  package.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -.25,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(package.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium),
+                    Text(package.destination, maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall),
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Live',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppColors.success,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
+              const SizedBox(width: 8),
+              Icon(physical ? Icons.sim_card_outlined : Icons.memory_rounded,
+                  color: theme.colorScheme.primary),
             ],
           ),
-          if (providerLabel.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              manual ? '$providerLabel · Manual Delivery' : providerLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          if (manual) ...[
+            const SizedBox(height: 6),
+            Text('Manual Delivery', style: theme.textTheme.bodySmall),
           ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(package.dataLabel,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineMedium),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: AppColors.primaryDark,
+                      fontWeight: FontWeight.w900,
+                    )),
+              ),
+              if (package.isPriceAvailable)
+                const Icon(Icons.chevron_right_rounded, size: 18),
+            ],
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
-              Text(
-                typeLabel,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-
-              const Spacer(),
-              Text(
-                package.isPriceAvailable
-                    ? CurrencyController.instance.format(
-                          package.price,
-                          fromCurrency: package.currency,
-                        )
-                    : 'Contact Admin',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: package.isPriceAvailable
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
+              Icon(Icons.calendar_today_outlined, size: 15,
+                  color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 5),
+              Expanded(child: Text(package.validityLabel,
+                  style: theme.textTheme.bodySmall)),
+              Text(physical ? 'SIM Card' : 'eSIM', style: theme.textTheme.labelMedium),
             ],
           ),
           if (package.supportedCountries.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _CoveragePreview(countries: package.supportedCountries),
           ],
-          const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-            ),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _CompactPlanMetric(
-                      icon: package.packageType == 'simcard'
-                          ? Icons.sim_card_outlined
-                          : Icons.memory_rounded,
-                      label: 'Type',
-                      value: typeLabel,
-                    ),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    child: _CompactPlanMetric(
-                      icon: Icons.storage_rounded,
-                      label: 'Data',
-                      value: package.dataLabel,
-                    ),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    child: _CompactPlanMetric(
-                      icon: Icons.calendar_month_outlined,
-                      label: 'Validity',
-                      value: package.validityLabel,
-                    ),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    child: _CompactPlanMetric(
-                      icon: Icons.sell_outlined,
-                      label: 'Price',
-                      value: package.isPriceAvailable
-                          ? CurrencyController.instance.format(
-                          package.price,
-                          fromCurrency: package.currency,
-                        )
-                          : 'Request',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CompactPlanMetric extends StatelessWidget {
-  const _CompactPlanMetric({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 11),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 17, color: AppColors.textSecondary),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            maxLines: 1,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
         ],
       ),
     );
@@ -640,9 +521,10 @@ class _CoveragePreview extends StatelessWidget {
     final visible = countries.take(previewLimit).toList(growable: false);
     final remaining = countries.length - visible.length;
 
-    return SizedBox(
-      height: 30,
-      child: Row(
+    return Wrap(
+        spacing: 3,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (var index = 0; index < visible.length; index++) ...[
             if (index > 0) const SizedBox(width: 2),
@@ -653,7 +535,7 @@ class _CoveragePreview extends StatelessWidget {
             ),
           ],
           if (remaining > 0) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
             Text(
               '+$remaining',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -663,7 +545,6 @@ class _CoveragePreview extends StatelessWidget {
             ),
           ],
         ],
-      ),
     );
   }
 }
