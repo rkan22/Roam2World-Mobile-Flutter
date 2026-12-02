@@ -148,11 +148,10 @@ class _PartnerBusinessDashboardScreenState
         onRefresh: _refreshDashboard,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
           children: [
             _header(),
             const SizedBox(height: 14),
-            _periodSelector(),
             if (_error != null) ...[const SizedBox(height: 12), _inlineError()],
             if (_isLowBalance(data)) ...[
               const SizedBox(height: 12),
@@ -162,6 +161,10 @@ class _PartnerBusinessDashboardScreenState
             _operationsCard(data),
             const SizedBox(height: 14),
             _kpiGrid(data),
+            const SizedBox(height: 12),
+            _salesCard(data),
+            const SizedBox(height: 12),
+            _periodSelector(),
             const SizedBox(height: 14),
             _actionCenter(),
             const SizedBox(height: 14),
@@ -350,8 +353,8 @@ class _PartnerBusinessDashboardScreenState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(24),
+        gradient: B2BGradients.primary,
+        borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
             color: Color(0x22020817),
@@ -368,7 +371,7 @@ class _PartnerBusinessDashboardScreenState
             bottom: -16,
             child: IgnorePointer(
               child: Opacity(
-                opacity: .96,
+                opacity: .16,
                 child: Image.asset(
                   'assets/images/lpa/active_profile.png',
                   width: 154,
@@ -426,7 +429,7 @@ class _PartnerBusinessDashboardScreenState
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
               const Text(
                 'Available balance',
                 style: TextStyle(
@@ -448,14 +451,14 @@ class _PartnerBusinessDashboardScreenState
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 12),
               SizedBox(
                 height: 44,
                 child: FilledButton(
                   onPressed: () => _openTopUp(currency),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.navy,
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppColors.primaryDark,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(13),
@@ -502,59 +505,93 @@ class _PartnerBusinessDashboardScreenState
       ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: const BoxDecoration(
-        color: AppColors.card,
-        border: Border(
-          top: BorderSide(color: AppColors.border),
-          bottom: BorderSide(color: AppColors.border),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var index = 0; index < items.length; index++) ...[
-            Expanded(child: _metricCard(items[index])),
-            if (index != items.length - 1)
-              const SizedBox(
-                height: 64,
-                child: VerticalDivider(width: 1, color: AppColors.border),
-              ),
-          ],
-        ],
-      ),
+    return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = (constraints.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final metric in items)
+                  SizedBox(width: width, child: _metricCard(metric)),
+                SizedBox(
+                  width: width,
+                  child: _metricCard(_MetricData(
+                    'Monthly Sales',
+                    _money(data.monthlySales, data.currency),
+                    '',
+                    Icons.bar_chart_rounded,
+                    AppColors.primaryDark,
+                    AppColors.primarySoft,
+                  )),
+                ),
+              ],
+            );
+          },
     );
   }
 
   Widget _metricCard(_MetricData metric) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        boxShadow: B2BShadows.card,
+      ),
+      child: Row(
         children: [
-          AnimatedMetricValue(
-            value: metric.value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w900,
-              letterSpacing: -.35,
-              fontSize: 17,
+          Icon(metric.icon, color: metric.color, size: 24),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(metric.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall),
+                const SizedBox(height: 4),
+                AnimatedMetricValue(
+                  value: metric.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            metric.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _salesCard(DashboardData data) {
+    final theme = Theme.of(context);
+    final points = data.salesTrend.map((point) => point.value).toList();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        boxShadow: B2BShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Sales overview', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 5),
+          Text(_money(data.monthlySales, data.currency), style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 12),
+          if (points.length >= 2)
+            SizedBox(
+              width: double.infinity,
+              height: 72,
+              child: CustomPaint(painter: _PartnerSalesPainter(points)),
+            )
+          else
+            Text('No sales trend available', style: theme.textTheme.bodySmall),
         ],
       ),
     );
@@ -1136,4 +1173,46 @@ class _ActionData {
   final String subtitle;
   final IconData icon;
   final VoidCallback onTap;
+}
+
+class _PartnerSalesPainter extends CustomPainter {
+  const _PartnerSalesPainter(this.points);
+  final List<double> points;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2) return;
+    final min = points.reduce((a, b) => a < b ? a : b);
+    final max = points.reduce((a, b) => a > b ? a : b);
+    final range = max == min ? 1.0 : max - min;
+    final path = Path();
+    for (var i = 0; i < points.length; i++) {
+      final x = size.width * i / (points.length - 1);
+      final y = size.height - 6 - (points[i] - min) / range * (size.height - 12);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(fill, Paint()..shader = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0x4403A9F4), Color(0x0003A9F4)],
+    ).createShader(Offset.zero & size));
+    canvas.drawPath(path, Paint()
+      ..color = AppColors.primary
+      ..strokeWidth = 2.5
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PartnerSalesPainter oldDelegate) =>
+      oldDelegate.points != points;
 }
