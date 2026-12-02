@@ -159,8 +159,9 @@ class _PluscellLineScreenState extends State<PluscellLineScreen> {
 
     if (target == null ||
         result == null ||
-        !PluscellOperations.canClose(widget.operation, result))
+        !PluscellOperations.canClose(widget.operation, result)) {
       return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,

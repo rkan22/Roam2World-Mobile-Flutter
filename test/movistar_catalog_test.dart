@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:roam2world_mobile_flutter/features/packages/movistar_catalog.dart';
+import 'package:roam2world_mobile_flutter/features/packages/package_catalog.dart';
 
 Map<String, dynamic> row({
   String id = 'MOVISTAR-UNL-EUROPE-PLUS-7D',
@@ -25,7 +26,7 @@ Map<String, dynamic> row({
   'coverage_countries': ['ES', 'FR', 'DE'],
 };
 
-parse(
+PackageCatalog parse(
   List<Map<String, dynamic>> rows, {
   String role = 'reseller',
   bool enabled = true,

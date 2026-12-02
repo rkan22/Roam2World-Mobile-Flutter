@@ -457,14 +457,17 @@ class MobilePackage {
     final label = value.toLowerCase();
 
     if (label.contains('movistar')) return 'Movistar';
-    if (provider.contains('masorange') || label.contains('masorange'))
+    if (provider.contains('masorange') || label.contains('masorange')) {
       return 'MasOrange';
-    if (provider == 'tsim' || label == 'tsim' || label == 'pluscell')
+    }
+    if (provider == 'tsim' || label == 'tsim' || label == 'pluscell') {
       return 'Pluscell';
+    }
     if (label.contains('lyca spain') ||
         label.contains('lycamobile spain') ||
-        label.contains('llamaya'))
+        label.contains('llamaya')) {
       return 'Llamaya';
+    }
 
     return value.isEmpty ? 'Roam2World' : value;
   }

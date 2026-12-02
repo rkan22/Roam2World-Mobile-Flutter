@@ -47,7 +47,8 @@ class _ManagerState extends State<EuiccProfileManagerScreen> {
     try {
       await _installer.disconnect();
       final readers = await _installer.listReaders();
-      if (readers.isEmpty) throw StateError('USB CCID kart okuyucu bulunamadı.');
+      if (readers.isEmpty)
+        throw StateError('USB CCID kart okuyucu bulunamadı.');
       final connection = await _installer.connect(readerName: readers.first);
       final profiles = await _installer.listProfiles();
       if (!mounted) return;
@@ -110,7 +111,8 @@ class _ManagerState extends State<EuiccProfileManagerScreen> {
             child: const Text('Vazgeç'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Kaydet'),
           ),
         ],
@@ -141,8 +143,7 @@ class _ManagerState extends State<EuiccProfileManagerScreen> {
         icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
         title: const Text('Profil silinsin mi?'),
         content: Text(
-          profile.displayName +
-              ' karttan kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+          '${profile.displayName} karttan kalıcı olarak silinecek. Bu işlem geri alınamaz.',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -354,9 +355,9 @@ class _EuiccHero extends StatelessWidget {
         const SizedBox(height: 20),
         Text(
           'Aktif Profil',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 12),
         Container(
@@ -456,9 +457,7 @@ class _ProfileCard extends StatelessWidget {
                   ? AppColors.primary.withValues(alpha: .30)
                   : AppColors.border,
             ),
-            boxShadow: profile.enabled
-                ? B2BShadows.elevated
-                : B2BShadows.card,
+            boxShadow: profile.enabled ? B2BShadows.elevated : B2BShadows.card,
           ),
           child: Row(
             children: [
@@ -584,7 +583,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 _DetailRow(label: 'Profil adı', value: profile.name ?? '-'),
                 _DetailRow(
                   label: 'MCC / MNC',
-                  value: (profile.mcc ?? '-') + ' / ' + (profile.mnc ?? '-'),
+                  value: '${profile.mcc ?? '-'} / ${profile.mnc ?? '-'}',
                 ),
                 _DetailRow(
                   label: 'Profil sınıfı',
@@ -607,7 +606,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 : () async {
                     setState(() => _busy = true);
                     await widget.onToggle(profile, !profile.enabled);
-                    if (mounted) Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   },
             icon: Icon(
               profile.enabled
@@ -630,7 +629,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 ? null
                 : () async {
                     await widget.onRename(profile);
-                    if (mounted) Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   },
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Profil Adını Değiştir'),
@@ -642,7 +641,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 ? null
                 : () async {
                     final deleted = await widget.onDelete(profile);
-                    if (deleted && mounted) Navigator.pop(context);
+                    if (deleted && context.mounted) Navigator.pop(context);
                   },
             icon: const Icon(Icons.delete_outline_rounded),
             label: const Text('Profili Sil'),
@@ -680,9 +679,7 @@ class _ProfileDetailHero extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .08),
               borderRadius: BorderRadius.circular(38),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: .13),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: .13)),
             ),
             child: Image.asset(
               profile.enabled ? _activeSimAsset : _simAsset,
@@ -968,9 +965,7 @@ class _EmptyState extends StatelessWidget {
 
 String _masked(String value) {
   if (value.length <= 8) return value;
-  return value.substring(0, 4) +
-      ' •••• ' +
-      value.substring(value.length - 4);
+  return '${value.substring(0, 4)} •••• ${value.substring(value.length - 4)}';
 }
 
 String _className(int value) => switch (value) {

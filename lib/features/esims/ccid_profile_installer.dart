@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -147,7 +146,7 @@ class CcidProfileInstaller {
       // Debug-only escape hatch for test SM-DP+ environments using a private
       // certificate chain. Never accepts a certificate for another host and
       // is compiled out of release mode by the kDebugMode guard.
-      httpClient.badCertificateCallback = (_, host, __) {
+      httpClient.badCertificateCallback = (_, host, _) {
         return host.toLowerCase() == smdpHost;
       };
     }

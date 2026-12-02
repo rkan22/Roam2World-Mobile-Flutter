@@ -172,8 +172,9 @@ class _KpnBulkScreenState extends State<KpnBulkScreen> {
   Future<void> _pay() => _run(() async {
     final quote = _quote;
 
-    if (quote == null || !quote.isFresh || !KpnBulkRepository.paymentEnabled)
+    if (quote == null || !quote.isFresh || !KpnBulkRepository.paymentEnabled) {
       return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,

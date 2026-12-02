@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/features/packages/llamaya_catalog.dart';
+import 'package:roam2world_mobile_flutter/features/packages/package_catalog.dart';
 
 Map<String, dynamic> product({
   int gb = 25,
@@ -23,7 +24,7 @@ Map<String, dynamic> product({
 };
 
 void main() {
-  final parse = (List<Map<String, dynamic>> rows, {String role = 'reseller'}) =>
+  List<MobilePackage> parse(List<Map<String, dynamic>> rows, {String role = 'reseller'}) =>
       LlamayaCatalog.fromResponse({
         'success': true,
         'data': rows,

@@ -213,8 +213,9 @@ class _PluscellCheckoutScreenState extends State<PluscellCheckoutScreen> {
 
     if (result == null ||
         customer == null ||
-        !PluscellOperations.canClose(PluscellOperation.esim, result))
+        !PluscellOperations.canClose(PluscellOperation.esim, result)) {
       return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,

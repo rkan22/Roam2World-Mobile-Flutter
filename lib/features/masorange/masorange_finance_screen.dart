@@ -166,8 +166,9 @@ class _MasOrangeFinanceScreenState extends State<MasOrangeFinanceScreen> {
     if (finance == null ||
         _fundAttempted ||
         !MasOrangeOperations.paymentEnabled ||
-        !MasOrangeOperations.canFund(finance))
+        !MasOrangeOperations.canFund(finance)) {
       return;
+    }
 
     final id = MasOrangeOperations.orderId(finance);
     final usd = '${finance['wallet_charge_usd']}';
@@ -175,8 +176,9 @@ class _MasOrangeFinanceScreenState extends State<MasOrangeFinanceScreen> {
     if (!await _confirmOperation(
       'Confirm payment',
       'Wallet and provider allocation: USD $usd',
-    ))
+    )) {
       return;
+    }
 
     if (!_valid) return;
 
@@ -201,8 +203,9 @@ class _MasOrangeFinanceScreenState extends State<MasOrangeFinanceScreen> {
     if (finance == null ||
         _activationAttempted ||
         !MasOrangeOperations.activationEnabled ||
-        !MasOrangeOperations.canActivate(finance))
+        !MasOrangeOperations.canActivate(finance)) {
       return;
+    }
 
     final id = MasOrangeOperations.orderId(finance);
 
@@ -210,8 +213,9 @@ class _MasOrangeFinanceScreenState extends State<MasOrangeFinanceScreen> {
       'Activate MasOrange',
       'Submit this order once. '
           'An uncertain supplier response requires review.',
-    ))
+    )) {
       return;
+    }
 
     if (!_valid) return;
 
