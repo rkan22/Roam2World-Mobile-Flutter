@@ -472,9 +472,9 @@ class _WalletScreenState extends State<WalletScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
               B2BSpacing.md,
-              B2BSpacing.lg,
+              B2BSpacing.md,
+              B2BSpacing.md,
               B2BSpacing.xxl,
             ),
             children: [
@@ -712,7 +712,7 @@ class _AdminFinanceOverview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.navy,
+        gradient: B2BGradients.primary,
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -1166,11 +1166,11 @@ class _BalanceHero extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: B2BGradients.primary,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         boxShadow: B2BShadows.hero,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         child: Stack(
           children: [
             Positioned(

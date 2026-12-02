@@ -34,14 +34,14 @@ class SimToolsScreen extends StatelessWidget {
         route: AppRoutes.simConverter,
       ),
       _SimTool(
-        title: 'TGT Bulk Operations',
+        title: 'Bulk Top-up / Activation',
         description:
             'Run supported TGT bulk actions for reseller and dealer accounts.',
         icon: Icons.playlist_add_check_circle_outlined,
         route: AppRoutes.tgtBulkOperations,
       ),
       _SimTool(
-        title: 'Physical SIM Stock',
+        title: 'SIM Stock',
         description: 'Order physical SIM inventory from the live B2B catalog.',
         icon: Icons.inventory_2_outlined,
         route: AppRoutes.simCards,
@@ -66,9 +66,9 @@ class SimToolsScreen extends StatelessWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-          B2BSpacing.lg,
           B2BSpacing.md,
-          B2BSpacing.lg,
+          B2BSpacing.md,
+          B2BSpacing.md,
           B2BSpacing.xxl,
         ),
         children: [

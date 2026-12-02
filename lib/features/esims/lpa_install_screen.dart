@@ -239,7 +239,7 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
                 },
                 child: SingleChildScrollView(
                   key: ValueKey(_stage),
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
                   child: Column(
                     children: [
                       _StageMarker(

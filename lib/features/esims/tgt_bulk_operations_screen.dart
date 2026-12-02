@@ -90,9 +90,9 @@ class _TgtBulkOperationsScreenState extends State<TgtBulkOperationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('TGT bulk operations')),
+    appBar: AppBar(title: const Text('Bulk Top-up / Activation')),
     body: ListView(
-      padding: const EdgeInsets.all(B2BSpacing.lg),
+      padding: const EdgeInsets.all(B2BSpacing.md),
       children: [
         Text(
           'Orange Balkans batch processing',

@@ -65,7 +65,7 @@ class _SimCardOrderHistoryScreenState extends State<SimCardOrderHistoryScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
             children: [
               Row(
                 children: [

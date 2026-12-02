@@ -72,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF071222),
+      backgroundColor: const Color(0xFF075A9F),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -87,9 +87,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x55030B18),
-                  Color(0xCC071222),
-                  Color(0xFF071222),
+                  Color(0x550069B5),
+                  Color(0xCC075A9F),
+                  Color(0xFF075A9F),
                 ],
                 stops: [0, .34, .62],
               ),

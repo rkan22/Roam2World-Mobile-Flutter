@@ -126,9 +126,9 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(
-            B2BSpacing.lg,
+            B2BSpacing.md,
             B2BSpacing.xs,
-            B2BSpacing.lg,
+            B2BSpacing.md,
             B2BSpacing.xxl,
           ),
           children: [

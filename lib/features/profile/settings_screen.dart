@@ -26,9 +26,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            B2BSpacing.lg,
             B2BSpacing.md,
-            B2BSpacing.lg,
+            B2BSpacing.md,
+            B2BSpacing.md,
             B2BSpacing.xxl,
           ),
           children: [
@@ -295,7 +295,7 @@ class _SettingsHero extends StatelessWidget {
       padding: const EdgeInsets.all(B2BSpacing.xl),
       decoration: BoxDecoration(
         gradient: B2BGradients.primary,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         boxShadow: B2BShadows.hero,
       ),
       child: const Row(

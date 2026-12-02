@@ -109,9 +109,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
               B2BSpacing.md,
-              B2BSpacing.lg,
+              B2BSpacing.md,
+              B2BSpacing.md,
               B2BSpacing.xxl,
             ),
             children: [
@@ -197,7 +197,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

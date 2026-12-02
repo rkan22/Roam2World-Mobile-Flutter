@@ -145,9 +145,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
-          B2BSpacing.lg,
           B2BSpacing.md,
-          B2BSpacing.lg,
+          B2BSpacing.md,
+          B2BSpacing.md,
           B2BSpacing.xxl,
         ),
         children: [
@@ -374,7 +374,7 @@ class _InboxHero extends StatelessWidget {
       padding: const EdgeInsets.all(B2BSpacing.xl),
       decoration: BoxDecoration(
         gradient: B2BGradients.primary,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         boxShadow: B2BShadows.hero,
       ),
       child: Column(

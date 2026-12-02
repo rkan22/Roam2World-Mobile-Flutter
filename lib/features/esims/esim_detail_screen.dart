@@ -40,12 +40,21 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   bool _renewing = false;
   bool _operating = false;
   String? _error;
+  Map<String, dynamic>? _usageData;
+  String? _usageError;
 
   @override
   void initState() {
     super.initState();
     _esim = widget.initialEsim;
-    _load();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _load();
+    if (mounted && _error == null) {
+      await _refreshProviderData(showDetails: false);
+    }
   }
 
   void _goBack() {
@@ -272,7 +281,8 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     }
   }
 
-  Future<void> _refreshProviderData() async {
+  Future<void> _refreshProviderData({bool showDetails = true}) async {
+    if (_operating) return;
     setState(() => _operating = true);
     try {
       final provider = _esim.providerKey.toLowerCase();
@@ -302,16 +312,32 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
         );
       }
       if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (context) => ProviderStatusSheet(data: result.data),
-      );
-      await _load();
+      if (!result.success) {
+        setState(() {
+          _usageData = null;
+          _usageError = 'Usage unavailable';
+        });
+        return;
+      }
+      setState(() {
+        _usageData = result.data;
+        _usageError = null;
+      });
+      if (showDetails) {
+        await showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (context) => ProviderStatusSheet(data: result.data),
+        );
+      }
+      if (showDetails && mounted) await _load();
     } on ApiException catch (error) {
       if (!mounted) return;
-      R2WToast.error(context, error.message);
+      setState(() { _usageData = null; _usageError = error.message; });
+      if (showDetails) R2WToast.error(context, error.message);
+    } catch (_) {
+      if (mounted) setState(() { _usageData = null; _usageError = 'Usage unavailable'; });
     } finally {
       if (mounted) setState(() => _operating = false);
     }
@@ -405,6 +431,56 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
   }
 
+  Widget _usageSummary(BuildContext context) {
+    final data = _usageData;
+    double? read(String key, String rawKey) {
+      final usage = data?['usage'];
+      final nested = data?['data'];
+      final raw = data?['raw'];
+      final rawData = raw is Map ? raw['data'] : null;
+      final value = (usage is Map ? usage[key] : null) ??
+          (nested is Map ? nested[key] : null) ??
+          data?[key] ?? (rawData is Map ? rawData[rawKey] : null);
+      final n = double.tryParse('$value');
+      return n != null && n.isFinite && n >= 0 ? n : null;
+    }
+    final remaining = read('remaining_mb', 'dataResidual');
+    final total = read('total_mb', 'dataTotal');
+    final fraction = remaining != null && total != null && total > 0 && remaining <= total
+        ? remaining / total : null;
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Remaining data', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          if (_operating) const LinearProgressIndicator()
+          else Text(remaining == null ? (_usageError ?? 'Usage unavailable') : '${(remaining / 1024).toStringAsFixed(2)} GB',
+              style: remaining == null ? theme.textTheme.bodySmall : theme.textTheme.headlineMedium),
+          if (!_operating && fraction != null && total != null) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: fraction, minHeight: 8),
+            const SizedBox(height: 6),
+            Text('${(total / 1024).toStringAsFixed(2)} GB total', style: theme.textTheme.bodySmall),
+          ],
+          TextButton.icon(
+            onPressed: _operating ? null : () => _refreshProviderData(showDetails: false),
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Refresh usage'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -417,7 +493,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
             children: [
               Row(
                 children: [
@@ -460,7 +536,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   padding: const EdgeInsets.all(B2BSpacing.xl),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(B2BRadius.xl),
+                    borderRadius: BorderRadius.circular(B2BRadius.lg),
                     border: Border.all(color: theme.colorScheme.outlineVariant),
                     boxShadow: theme.brightness == Brightness.light
                         ? B2BShadows.card
@@ -566,13 +642,15 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: B2BSpacing.lg),
+                _usageSummary(context),
+                const SizedBox(height: B2BSpacing.lg),
                 Text('Installation', style: theme.textTheme.titleLarge),
                 const SizedBox(height: B2BSpacing.sm),
                 Container(
                   padding: const EdgeInsets.all(B2BSpacing.lg),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(B2BRadius.xl),
+                    borderRadius: BorderRadius.circular(B2BRadius.lg),
                     border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
                   child: Column(
@@ -814,7 +892,7 @@ class _InfoCard extends StatelessWidget {
       padding: const EdgeInsets.all(B2BSpacing.lg),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(

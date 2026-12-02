@@ -66,9 +66,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            B2BSpacing.lg,
             B2BSpacing.md,
-            B2BSpacing.lg,
+            B2BSpacing.md,
+            B2BSpacing.md,
             B2BSpacing.xxl,
           ),
           children: [
@@ -99,7 +99,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               padding: const EdgeInsets.all(B2BSpacing.xl),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(B2BRadius.xl),
+                borderRadius: BorderRadius.circular(B2BRadius.lg),
                 border: Border.all(color: theme.colorScheme.outlineVariant),
                 boxShadow: theme.brightness == Brightness.light
                     ? B2BShadows.card

@@ -110,7 +110,7 @@ class _SimCardsScreenState extends State<SimCardsScreen> {
           onRefresh: () => _load(refresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
             children: [
               Text('SIM Card Stock', style: theme.textTheme.headlineLarge),
               const SizedBox(height: 5),
@@ -123,7 +123,7 @@ class _SimCardsScreenState extends State<SimCardsScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: B2BGradients.primary,
-                  borderRadius: BorderRadius.circular(B2BRadius.xl),
+                  borderRadius: BorderRadius.circular(B2BRadius.lg),
                   boxShadow: B2BShadows.card,
                 ),
                 child: const Row(
@@ -217,14 +217,14 @@ class _PackageCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(B2BRadius.xl),
+      borderRadius: BorderRadius.circular(B2BRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(B2BRadius.xl),
+            borderRadius: BorderRadius.circular(B2BRadius.lg),
             border: Border.all(
               color: selected
                   ? AppColors.primary
@@ -304,7 +304,7 @@ class _OrderPanel extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(B2BRadius.lg),
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: B2BShadows.card,
       ),

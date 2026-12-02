@@ -343,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
             children: [
               Row(
                 children: [

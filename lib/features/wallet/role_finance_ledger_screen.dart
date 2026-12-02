@@ -280,9 +280,9 @@ class _RoleFinanceLedgerScreenState extends State<RoleFinanceLedgerScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(
-            B2BSpacing.lg,
+            B2BSpacing.md,
             B2BSpacing.sm,
-            B2BSpacing.lg,
+            B2BSpacing.md,
             B2BSpacing.xxl,
           ),
           children: [
@@ -583,7 +583,7 @@ class _WalletHero extends StatelessWidget {
     padding: const EdgeInsets.all(B2BSpacing.lg),
     decoration: BoxDecoration(
       color: const Color(0xFF020817),
-      borderRadius: BorderRadius.circular(B2BRadius.xl),
+      borderRadius: BorderRadius.circular(B2BRadius.lg),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

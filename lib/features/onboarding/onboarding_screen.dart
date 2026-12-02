@@ -56,7 +56,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF071222),
+      backgroundColor: const Color(0xFF075A9F),
       body: Stack(
         children: [
           PageView.builder(
@@ -157,7 +157,7 @@ class _OnboardingPage extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0x66030B18), Color(0x16030B18), Color(0xFF071222)],
+              colors: [Color(0x660069B5), Color(0x160069B5), Color(0xFF075A9F)],
               stops: [0, .48, .82],
             ),
           ),

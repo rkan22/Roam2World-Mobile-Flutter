@@ -109,9 +109,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
               B2BSpacing.md,
-              B2BSpacing.lg,
+              B2BSpacing.md,
+              B2BSpacing.md,
               B2BSpacing.xxl,
             ),
             children: [
