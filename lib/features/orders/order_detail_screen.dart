@@ -9,6 +9,7 @@ import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../esims/esims_repository.dart';
 import 'order_history.dart';
+import 'orders_repository.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -22,6 +23,44 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final EsimsRepository _esimsRepository = EsimsRepository();
   bool _openingLinkedSim = false;
+  bool _refreshingQr = false;
+
+  final OrdersRepository _ordersRepository = OrdersRepository();
+
+  Future<void> _refreshQr() async {
+    if (_refreshingQr || !order.canRefreshQr) return;
+
+    setState(() => _refreshingQr = true);
+
+    try {
+      final result = await _ordersRepository.refreshCxTravelQr(order);
+
+      if (!mounted) return;
+
+      if (result.hasReadyQr) {
+        context.go('/checkout/success', extra: result);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.isFailed
+                  ? 'Order requires support review.'
+                  : 'QR is not ready yet. Check again later.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      R2WToast.error(
+        context,
+        'QR refresh unavailable. Wait 30 seconds or contact support.',
+      );
+    } finally {
+      if (mounted) setState(() => _refreshingQr = false);
+    }
+  }
 
   MobileOrderSummary get order => widget.order;
 
@@ -279,6 +318,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ],
               ),
             ),
+            if (order.canRefreshQr) ...[
+              const SizedBox(height: B2BSpacing.lg),
+              SizedBox(
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: _refreshingQr ? null : _refreshQr,
+                  icon: _refreshingQr
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.qr_code_rounded),
+                  label: Text(_refreshingQr ? 'Checking QR...' : 'Refresh QR'),
+                ),
+              ),
+            ],
             const SizedBox(height: B2BSpacing.lg),
             SizedBox(
               height: 54,

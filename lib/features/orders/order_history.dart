@@ -45,6 +45,8 @@ class MobileOrderSummary {
     required this.currency,
     required this.createdAt,
     required this.esimId,
+    this.provider = '',
+    this.clientOrderId = '',
   });
 
   final int id;
@@ -56,6 +58,17 @@ class MobileOrderSummary {
   final String currency;
   final DateTime? createdAt;
   final int? esimId;
+  final String provider;
+  final String clientOrderId;
+
+  bool get canRefreshQr =>
+      provider.toLowerCase() == 'cxtravel' &&
+      clientOrderId.trim().isNotEmpty &&
+      const {
+        'pending',
+        'processing',
+        'provisioning',
+      }.contains(status.trim().toLowerCase());
 
   factory MobileOrderSummary.fromJson(Map<String, dynamic> json) {
     final rawAmount =
@@ -78,6 +91,8 @@ class MobileOrderSummary {
       currency: json['currency']?.toString() ?? 'USD',
       createdAt: rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
       esimId: int.tryParse((json['esim_id'] ?? '').toString()),
+      provider: json['actual_provider']?.toString() ?? '',
+      clientOrderId: json['client_order_id']?.toString() ?? '',
     );
   }
 
@@ -91,6 +106,8 @@ class MobileOrderSummary {
     currency: currency,
     createdAt: createdAt,
     esimId: esimId,
+    provider: provider,
+    clientOrderId: clientOrderId,
   );
 
   String get formattedAmount => '$currency ${amount.toStringAsFixed(2)}';

@@ -167,6 +167,47 @@ class OrdersRepository {
     }
   }
 
+  Future<MobileOrderResult> refreshCxTravelQr(MobileOrderSummary order) async {
+    if (!order.canRefreshQr) {
+      throw StateError('QR refresh is not available for this order.');
+    }
+
+    final revision = AuthState.instance.sessionRevision;
+
+    final reference = order.clientOrderId;
+
+    final status = await _apiClient.get<Map<String, dynamic>>(
+      '/api/v1/cxtravel/mobile/order-status/',
+      queryParameters: {'client_order_id': reference},
+      parser: (response) => Map<String, dynamic>.from(response as Map),
+    );
+
+    if (AuthState.instance.sessionRevision != revision) {
+      throw StateError('Order session changed.');
+    }
+
+    if (status['success'] != true ||
+        status['provider'] != 'cxtravel' ||
+        status['read_only'] != true ||
+        status['client_order_id'] != reference ||
+        status['order_id']?.toString() != order.id.toString() ||
+        status['manual_reconciliation_required'] == true) {
+      throw StateError('Order could not be verified.');
+    }
+
+    final packageId = status['package_id']?.toString() ?? '';
+
+    if (packageId.isEmpty) {
+      throw StateError('Order package could not be verified.');
+    }
+
+    return _recoverCxTravelOrder(
+      reference: reference,
+      packageId: packageId,
+      sessionRevision: revision,
+    );
+  }
+
   Future<MobileOrderResult> _recoverCxTravelOrder({
     required String reference,
     required String packageId,
