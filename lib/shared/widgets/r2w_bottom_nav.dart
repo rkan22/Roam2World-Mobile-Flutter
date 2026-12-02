@@ -39,16 +39,16 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      minimum: EdgeInsets.zero,
       child: Container(
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(B2BRadius.xl),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(B2BRadius.md)),
           border: Border.all(color: theme.colorScheme.outlineVariant),
           boxShadow: isDark ? null : B2BShadows.elevated,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(B2BRadius.xl),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(B2BRadius.md)),
           child: NavigationBar(
             selectedIndex: selected,
             backgroundColor: Colors.transparent,
@@ -82,22 +82,33 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
 
 Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
   final items = _workspaceItemsFor(role);
-  await showModalBottomSheet<void>(
+  await showGeneralDialog<void>(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheetContext) {
+    barrierDismissible: true,
+    barrierLabel: 'Close workspace menu',
+    barrierColor: Colors.black54,
+    transitionDuration: B2BMotion.standard,
+    transitionBuilder: (context, animation, secondaryAnimation, child) => SlideTransition(
+      position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(animation),
+      child: child,
+    ),
+    pageBuilder: (sheetContext, animation, secondaryAnimation) {
       final theme = Theme.of(sheetContext);
-      return SafeArea(
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: .78,
-          minChildSize: .45,
-          maxChildSize: .94,
-          builder: (_, controller) => ListView(
-            controller: controller,
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: theme.colorScheme.surface,
+          child: SizedBox(
+            width: MediaQuery.sizeOf(sheetContext).width.clamp(0.0, 340.0).toDouble() * .88,
+            height: double.infinity,
+            child: SafeArea(child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
             children: [
+              Align(alignment: Alignment.centerRight, child: IconButton(
+                tooltip: 'Close menu',
+                onPressed: () => Navigator.of(sheetContext).pop(),
+                icon: const Icon(Icons.close_rounded),
+              )),
               Text(
                 role == AppRole.dealer
                     ? 'Dealer Workspace'
@@ -111,10 +122,7 @@ Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                'Web panel navigation is available here so mobile does not hide partner features.',
-                style: theme.textTheme.bodySmall,
-              ),
+              Text('Roam2World B2B', style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
               for (final group in _groupWorkspaceItems(items)) ...[
                 Padding(
@@ -178,6 +186,7 @@ Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
                 ),
               ],
             ],
+            )),
           ),
         ),
       );
@@ -278,7 +287,7 @@ List<_NavItem> _itemsFor(AppRole role) {
     _NavItem('/dashboard', 'Home', Icons.home_outlined, Icons.home_rounded),
     _NavItem(
       '/packages',
-      'Catalog',
+      'Packages',
       Icons.inventory_2_outlined,
       Icons.inventory_2_rounded,
     ),
@@ -289,10 +298,10 @@ List<_NavItem> _itemsFor(AppRole role) {
       Icons.receipt_long_rounded,
     ),
     _NavItem(
-      '/customers',
-      'Clients',
-      Icons.groups_outlined,
-      Icons.groups_rounded,
+      '/esims',
+      'SIM',
+      Icons.sim_card_outlined,
+      Icons.sim_card_rounded,
     ),
     _NavItem(
       '/profile',
