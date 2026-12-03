@@ -190,6 +190,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   const SizedBox(height: 18),
                                   TextFormField(
+                                    contextMenuBuilder:
+                                        (context, editableTextState) {
+                                          return AdaptiveTextSelectionToolbar.editableText(
+                                            editableTextState:
+                                                editableTextState,
+                                          );
+                                        },
                                     controller: _emailController,
                                     style: const TextStyle(
                                       color: Colors.white,
@@ -216,6 +223,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   const SizedBox(height: 14),
                                   TextFormField(
+                                    contextMenuBuilder:
+                                        (context, editableTextState) {
+                                          return AdaptiveTextSelectionToolbar.editableText(
+                                            editableTextState:
+                                                editableTextState,
+                                          );
+                                        },
                                     controller: _passwordController,
                                     style: const TextStyle(
                                       color: Colors.white,
