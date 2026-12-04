@@ -1,3 +1,4 @@
+import '../../features/packages/public_esim_preview_screen.dart';
 import 'package:go_router/go_router.dart';
 import '../auth/auth_state.dart';
 import '../../features/auth/biometric_unlock_screen.dart';
@@ -143,7 +144,9 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppRoutes.packages,
-      builder: (_, _) => const PackagesScreen(),
+      builder: (_, _) => const bool.fromEnvironment('PUBLIC_ESIM_PREVIEW')
+          ? const PublicEsimPreviewScreen()
+          : const PackagesScreen(),
     ),
     GoRoute(
       path: AppRoutes.packageDetail,
