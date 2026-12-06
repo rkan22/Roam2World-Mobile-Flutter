@@ -7,6 +7,7 @@ import '../../core/storage/token_storage.dart';
 import '../esims/esim_history_repository.dart';
 import '../packages/package_catalog.dart';
 import '../checkout/tsim_ota_repository.dart';
+import '../checkout/llamaya_identity.dart';
 import 'order_history.dart';
 import 'order_result.dart';
 
@@ -127,6 +128,7 @@ class OrdersRepository {
     String? customerPaymentMethod,
     String? customerPaymentNote,
     TsimOtaQuote? otaQuote,
+    LlamayaIdentity? llamayaIdentity,
   }) async {
     if (!package.canPurchase) {
       throw StateError('Package is not available for mobile checkout.');
@@ -148,11 +150,19 @@ class OrdersRepository {
     final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
     final dailyDays = package.worldmoveDailyDays;
     final tsim = package.provider.toLowerCase() == 'tsim';
+    final llamaya = package.provider.toLowerCase() == 'activationsim' && package.operatorKey == 'llamaya';
+    if (package.provider.toLowerCase() == 'activationsim' && !llamaya) {
+      throw StateError('This activation product is not enabled for mobile checkout.');
+    }
+    if (llamaya && (llamayaIdentity == null || package.currency != 'USD' || !package.price.isFinite || package.price <= 0)) {
+      throw StateError('Verified USD price and customer identity required.');
+    }
+    final identityPayload = llamaya ? llamayaIdentity!.toPayload(physical: package.packageType == 'simcard') : null;
     final tsimPhysical = tsim && package.packageType == 'simcard';
     if (tsim && (!const ['esim', 'simcard'].contains(package.packageType) || !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
       throw StateError('TSIM physical or unverified SKU is not enabled for this checkout.');
     }
-    if ((worldmove || tsim) &&
+    if ((worldmove || tsim || llamaya) &&
         (clientId == null || clientId <= 0 ||
          !const ['cash', 'bank_transfer', 'credit_card'].contains(customerPaymentMethod))) {
       throw StateError('Select a registered customer and payment method.');
@@ -182,11 +192,21 @@ class OrdersRepository {
 
     try {
       final result = await _apiClient.post<MobileOrderResult>(
-        tsimPhysical ? '/api/v1/tsim/physical-ota-pay/' :
+        llamaya ? '/api/v1/activationsim/sales/checkout/' :
+            tsimPhysical ? '/api/v1/tsim/physical-ota-pay/' :
             tsim ? '/api/v1/tsim/esim-checkout/' :
             worldmovePhysical ? ApiEndpoints.mobileWorldmoveTopup :
             worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
-        data: tsim ? {
+        data: llamaya ? {
+          'product_id': package.id,
+          'client_reference': clientOrderId,
+          'client_id': clientId,
+          'customer': identityPayload,
+          'total_periods': 1,
+          'expected_amount_usd': package.price.toStringAsFixed(2),
+          'customer_payment_method': customerPaymentMethod,
+          'customer_payment_note': customerPaymentNote ?? '',
+        } : tsim ? {
           if (tsimPhysical) 'inventory_id': otaQuote!.inventoryId,
           'channel_dataplan_id': package.id,
           'client_id': clientId,
@@ -218,6 +238,17 @@ class OrdersRepository {
           if (normalizedSim.isNotEmpty) 'sim_iccid': normalizedSim,
         },
         parser: (response) {
+          if (llamaya) {
+            final body = response as Map;
+            final status = body['status']?.toString();
+            if (status != 'completed' && status != 'refunded') {
+              throw StateError('Activation outcome is pending. Check Orders before retrying.');
+            }
+            return MobileOrderResult.fromResponse({
+              'order_id': body['financial_order_id'] ?? body['order_id'] ?? '',
+              'order_status': status, 'package_name': package.name,
+            });
+          }
           if (tsim) {
             final body = response as Map;
             final id = body['financial_order_id'];
