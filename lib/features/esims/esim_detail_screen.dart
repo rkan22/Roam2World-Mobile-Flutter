@@ -405,7 +405,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
 
   Future<void> _topUpWorldmove() async {
     final sku = _esim.packageId.toUpperCase();
-    if (_esim.physical && (sku.startsWith('WM-EU-B-') || sku.startsWith('WM-TR-'))) {
+    if (_esim.physical && (sku.startsWith('WM-EU-B-') || sku.startsWith('WM-TR-') || sku.startsWith('WM-EU-C-'))) {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => WorldmoveDailyRenewalScreen(esim: _esim)));
       if (mounted) await _load();
