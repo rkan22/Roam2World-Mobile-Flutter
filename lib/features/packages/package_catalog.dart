@@ -134,7 +134,10 @@ class PackageCatalog {
         'is_price_visible': visible,
         'isPriceVisible': visible,
         // Dedicated mobile checkout adapters must be verified before release.
-        'purchase_enabled': (provider == 'activationsim' && !movistar && key == 'llamaya' &&
+        'purchase_enabled': (provider == 'activationsim' && movistar &&
+            row['purchase_enabled'] == true && row['is_available'] == true && visible &&
+            RegExp(r'^MOVISTAR-UNL-(?:(?:SPAIN|EU-BALKANS|AFRICA|ASIA|MIDDLE-EAST|AMERICA-PLUS)-28D|(?:EUROPE-PLUS|AMERICA-PLUS)-(?:7|14)D)$').hasMatch(id)) ||
+            (provider == 'activationsim' && !movistar && key == 'llamaya' &&
             row['is_available'] == true && row['catalog_status'] == 'active' &&
             row['is_price_visible'] == true && row['currency'] == 'USD' &&
             const ['esim', 'simcard'].contains(row['package_type'])) ||
