@@ -61,6 +61,49 @@ class ProviderLifecycleRepository {
 
   final ApiClient _apiClient;
 
+  Future<Map<String, dynamic>> checkVerifiedUsage({
+    required String provider, required String iccid,
+    String reference = '', bool refresh = false,
+  }) async {
+    Map<String, dynamic> parse(dynamic value) {
+      if (value is! Map || value['success'] == false) {
+        throw const FormatException('Usage unavailable');
+      }
+      return Map<String, dynamic>.from(value);
+    }
+    if (provider == 'activationsim') {
+      if (reference.trim().isEmpty) throw const FormatException('Line reference unavailable');
+      return _apiClient.get<Map<String, dynamic>>(
+        '/api/v1/activationsim/sales/lines/${Uri.encodeComponent(reference)}/usage/',
+        parser: parse);
+    }
+    if (provider == 'tiekom') {
+      if (!RegExp(r'^[0-9]{19}$').hasMatch(iccid)) throw const FormatException('Invalid ICCID');
+      final cached = await _apiClient.post<Map<String, dynamic>>(
+        '/api/v1/tiekom/tracking/owned/cached-usage/', data: {'iccid': iccid}, parser: parse);
+      if (!refresh) return cached;
+      try {
+        final live = await _apiClient.post<Map<String, dynamic>>(
+          '/api/v1/tiekom/tracking/owned/usage/', data: {'iccid': iccid}, parser: parse);
+        if (live['usage_verified'] == true) return live;
+      } catch (_) {
+        return {...cached, 'usage_stale': true};
+      }
+      return {...cached, 'usage_stale': true};
+    }
+    if (iccid.trim().isEmpty) throw const FormatException('Line identifier unavailable');
+    if (provider == 'tsim') {
+      return _apiClient.post<Map<String, dynamic>>('/api/v1/tsim/usage/',
+        data: {'iccid': iccid, 'topup_id': '', 'device_id': '', 'extra': <String, dynamic>{}},
+        parser: parse);
+    }
+    if (provider == 'worldmove') {
+      return _apiClient.post<Map<String, dynamic>>('/api/v1/worldmove/usage-status/',
+        data: {'iccid': iccid}, parser: parse);
+    }
+    throw const FormatException('Verified usage contract unavailable');
+  }
+
   Future<ProviderOperationResult> checkTgtUsage({
     String? iccid,
     String? orderNo,

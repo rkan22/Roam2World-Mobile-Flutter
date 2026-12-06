@@ -98,6 +98,8 @@ class MobileEsim {
     this.actualProvider = '',
     this.packageId = '',
     this.providerOrderId = '',
+    this.activationSimReference = '',
+    this.usage = const {},
   });
 
   final int id;
@@ -113,6 +115,8 @@ class MobileEsim {
   final String actualProvider;
   final String packageId;
   final String providerOrderId;
+  final String activationSimReference;
+  final Map<String, dynamic> usage;
 
   factory MobileEsim.fromJson(Map<String, dynamic> json) {
     DateTime? parseDate(dynamic value) =>
@@ -151,6 +155,8 @@ class MobileEsim {
           json['product_id']?.toString() ??
           json['wmproductId']?.toString() ??
           '',
+      activationSimReference: json['activationsim_reference']?.toString() ?? '',
+      usage: json['usage'] is Map ? Map<String, dynamic>.from(json['usage'] as Map) : const {},
       providerOrderId:
           json['provider_order_id']?.toString() ??
           json['order_id']?.toString() ??

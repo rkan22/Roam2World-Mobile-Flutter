@@ -18,6 +18,7 @@ import 'esims_repository.dart';
 import 'lpa_install_screen.dart';
 import 'provider_lifecycle_repository.dart';
 import 'provider_status_sheet.dart';
+import 'verified_usage.dart';
 import 'widgets/esim_display_helpers.dart';
 import '../packages/package_catalog.dart';
 import '../packages/packages_repository.dart';
@@ -40,6 +41,11 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   bool _renewing = false;
   bool _operating = false;
   String? _error;
+  VerifiedUsage? _liveUsage;
+  bool _usageLoading = false;
+  bool _usageFailed = false;
+  String get _usageProvider => _esim.providerKey.toLowerCase();
+  bool get _supportsVerifiedUsage => const ['tsim', 'worldmove', 'activationsim', 'tiekom'].contains(_usageProvider);
 
   @override
   void initState() {
@@ -63,7 +69,16 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     });
     try {
       final result = await _repository.fetchEsimDetail(widget.initialEsim.id);
-      if (mounted) setState(() => _esim = result);
+      if (mounted) {
+        setState(() {
+          _esim = result;
+          _liveUsage = VerifiedUsage.normalize(_usageProvider, result.usage);
+          _usageFailed = false;
+        });
+        if (_supportsVerifiedUsage && (_liveUsage == null || _usageProvider == 'tiekom')) {
+          await _readVerifiedUsage();
+        }
+      }
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -272,7 +287,70 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     }
   }
 
+  Future<void> _readVerifiedUsage({bool refresh = false}) async {
+    if (_usageLoading || !_supportsVerifiedUsage || !mounted) return;
+    setState(() { _usageLoading = true; _usageFailed = false; });
+    try {
+      final result = await _lifecycleRepository.checkVerifiedUsage(
+        provider: _usageProvider, iccid: _esim.iccid,
+        reference: _esim.activationSimReference, refresh: refresh,
+      );
+      final snapshot = VerifiedUsage.normalize(_usageProvider, result);
+      if (mounted) setState(() {
+        if (snapshot != null) _liveUsage = snapshot;
+        _usageFailed = snapshot == null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _usageFailed = true);
+    } finally {
+      if (mounted) setState(() => _usageLoading = false);
+    }
+  }
+
+  Widget _verifiedUsageCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final u = _liveUsage;
+    String gb(double? n) => n == null ? 'Unavailable' : '${n.toStringAsFixed(2)} GB';
+    return Card(
+      child: Padding(padding: const EdgeInsets.all(16), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(child: Text('Data usage', style: theme.textTheme.titleMedium)),
+            IconButton(
+              tooltip: 'Refresh usage', icon: const Icon(Icons.refresh),
+              onPressed: _usageLoading ? null : () => _readVerifiedUsage(refresh: true),
+            ),
+          ]),
+          if (_usageLoading) const LinearProgressIndicator(),
+          if (u == null) const Text('Verified usage unavailable')
+          else ...[
+            Text(u.monthly ? 'Month-to-date used: ${gb(u.used)}' : 'Used: ${gb(u.used)}'),
+            if (u.total != null) Text('Total: ${gb(u.total)}'),
+            Text('Remaining: ${gb(u.remaining)}',
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            if (u.remaining != null && u.total != null && u.total! > 0)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 10),
+                child: LinearProgressIndicator(value: (u.remaining! / u.total!).clamp(0.0, 1.0).toDouble())),
+            if (u.highSpeed != null) Text('High-speed balance: ${gb(u.highSpeed)}'),
+            if (u.estimatedRemaining != null && !_usageFailed)
+              Text('Estimated monthly balance: ${gb(u.estimatedRemaining)} (not supplier verified)'),
+            if (u.observedAt != null) Text('Observed: ${u.observedAt}'),
+            if (u.expiresAt != null) Text('Plan expiry: ${u.expiresAt}'),
+            if (u.activationDeadline != null) Text('Activation deadline: ${u.activationDeadline}'),
+            if (u.stale || _usageFailed) const Text('Last known usage — live data not confirmed'),
+          ],
+          if (_usageFailed) const Text('Usage check unavailable. Try again later.'),
+        ],
+      )),
+    );
+  }
+
   Future<void> _refreshProviderData() async {
+    if (_supportsVerifiedUsage) {
+      await _readVerifiedUsage(refresh: true);
+      return;
+    }
     setState(() => _operating = true);
     try {
       final provider = _esim.providerKey.toLowerCase();
@@ -456,6 +534,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
               else if (_error != null)
                 ContentErrorState(message: _error!, onRetry: _load)
               else ...[
+                if (_supportsVerifiedUsage) _verifiedUsageCard(context),
                 Container(
                   padding: const EdgeInsets.all(B2BSpacing.xl),
                   decoration: BoxDecoration(
