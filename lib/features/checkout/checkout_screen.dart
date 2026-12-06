@@ -17,6 +17,7 @@ import 'llamaya_identity.dart';
 import 'llamaya_result_screen.dart';
 import 'masorange_checkout_screen.dart';
 import 'masorange_physical_screen.dart';
+import 'cxtravel_physical_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.package});
@@ -54,7 +55,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   LlamayaIdentity get _identity => LlamayaIdentity(name: _identityName.text, surname: _identitySurname.text, document: _identityDocument.text, birthDate: _identityBirth.text, nationality: _identityNationality.text.trim().toUpperCase(), type: _identityType, email: _identityEmail.text.trim(), iccid: _simNumberController.text.trim());
   bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
   bool get _masorange => widget.package.provider.toLowerCase() == 'tiekom';
-  bool get _registeredCheckout => _masorange || _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
+  bool get _cxphysical => widget.package.provider == 'cxtravel' && widget.package.packageType == 'simcard' && cxtravelPhysicalSkus.containsKey(widget.package.id);
+  bool get _registeredCheckout => _cxphysical || _masorange || _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
   bool _accepted = false;
@@ -108,7 +110,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
-      if (_registeredCheckout && (_customer == null || (!_masorange && _paymentMethod == null))) return;
+      if (_registeredCheckout && (_customer == null || (!_masorange && !_cxphysical && _paymentMethod == null))) return;
+      if (_cxphysical) {
+        if (!widget.package.canPurchase) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CxtravelPhysicalScreen(package: widget.package, clientId: _customer!.id!)));
+        return;
+      }
       if (_masorange) {
         if (!widget.package.canPurchase) return;
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
@@ -306,7 +313,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           },
         ),
         const SizedBox(height: 12),
-        if (!_masorange) DropdownButtonFormField<String>(
+        if (!_masorange && !_cxphysical) DropdownButtonFormField<String>(
           initialValue: _paymentMethod,
           decoration: const InputDecoration(labelText: 'Customer payment method'),
           items: const [

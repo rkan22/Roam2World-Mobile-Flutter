@@ -320,6 +320,7 @@ class PackagesRepository {
     if (role != 'reseller' && role != 'dealer') return const [];
     return Future.wait([
       _fetchMasOrangePreviews(),
+      _fetchCxtravelPhysical(),
       _fetchPartner('/api/v1/tsim/combined-catalog/', 'tsim', 'Pluscell'),
       _fetchPartner('/api/v1/tsim/physical-ota-catalog/', 'tsim', 'Pluscell',
           physicalOta: true),
@@ -331,6 +332,44 @@ class PackagesRepository {
           : '/api/v1/cxtravel/reseller-pricing-catalog/',
           'cxtravel', 'Travel plans', cxtravel: true),
     ]);
+  }
+
+  Future<PackageCatalog> _fetchCxtravelPhysical() async {
+    try {
+      return await _apiClient.get<PackageCatalog>(
+        '/api/v1/cxtravel/physical-sim/readiness/',
+        queryParameters: const {'catalog_preview': '1'},
+        parser: (response) {
+          final root = response as Map;
+          final rows = root['packages'];
+          if (rows is! List) throw const FormatException('Invalid physical catalog');
+          const skus = {'Ps_6afbfc0892b9a': 25, 'Ps_6afbfc089461c': 50, 'Ps_6afbfc089611c': 80};
+          final plans = <MobilePackage>[];
+          for (final row in rows.whereType<Map>()) {
+            final id = row['package_id'];
+            if (!skus.containsKey(id) || row['allowance_gb'] != skus[id] ||
+                row['duration_days'] != 27) continue;
+            final price = double.tryParse('${row['price_eur']}');
+            final visible = row['pricing_configured'] == true &&
+                price != null && price.isFinite && price > 0;
+            plans.add(MobilePackage.fromJson({
+              'id': id, 'provider': 'cxtravel', 'operator_id': 'llamaya',
+              'display_brand': 'Llamaya', 'name': 'Llamaya ${skus[id]} GB 27 Days',
+              'package_type': 'simcard', 'data_gb': skus[id], 'validity_days': 27,
+              'destination_key': 'europe', 'destination': 'Europe',
+              'currency': 'EUR', 'price': visible ? price : 0,
+              'is_price_visible': visible,
+              // Allows entry to verification screen, not authorization to charge.
+              'purchase_enabled': visible,
+            }));
+          }
+          return PackageCatalog(packages: plans, hasMore: false);
+        },
+      );
+    } catch (_) {
+      lastFetchIncomplete = true;
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
   }
 
   Future<PackageCatalog> _fetchMasOrangePreviews() async {

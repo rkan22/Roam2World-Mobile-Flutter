@@ -136,6 +136,9 @@ class OrdersRepository {
     if (package.provider.toLowerCase() == 'tiekom') {
       throw StateError('Use the dedicated MasOrange staged checkout.');
     }
+    if (package.provider.toLowerCase() == 'cxtravel' && package.packageType == 'simcard') {
+      throw StateError('Use the dedicated physical SIM verification checkout.');
+    }
     final isAdmin = package.provider.toLowerCase() == 'manual';
     if (isAdmin) {
       return _createLegacyManualOrder(
