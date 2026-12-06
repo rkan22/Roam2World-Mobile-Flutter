@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/currency/currency_controller.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../esims/esims_repository.dart';
@@ -24,6 +25,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _openingLinkedSim = false;
 
   MobileOrderSummary get order => widget.order;
+
+  @override
+  void initState() {
+    super.initState();
+    CurrencyController.instance.addListener(_onCurrencyChanged);
+    CurrencyController.instance.initialize();
+  }
+
+  void _onCurrencyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    CurrencyController.instance.removeListener(_onCurrencyChanged);
+    super.dispose();
+  }
 
   void _goBack() {
     if (context.canPop()) {
@@ -161,7 +179,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       Expanded(
                         child: _MetricTile(
                           label: 'Amount',
-                          value: order.formattedAmount,
+                          value: CurrencyController.instance.format(order.amount, fromCurrency: order.currency),
                           icon: Icons.payments_outlined,
                         ),
                       ),
