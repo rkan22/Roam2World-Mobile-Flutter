@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
+import '../esims/provider_bulk_topup_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
@@ -88,6 +89,18 @@ class SimToolsScreen extends StatelessWidget {
             style: TextStyle(color: AppColors.textSecondary),
           ),
           const SizedBox(height: B2BSpacing.lg),
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.playlist_add_check_circle_outlined),
+              title: const Text('Bulk Top-up'),
+              subtitle: const Text('Validate and submit Worldmove and Pluscell batches.'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const ProviderBulkTopupScreen())),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
           for (final tool in tools) ...[
             B2BSurface(
               padding: EdgeInsets.zero,
