@@ -113,8 +113,19 @@ class PackageCatalog {
       final amount = double.tryParse('$rawPrice');
       final visible = amount != null && amount.isFinite && amount > 0 &&
           (cxtravel || row['is_price_visible'] == true);
+      final offer = row['commercial_offer'];
+      final cxReleased = cxtravel && row['kind'] == 'esim' &&
+          row['catalog_visible'] == true && row['checkout_enabled'] == true &&
+          row['purchase_enabled'] == true && row['sales_status'] == 'available' &&
+          row['owner_catalog_terms_confirmed'] == true &&
+          offer is Map && offer['sku'] == id && offer['purchase_enabled'] == true &&
+          offer['activation_type'] == 0 &&
+          RegExp(r'^Pe_[A-Za-z0-9_-]{3,96}$').hasMatch(id);
+      final cxLocked = cxtravel && row['catalog_visible'] == false &&
+          row['checkout_enabled'] == false && row['purchase_enabled'] == false &&
+          row['sales_status'] == 'out_of_stock' && offer == null;
       if (cxtravel && (!visible || row['kind'] != 'esim' ||
-          row['catalog_visible'] != false || row['checkout_enabled'] != false)) continue;
+          row['ctexcel_partner_preview'] != true || (!cxReleased && !cxLocked))) continue;
       packages.add(MobilePackage.fromJson({
         ...row,
         'id': id,
@@ -134,7 +145,11 @@ class PackageCatalog {
         'is_price_visible': visible,
         'isPriceVisible': visible,
         // Dedicated mobile checkout adapters must be verified before release.
-        'purchase_enabled': (provider == 'activationsim' && !movistar && key == 'llamaya' &&
+        'cxtravel_verified_activation_type': cxReleased ? 0 : null,
+        'purchase_enabled': cxReleased || (provider == 'activationsim' && movistar &&
+            row['purchase_enabled'] == true && row['is_available'] == true && visible &&
+            RegExp(r'^MOVISTAR-UNL-(?:(?:SPAIN|EU-BALKANS|AFRICA|ASIA|MIDDLE-EAST|AMERICA-PLUS)-28D|(?:EUROPE-PLUS|AMERICA-PLUS)-(?:7|14)D)$').hasMatch(id)) ||
+            (provider == 'activationsim' && !movistar && key == 'llamaya' &&
             row['is_available'] == true && row['catalog_status'] == 'active' &&
             row['is_price_visible'] == true && row['currency'] == 'USD' &&
             const ['esim', 'simcard'].contains(row['package_type'])) ||
@@ -211,6 +226,7 @@ class MobilePackage {
     this.dailyQuoteUsd,
     this.dailyReleased = false,
     this.publicOperatorKey = '',
+    this.cxtravelActivationType,
     this.badgeLabel,
     this.description = '',
     this.supportedCountries = const [],
@@ -239,6 +255,7 @@ class MobilePackage {
   final double? dailyQuoteUsd;
   final bool dailyReleased;
   final String publicOperatorKey;
+  final int? cxtravelActivationType;
   final String? badgeLabel;
   final List<PackageCountry> supportedCountries;
 
@@ -357,6 +374,7 @@ class MobilePackage {
           json['is_available'] == true && json['catalogPreview'] != true &&
           json['catalog_preview'] != true,
       publicOperatorKey: _text(json, ['operator_id', 'operatorId']),
+      cxtravelActivationType: json['cxtravel_verified_activation_type'] == 0 ? 0 : null,
       isPriceVisible:
           json['is_price_visible'] == true ||
           json['isPriceVisible'] == true ||
@@ -417,6 +435,7 @@ class MobilePackage {
     dailyQuoteUsd: dailyQuoteUsd,
     dailyReleased: dailyReleased,
     publicOperatorKey: publicOperatorKey,
+    cxtravelActivationType: cxtravelActivationType,
     badgeLabel: badgeLabel,
     description: description,
     supportedCountries: supportedCountries,
@@ -432,6 +451,7 @@ class MobilePackage {
   }
 
   bool get canPurchase => isPriceAvailable && purchaseEnabled &&
+      (provider.toLowerCase() != 'cxtravel' || cxtravelActivationType == 0) &&
       (worldmoveDailyDays == null ||
         (dailyReleased && dailyQuoteUsd != null && dailyQuoteUsd!.isFinite &&
          dailyQuoteUsd! > 0 && currency == 'USD' &&
