@@ -141,14 +141,19 @@ class OrdersRepository {
       );
     }
 
-    final worldmoveEsim = package.provider.toLowerCase() == 'worldmove' &&
-        package.packageType.toLowerCase() == 'esim';
-    if (worldmoveEsim &&
+    final worldmove = package.provider.toLowerCase() == 'worldmove';
+    final worldmoveEsim = worldmove && package.packageType.toLowerCase() == 'esim';
+    final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
+    final dailyDays = package.worldmoveDailyDays;
+    if (worldmove &&
         (clientId == null || clientId <= 0 ||
          !const ['cash', 'bank_transfer', 'credit_card'].contains(customerPaymentMethod))) {
       throw StateError('Select a registered customer and payment method.');
     }
     final normalizedSim = _normalizedSimIdentifier(package, simNumber ?? '');
+    if (worldmovePhysical && !RegExp(r'^\d{20}$').hasMatch(normalizedSim)) {
+      throw StateError('Enter the complete 20-digit SIM number.');
+    }
     final key = _checkoutKey(
       package: package,
       firstName: firstName,
@@ -165,13 +170,17 @@ class OrdersRepository {
 
     try {
       final result = await _apiClient.post<MobileOrderResult>(
-        worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
+        worldmovePhysical ? ApiEndpoints.mobileWorldmoveTopup :
+            worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
         data: {
-          if (worldmoveEsim) ...{
+          if (worldmove) ...{
             'provider': 'worldmove',
             'wmproductId': package.id,
             'qty': 1,
-            'qrcodeType': 2,
+            if (worldmoveEsim) 'qrcodeType': 2,
+            if (worldmovePhysical) 'simNum': normalizedSim,
+            if (worldmovePhysical) 'day': dailyDays ?? 1,
+            if (dailyDays != null) 'quoted_charge_usd': package.dailyQuoteUsd!.toStringAsFixed(2),
             'client_id': clientId,
             'customer_payment_method': customerPaymentMethod,
             'customer_payment_note': customerPaymentNote ?? '',
@@ -189,17 +198,21 @@ class OrdersRepository {
         },
         parser: (response) {
           final result = MobileOrderResult.fromResponse(response);
-          if (worldmoveEsim) {
+          if (worldmove) {
             final body = response as Map;
             if (body['success'] != true || result.orderId.isEmpty ||
-                body['manual_review_required'] == true || body['do_not_retry'] == true) {
+                body['manual_review_required'] == true || body['do_not_retry'] == true ||
+                body['order_reconciliation_required'] == true) {
               throw StateError('Order outcome requires review. Check Orders before retrying.');
             }
           }
           return result;
         },
       );
-      _checkoutClientOrderIds.remove(key);
+      // Daily acceptance is not completion: retain the same reference for review.
+      if (dailyDays == null || result.status == 'completed') {
+        _checkoutClientOrderIds.remove(key);
+      }
       return result;
     } catch (_) {
       rethrow;
