@@ -200,6 +200,8 @@ class MobilePackage {
     required this.isFeatured,
     this.isPriceVisible = true,
     this.purchaseEnabled = true,
+    this.dailyQuoteUsd,
+    this.dailyReleased = false,
     this.publicOperatorKey = '',
     this.badgeLabel,
     this.description = '',
@@ -226,6 +228,8 @@ class MobilePackage {
   final bool isFeatured;
   final bool isPriceVisible;
   final bool purchaseEnabled;
+  final double? dailyQuoteUsd;
+  final bool dailyReleased;
   final String publicOperatorKey;
   final String? badgeLabel;
   final List<PackageCountry> supportedCountries;
@@ -337,6 +341,13 @@ class MobilePackage {
           json['checkout_enabled'] != false && json['is_available'] != false &&
           json['stock'] != false && json['catalogPreview'] != true &&
           !const ['hidden', 'out_of_stock', 'coming_soon'].contains(json['sales_status']),
+      dailyQuoteUsd: json['preview_pricing'] is Map &&
+          json['preview_pricing']['currency'] == 'USD'
+          ? double.tryParse('${json['preview_pricing']['charge_amount']}') : null,
+      dailyReleased: json['purchase_enabled'] == true &&
+          json['checkout_enabled'] == true && json['stock'] == true &&
+          json['is_available'] == true && json['catalogPreview'] != true &&
+          json['catalog_preview'] != true,
       publicOperatorKey: _text(json, ['operator_id', 'operatorId']),
       isPriceVisible:
           json['is_price_visible'] == true ||
@@ -395,6 +406,8 @@ class MobilePackage {
     isFeatured: isFeatured,
     isPriceVisible: value > 0,
     purchaseEnabled: purchaseEnabled,
+    dailyQuoteUsd: dailyQuoteUsd,
+    dailyReleased: dailyReleased,
     publicOperatorKey: publicOperatorKey,
     badgeLabel: badgeLabel,
     description: description,
@@ -403,7 +416,18 @@ class MobilePackage {
     voiceSmsLabel: voiceSmsLabel,
   );
 
-  bool get canPurchase => isPriceAvailable && purchaseEnabled;
+  int? get worldmoveDailyDays {
+    if (provider.toLowerCase() != 'worldmove' || packageType != 'simcard') return null;
+    final match = RegExp(r'^(?:WM-EU-B-10GB-(7|10|15|20|30)|WM-TR-10MAX-(5|10|15|20|30))D$',
+        caseSensitive: false).firstMatch(id);
+    return int.tryParse(match?.group(1) ?? match?.group(2) ?? '');
+  }
+
+  bool get canPurchase => isPriceAvailable && purchaseEnabled &&
+      (worldmoveDailyDays == null ||
+        (dailyReleased && dailyQuoteUsd != null && dailyQuoteUsd!.isFinite &&
+         dailyQuoteUsd! > 0 && currency == 'USD' &&
+         (price - dailyQuoteUsd!).abs() < .005));
 
   String get operatorKey {
     if (publicOperatorKey.isNotEmpty) {
