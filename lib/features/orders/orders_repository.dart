@@ -268,9 +268,18 @@ class OrdersRepository {
             if (status != 'completed' && status != 'refunded') {
               throw StateError('Activation outcome is pending. Check Orders before retrying.');
             }
+            final expiry = DateTime.tryParse(body['qr_expires_at']?.toString() ?? '');
+            final code = body['activation_code']?.toString() ?? '';
+            final install = status == 'completed' && package.packageType == 'esim' &&
+                expiry != null && expiry.isAfter(DateTime.now()) && code.startsWith('LPA:');
             return MobileOrderResult.fromResponse({
-              'order_id': body['financial_order_id'] ?? body['order_id'] ?? '',
+              'order_id': body['order_id'] ?? '',
+              'order_number': body['public_reference'] ?? body['order_number'],
               'order_status': status, 'package_name': package.name,
+              'total_amount': body['amount'], 'currency': body['currency'],
+              'esim_id': body['esim_id'], 'mobile_number': body['mobile_number'],
+              'iccid': body['iccid'], 'qr_expires_at': body['qr_expires_at'],
+              'activation_code': install ? code : null, 'install_available': install,
             });
           }
           if (tsim) {
