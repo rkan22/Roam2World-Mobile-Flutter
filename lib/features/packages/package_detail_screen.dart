@@ -149,7 +149,7 @@ class _ProductCard extends StatelessWidget {
                       Text(
                         package.isPriceAvailable
                             ? package.formattedPrice
-                            : 'On request',
+                            : 'Contact Admin',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
@@ -229,7 +229,9 @@ class _OverviewCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    isPhysical
+                    !package.canPurchase
+                        ? 'This plan is currently unavailable for ordering.'
+                        : isPhysical
                         ? 'This SIM Card is available for B2B ordering.'
                         : 'This eSIM can be provisioned after checkout.',
                     style: const TextStyle(
