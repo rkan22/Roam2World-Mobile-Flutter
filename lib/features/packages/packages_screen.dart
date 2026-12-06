@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/routing/app_role.dart';
 import '../auth/auth_repository.dart';
-import '../../shared/widgets/notification_icon_button.dart';
+import '../../core/notifications/push_notification_service.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
@@ -88,6 +88,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   void initState() {
     super.initState();
     _loadRole();
+    PushNotificationService.instance.refreshUnreadCount();
     PackagesRepository.catalogRevision.addListener(_onCatalogInvalidated);
     CurrencyController.instance.addListener(_onCurrencyChanged);
     CurrencyController.instance.initialize();
@@ -383,33 +384,52 @@ class _PackagesScreenState extends State<PackagesScreen> {
   }
 
   Widget _brandHeader() {
-    final theme = Theme.of(context);
     return Row(
       children: [
-        IconButton.outlined(
-          tooltip: 'Workspace',
-          onPressed: () => showR2WWorkspaceMenu(context, _role),
-          icon: const Icon(Icons.menu_rounded, size: 21),
+        _SquareIconButton(
+          icon: Icons.menu_rounded,
+          onTap: () => showR2WWorkspaceMenu(context, _role),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
-          child: SvgPicture.asset(
-            theme.brightness == Brightness.dark
-                ? 'assets/branding/logo-dark-outlined.svg'
-                : 'assets/branding/logo-light-outlined.svg',
-            height: 36,
-            fit: BoxFit.contain,
+          child: FittedBox(
             alignment: Alignment.centerLeft,
-            semanticsLabel: 'Roam2World B2B',
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                SvgPicture.asset(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? 'assets/branding/logo-dark-outlined.svg'
+                      : 'assets/branding/logo-light-outlined.svg',
+                  width: 140,
+                  height: 36,
+                  fit: BoxFit.contain,
+                  semanticsLabel: 'Roam2World B2B',
+                ),
+              ],
+            ),
           ),
         ),
+        const SizedBox(width: 6),
         const CurrencySwitcherButton(compact: true),
-        NotificationIconButton(onTap: () => context.push('/notifications')),
-        const SizedBox(width: 4),
-        IconButton.outlined(
-          tooltip: 'Profile',
-          onPressed: () => context.push('/profile'),
-          icon: const Icon(Icons.person_outline_rounded, size: 21),
+        const SizedBox(width: 6),
+        ValueListenableBuilder<int>(
+          valueListenable: mobileNotificationUnreadCount,
+          builder: (context, unreadCount, _) => _SquareIconButton(
+            icon: Icons.notifications_none_rounded,
+            badgeCount: unreadCount,
+            onTap: () async {
+              await context.push('/notifications');
+              if (mounted) {
+                PushNotificationService.instance.refreshUnreadCount();
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 6),
+        _SquareIconButton(
+          icon: Icons.person_outline_rounded,
+          onTap: () => context.push('/profile'),
         ),
       ],
     );
@@ -595,7 +615,7 @@ class _OperatorPlanCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            PackageDestinationVisual(code: code, destinationKey: region, size: 30),
+            _CatalogFlag(code: code, region: region),
             const SizedBox(width: 7),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,16 +633,24 @@ class _OperatorPlanCard extends StatelessWidget {
           Stack(
             children: [
               Positioned(
-                right: 0, bottom: 1,
-                child: IgnorePointer(child: Image.asset(
+                right: 0, bottom: 0,
+                child: IgnorePointer(child: Container(
+                  width: 60, height: 60,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(colors: [
+                      const Color(0xFF03A9F4).withValues(alpha: dark ? .32 : .13),
+                      Colors.transparent,
+                    ]),
+                  ),
+                  child: Image.asset(
                   physical ? 'assets/images/dashboard/buy_sim.png'
                       : 'assets/images/dashboard/buy_esim.png',
-                  width: 48, height: 48, fit: BoxFit.contain,
+                  width: 60, height: 60, fit: BoxFit.contain,
                   semanticLabel: physical ? 'Physical SIM' : 'eSIM',
-                )),
+                ))),
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 39),
+                padding: const EdgeInsets.only(right: 48),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -654,11 +682,13 @@ class _OperatorPlanCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          SizedBox(width: double.infinity, height: 34,
+          SizedBox(width: double.infinity, height: 32,
             child: FilledButton(
               onPressed: package.isPriceAvailable ? onTap : null,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: const Color(0xFF009FD5),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
@@ -669,6 +699,85 @@ class _OperatorPlanCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SquareIconButton extends StatelessWidget {
+  const _SquareIconButton({
+    required this.icon,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(13),
+    child: Container(
+      width: 34,
+      height: 36,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurface),
+          if (badgeCount > 0)
+            Positioned(
+              right: -7,
+              top: -7,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.danger,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text(
+                  badgeCount > 99 ? '99+' : '$badgeCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+
+class _CatalogFlag extends StatelessWidget {
+  const _CatalogFlag({required this.code, required this.region});
+  final String code, region;
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = code.toLowerCase();
+    final local = const {'eu', 'tr', 'us', 'de', 'es', 'fr', 'gb', 'it'};
+    if (!local.contains(normalized)) {
+      return PackageDestinationVisual(code: code, destinationKey: region, size: 32);
+    }
+    return ClipOval(
+      child: Image.asset('assets/images/dashboard/flag_$normalized.png',
+        width: 32, height: 32, fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => PackageDestinationVisual(
+          code: code, destinationKey: region, size: 32),
       ),
     );
   }
