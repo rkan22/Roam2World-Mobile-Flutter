@@ -45,6 +45,7 @@ import '../../features/provider_operations/provider_operations_screen.dart';
 import '../../features/reports/reports_screen.dart';
 import '../../features/sim_converter/sim_converter_screen.dart';
 import '../../features/sim_tools/sim_tools_screen.dart';
+import '../../features/sim_tools/owned_sim_inventory_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/wallet/role_finance_ledger_screen.dart';
 import '../../features/wallet/wallet_screen.dart';
@@ -96,6 +97,7 @@ abstract final class AppRoutes {
   static const providerRenew = '/provider-tools/renew';
   static const simConverter = '/sim-converter';
   static const simTools = '/sim-tools';
+  static const ownedSimInventory = '/sim-inventory';
   static const settings = '/settings';
   static const support = '/support';
 }
@@ -300,6 +302,10 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.simConverter,
       builder: (_, _) => const SimConverterScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.ownedSimInventory,
+      builder: (_, _) => const OwnedSimInventoryScreen(),
     ),
     GoRoute(
       path: AppRoutes.simTools,
