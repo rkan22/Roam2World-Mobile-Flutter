@@ -75,8 +75,6 @@ class _CurrencySwitcherButtonState extends State<CurrencySwitcherButton> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _flag(current, widget.compact ? 28 : 30),
-                Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 16, color: scheme.onSurfaceVariant),
               ],
             ),
           ),
