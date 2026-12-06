@@ -14,6 +14,7 @@ import '../wallet/wallet_repository.dart';
 import 'widgets/checkout_progress.dart';
 import 'tsim_ota_repository.dart';
 import 'llamaya_identity.dart';
+import 'llamaya_result_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.package});
@@ -185,7 +186,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
       _walletRepository.invalidateCache();
-      if (_registeredCheckout) {
+      if (_llamaya) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (_) => LlamayaResultScreen(result: result),
+        ));
+      } else if (_registeredCheckout) {
         // The web endpoint does not return an authoritative final charge or
         // promise immediate QR delivery. Use persisted order history instead.
         context.go('/orders');
