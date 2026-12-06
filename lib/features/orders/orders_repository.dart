@@ -6,6 +6,7 @@ import '../../core/routing/app_role.dart';
 import '../../core/storage/token_storage.dart';
 import '../esims/esim_history_repository.dart';
 import '../packages/package_catalog.dart';
+import '../packages/airhub_catalog.dart';
 import '../checkout/tsim_ota_repository.dart';
 import '../checkout/llamaya_identity.dart';
 import 'order_history.dart';
@@ -138,6 +139,9 @@ class OrdersRepository {
     }
     if (package.provider.toLowerCase() == 'cxtravel' && package.packageType == 'simcard') {
       throw StateError('Use the dedicated physical SIM verification checkout.');
+    }
+    if (package.provider.toLowerCase() == 'airhub') {
+      return _createAirhubOrder(package, clientId, customerPaymentMethod, customerPaymentNote);
     }
     final isAdmin = package.provider.toLowerCase() == 'manual';
     if (isAdmin) {
@@ -322,6 +326,78 @@ class OrdersRepository {
     } catch (_) {
       rethrow;
     }
+  }
+
+  Future<MobileOrderResult> _createAirhubOrder(
+    MobilePackage package, int? clientId, String? payment, String? note,
+  ) async {
+    if (clientId == null || clientId <= 0 || package.packageType != 'esim' ||
+        package.currency != 'USD' || !package.price.isFinite || package.price <= 0 ||
+        !RegExp(r'^[0-9]+$').hasMatch(package.id) ||
+        !const ['cash', 'bank_transfer', 'credit_card'].contains(payment)) {
+      throw StateError('Registered customer, verified USD price and payment method required.');
+    }
+    final profile = await _tokenStorage.readProfile();
+    final owner = profile?['id'] ?? profile?['user_id'];
+    if (owner == null || owner.toString().isEmpty) throw StateError('Account unavailable.');
+    final scope = 'airhub:$owner:$clientId:${package.id}';
+    final previous = await _tokenStorage.readPendingActivation(scope);
+    if (previous != null) {
+      throw StateError('Previous purchase $previous requires reconciliation. Check Orders.');
+    }
+    // Recheck the account-scoped retail quote before requesting payment.
+    final verified = await _apiClient.get<MobilePackage>(
+      '/api/v1/mobile/b2b/airhub/vodafone-europe/packages/',
+      parser: (body) {
+        final match = parseAirhubCatalog(body).packages.where((p) => p.id == package.id).toList();
+        if (match.length != 1 || !match.single.canPurchase) {
+          throw StateError('Package not released.');
+        }
+        return match.single;
+      },
+    );
+    if ((verified.price - package.price).abs() >= .005) {
+      throw StateError('Price changed. Refresh the catalog.');
+    }
+    final reference = _newClientOrderId();
+    await _tokenStorage.savePendingActivation(scope, reference);
+    final result = await _apiClient.post<MobileOrderResult>(
+      '/api/v1/mobile/b2b/airhub/vodafone-europe/checkout/',
+      data: {
+        'package_id': package.id,
+        'client_id': clientId,
+        'client_order_id': reference,
+        'qty': 1,
+        'price': package.price.toStringAsFixed(2),
+        'customer_payment_method': payment,
+        'customer_payment_note': note ?? '',
+      },
+      parser: (response) {
+        final body = response as Map;
+        final status = body['order_status'];
+        final orderId = int.tryParse('${body['order_id']}') ?? 0;
+        if (body['success'] != true || body['wallet_charged'] != true ||
+            orderId <= 0 || body['reconciliation_required'] == true ||
+            body['do_not_retry'] == true || !const ['processing', 'completed'].contains(status) ||
+            int.tryParse('${body['client_id']}') != clientId) {
+          throw StateError('Purchase outcome requires reconciliation.');
+        }
+        final amount = double.tryParse('${body['total_amount']}');
+        if (amount == null || !amount.isFinite || (amount - package.price).abs() >= .005) {
+          throw StateError('Charged amount requires reconciliation.');
+        }
+        return MobileOrderResult.fromResponse({
+          'order_id': orderId, 'order_number': body['order_number'],
+          'order_status': status, 'total_amount': body['total_amount'],
+          'currency': 'USD', 'package_name': package.name,
+          'esim_id': body['esim_id'],
+        });
+      },
+    );
+    if (result.status == 'completed') {
+      await _tokenStorage.clearPendingActivation(scope);
+    }
+    return result;
   }
 
   String _checkoutKey({
