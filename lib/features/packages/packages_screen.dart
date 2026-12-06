@@ -63,6 +63,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   static String _publicOperator(MobilePackage package) {
     final key = package.operatorKey;
     final label = package.displayProvider.trim();
+    if (const ['balcell-lite', 'balcell_lite', 'pluscell-lite', 'pluscell_lite'].contains(key)) return 'Pluscell Lite';
     if (key == 'tsim' || key == 'pluscell' || key == 'balcell') return 'Pluscell';
     if (key == 'tsim-turkiye') return 'Türk Telekom';
     if (key == 'caucasus') return 'Caucasus Mountains';
@@ -697,7 +698,11 @@ class _OperatorPlanCard extends StatelessWidget {
                   style: theme.textTheme.bodySmall),
               const SizedBox(height: 5),
               Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _CatalogOperatorLogo(operator: operator),
+                _CatalogOperatorLogo(operator: package.provider.toLowerCase() == 'worldmove' &&
+                    physical && package.id.toUpperCase().startsWith('WM-TR-')
+                    ? 'Turkcell' : operator),
+                if (operator.toLowerCase() == 'pluscell lite')
+                  Text('Lite', style: theme.textTheme.labelSmall),
                 if (daily) _tag(context, premium ? 'Daily Unlimited' : 'Daily'),
               ]),
             ])),
@@ -830,6 +835,22 @@ class _CatalogOperatorLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
+    final raster = name.contains('llamaya') || name.contains('lyca')
+        ? 'operator_llamaya.webp'
+        : name.contains('turkcell') ? 'operator_turkcell.png' : null;
+    if (raster != null) {
+      return Container(
+        height: 22,
+        constraints: const BoxConstraints(maxWidth: 105),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        decoration: BoxDecoration(color: Colors.white,
+          borderRadius: BorderRadius.circular(4)),
+        child: Image.asset('assets/branding/$raster',
+          fit: BoxFit.contain, semanticLabel: operator,
+          errorBuilder: (_, _, _) => Text(operator,
+            style: Theme.of(context).textTheme.labelSmall)),
+      );
+    }
     final asset = name.contains('vodafone') ? 'vodafone'
         : name.contains('orange') && !name.contains('masorange') ? 'orange'
         : name.contains('kpn') ? 'kpn'
