@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-
 import '../../core/currency/currency_controller.dart';
-import '../../design_system/tokens/b2b_tokens.dart';
 
 class CurrencySwitcherButton extends StatefulWidget {
   const CurrencySwitcherButton({super.key, this.compact = false});
-
   final bool compact;
 
   @override
@@ -21,130 +18,70 @@ class _CurrencySwitcherButtonState extends State<CurrencySwitcherButton> {
     controller.initialize();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final current = controller.selectedCurrency;
-        final symbol = current == 'EUR' ? '€' : r'$';
-        if (widget.compact) {
-          return ActionChip(
-            visualDensity: VisualDensity.compact,
-            label: Text('$current $symbol'),
-            avatar: const Icon(Icons.swap_vert_rounded, size: 15),
-            onPressed: controller.toggle,
-          );
-        }
-        return Tooltip(
-          message: current == 'EUR' ? 'Switch to USD' : 'Switch to EUR',
-          child: _PremiumCurrencyPill(
-            currency: current,
-            onTap: controller.toggle,
-          ),
-        );
-      },
+  Widget _flag(String currency, double size) {
+    final code = switch (currency) {
+      'TRY' => 'tr',
+      'USD' => 'us',
+      _ => 'eu',
+    };
+    return ClipOval(
+      child: Image.asset(
+        'assets/images/dashboard/flag_$code.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Icon(Icons.public, size: size),
+      ),
     );
   }
-}
 
-class _PremiumCurrencyPill extends StatefulWidget {
-  const _PremiumCurrencyPill({
-    required this.currency,
-    required this.onTap,
-  });
-
-  final String currency;
-  final VoidCallback onTap;
-
-  @override
-  State<_PremiumCurrencyPill> createState() => _PremiumCurrencyPillState();
-}
-
-class _PremiumCurrencyPillState extends State<_PremiumCurrencyPill> {
-  bool _pressed = false;
+  String _name(String currency) => switch (currency) {
+    'TRY' => 'Turkish Lira',
+    'USD' => 'US Dollar',
+    _ => 'Euro',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final symbol = widget.currency == 'EUR' ? '€' : r'$';
-
-    return AnimatedScale(
-      scale: _pressed ? .96 : 1,
-      duration: B2BMotion.fast,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          onHighlightChanged: (value) => setState(() => _pressed = value),
-          borderRadius: BorderRadius.circular(B2BRadius.pill),
-          child: AnimatedContainer(
-            duration: B2BMotion.standard,
-            height: 40,
-            padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(B2BRadius.pill),
-              border: Border.all(color: scheme.outlineVariant),
-              boxShadow: isDark ? null : B2BShadows.card,
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final current = controller.selectedCurrency;
+        return PopupMenuButton<String>(
+          tooltip: 'Display currency: $current',
+          onSelected: controller.selectCurrency,
+          position: PopupMenuPosition.under,
+          itemBuilder: (_) => [
+            for (final currency in CurrencyController.supportedCurrencies)
+              PopupMenuItem(
+                value: currency,
+                child: Row(
+                  children: [
+                    _flag(currency, 28),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('$currency · ${_name(currency)}')),
+                    if (currency == current)
+                      Icon(Icons.check_rounded, color: scheme.primary, size: 18),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40, minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedContainer(
-                  duration: B2BMotion.standard,
-                  width: 31,
-                  height: 31,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [scheme.primary, scheme.secondary],
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: B2BMotion.fast,
-                    child: Text(
-                      symbol,
-                      key: ValueKey(symbol),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                AnimatedSwitcher(
-                  duration: B2BMotion.fast,
-                  child: Text(
-                    widget.currency,
-                    key: ValueKey(widget.currency),
-                    style: TextStyle(
-                      color: scheme.onSurface,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .5,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.swap_vert_rounded,
-                  size: 15,
-                  color: scheme.primary,
-                ),
+                _flag(current, widget.compact ? 28 : 30),
+                Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 16, color: scheme.onSurfaceVariant),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
