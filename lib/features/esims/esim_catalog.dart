@@ -99,6 +99,8 @@ class MobileEsim {
     this.packageId = '',
     this.providerOrderId = '',
     this.activationSimReference = '',
+    this.clientId,
+    this.physical = false,
     this.usage = const {},
   });
 
@@ -116,6 +118,8 @@ class MobileEsim {
   final String packageId;
   final String providerOrderId;
   final String activationSimReference;
+  final int? clientId;
+  final bool physical;
   final Map<String, dynamic> usage;
 
   factory MobileEsim.fromJson(Map<String, dynamic> json) {
@@ -156,6 +160,11 @@ class MobileEsim {
           json['wmproductId']?.toString() ??
           '',
       activationSimReference: json['activationsim_reference']?.toString() ?? '',
+      clientId: int.tryParse((json['client_id'] ?? (json['client'] is Map ? json['client']['id'] : json['client']) ?? '').toString()),
+      physical: json['line_type'] == 'physical_sim' || json['is_physical_sim'] == true ||
+          (json['bundle_details'] is Map &&
+            (json['bundle_details']['line_type'] == 'physical_sim' ||
+             json['bundle_details']['is_physical_sim'] == true)),
       usage: json['usage'] is Map ? Map<String, dynamic>.from(json['usage'] as Map) : const {},
       providerOrderId:
           json['provider_order_id']?.toString() ??
