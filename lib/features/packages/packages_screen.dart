@@ -296,7 +296,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
     return Scaffold(
       bottomNavigationBar: const R2WBottomNav(selectedIndex: 1),
       body: SafeArea(
-        child: RefreshIndicator(
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 6), child: _brandHeader()),
+          Expanded(child: RefreshIndicator(
           onRefresh: () => _load(forceRefresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -310,8 +312,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 const _StaleDataBanner(),
                 const SizedBox(height: 14),
               ],
-              _brandHeader(),
-              const SizedBox(height: 12),
               _catalogTitle(),
               const SizedBox(height: 12),
               CatalogFilterToolbar(
@@ -381,7 +381,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
               ),
             ],
           ),
-        ),
+        )),
+        ]),
       ),
     );
   }
@@ -552,7 +553,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final available = _countryOptions.map((c) => c.code).toSet();
     final destinations = const [('EU', 'Europe'), ('TR', 'Türkiye'),
       ('ES', 'Spain'), ('GB', 'UK'), ('US', 'USA')]
-        .where((item) => available.contains(item.$1));
+        .where((item) => available.contains(item.$1)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('Popular Destinations',
@@ -584,7 +585,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
             ),
             const SizedBox(width: 7),
           ],
-          TextButton(onPressed: _showCatalogFilters, child: const Text('More')),
         ]),
       ),
     ]);
@@ -592,25 +592,30 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Widget _operatorSelector() {
     final theme = Theme.of(context);
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _operators.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 7),
-        itemBuilder: (context, index) {
-          final item = _operators[index];
-          return ChoiceChip(
-            label: Text(item.$1),
-            selected: _filters.operatorKey == item.$2,
-            showCheckmark: false,
-            labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-              color: _filters.operatorKey == item.$2
-                  ? theme.colorScheme.primary : theme.colorScheme.onSurface),
-            onSelected: (_) => setState(() =>
-                _filters = _filters.copyWith(operatorKey: item.$2)),
-          );
-        },
+    final selected = _operators.any((item) => item.$2 == _filters.operatorKey)
+        ? _filters.operatorKey : '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: selected,
+          isExpanded: true,
+          icon: const Icon(Icons.arrow_drop_down_rounded),
+          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+          items: _operators.map((item) => DropdownMenuItem<String>(
+            value: item.$2,
+            child: Text(item.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+          )).toList(),
+          onChanged: (value) {
+            if (value != null) setState(() =>
+                _filters = _filters.copyWith(operatorKey: value));
+          },
+        ),
       ),
     );
   }
@@ -681,8 +686,8 @@ class _OperatorPlanCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(11),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            _CatalogFlag(code: code, region: region, size: 42),
-            const SizedBox(width: 9),
+            _CatalogFlag(code: code, region: region, size: 44),
+            const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
@@ -697,7 +702,7 @@ class _OperatorPlanCard extends StatelessWidget {
               ]),
             ])),
             const SizedBox(width: 7),
-            SizedBox(width: 91, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            SizedBox(width: 100, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               _tag(context, physical ? 'SIM' : 'eSIM',
                   icon: physical ? Icons.sim_card_outlined : Icons.memory_rounded),
               const SizedBox(height: 4),
@@ -710,7 +715,7 @@ class _OperatorPlanCard extends StatelessWidget {
                   backgroundColor: accent, foregroundColor: Colors.white,
                   minimumSize: const Size(0, 38),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 ),
                 child: Text(package.canPurchase ? 'Order' : 'Details',
                     style: const TextStyle(fontWeight: FontWeight.w800)),
