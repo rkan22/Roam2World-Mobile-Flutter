@@ -61,6 +61,28 @@ class ProviderLifecycleRepository {
 
   final ApiClient _apiClient;
 
+  Future<Map<String, dynamic>> checkCxtravelOwnedUsage(int recordId) async {
+    if (recordId <= 0) throw const FormatException('Owned line required');
+    return _apiClient.get<Map<String, dynamic>>(
+      '/api/v1/cxtravel/tracking/owned/',
+      queryParameters: {'record_id': recordId},
+      parser: (response) {
+        if (response is! Map || response['provider'] != 'cxtravel' ||
+            response['source'] != 'supplier' || response['read_only'] != true ||
+            response['record_id'] != recordId || response['supplier'] is! Map) {
+          throw const FormatException('Supplier identity not verified');
+        }
+        final supplier = Map<String, dynamic>.from(response['supplier'] as Map);
+        if (supplier['operator'] != response['operator'] ||
+            !const ['orange', 'vodafone', 'llamaya'].contains(supplier['operator']) ||
+            supplier['read_only'] != true) {
+          throw const FormatException('Supplier response not verified');
+        }
+        return supplier;
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> checkVerifiedUsage({
     required String provider, required String iccid,
     String reference = '', bool refresh = false,
