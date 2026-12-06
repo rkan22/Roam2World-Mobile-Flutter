@@ -93,6 +93,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   bool _loading = true;
   bool _showingStaleData = false;
   bool _catalogIncomplete = false;
+  bool _pricingIncomplete = false;
   String? _error;
 
   @override
@@ -144,6 +145,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
         _packages = catalog.packages;
         _showingStaleData = _repository.lastFetchUsedStale;
         _catalogIncomplete = _repository.lastFetchIncomplete;
+        _pricingIncomplete = _repository.lastPricingIncomplete;
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -292,6 +294,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
             children: [
+              if (_pricingIncomplete) ...[
+                Row(children: [
+                  const Expanded(child: Text('Some prices could not be verified.')),
+                  TextButton(onPressed: () => _load(forceRefresh: true),
+                    child: const Text('Retry')),
+                ]),
+                const SizedBox(height: 4),
+              ],
               if (_catalogIncomplete) ...[
                 const Text('Some catalog sources are temporarily unavailable. Pull to refresh.'),
                 const SizedBox(height: 8),
