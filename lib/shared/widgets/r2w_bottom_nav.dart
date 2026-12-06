@@ -274,6 +274,15 @@ List<_NavItem> _itemsFor(AppRole role) {
       ),
     ];
   }
+  if (role == AppRole.reseller || role == AppRole.dealer) {
+    return const [
+      _NavItem('/dashboard', 'Home', Icons.home_outlined, Icons.home_rounded),
+      _NavItem('/packages', 'Catalog', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
+      _NavItem('/esims', 'My SIMs', Icons.sim_card_outlined, Icons.sim_card_rounded),
+      _NavItem('/orders', 'Orders', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
+      _NavItem('/profile', 'More', Icons.grid_view_outlined, Icons.grid_view_rounded, opensWorkspace: true),
+    ];
+  }
   return const [
     _NavItem('/dashboard', 'Home', Icons.home_outlined, Icons.home_rounded),
     _NavItem(
