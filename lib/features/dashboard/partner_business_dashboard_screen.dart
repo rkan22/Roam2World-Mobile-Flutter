@@ -209,13 +209,15 @@ class _PartnerBusinessDashboardScreenState
                   width: 140,
                   height: 36,
                   fit: BoxFit.contain,
+                  color: Theme.of(context).brightness == Brightness.light ? const Color(0xFF102B49) : null,
+                  colorBlendMode: BlendMode.srcIn,
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(width: 6),
-        const CurrencySwitcherButton(),
+        const CurrencySwitcherButton(compact: true),
         const SizedBox(width: 6),
         ValueListenableBuilder<int>(
           valueListenable: mobileNotificationUnreadCount,
@@ -252,7 +254,7 @@ class _PartnerBusinessDashboardScreenState
           child: IgnorePointer(
             child: Opacity(
               opacity: .55,
-              child: _dashboardPng('world_map', width: 120, height: 60),
+              child: _dashboardPng('world_map', width: 155, height: 70),
             ),
           ),
         ),
@@ -377,7 +379,7 @@ class _PartnerBusinessDashboardScreenState
         : '••••••••';
 
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFF173D65), Color(0xFF071E3B)],
@@ -404,8 +406,8 @@ class _PartnerBusinessDashboardScreenState
                 opacity: .96,
                 child: Image.asset(
                   'assets/images/dashboard/sim_esim.png',
-                  width: 105,
-                  height: 105,
+                  width: 138,
+                  height: 112,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),
@@ -466,7 +468,7 @@ class _PartnerBusinessDashboardScreenState
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 30,
+                  fontSize: 27,
                   height: 1,
                   letterSpacing: -.8,
                   fontWeight: FontWeight.w900,
@@ -474,7 +476,7 @@ class _PartnerBusinessDashboardScreenState
               ),
               const SizedBox(height: 9),
               SizedBox(
-                height: 36,
+                height: 32,
                 child: FilledButton(
                   onPressed: () => _openTopUp(currency),
                   style: FilledButton.styleFrom(
@@ -695,7 +697,7 @@ class _PartnerBusinessDashboardScreenState
                       width: width,
                       height: MediaQuery.textScalerOf(context).scale(12) > 16
                           ? null
-                          : 76,
+                          : 70,
                       child: _metricCard(metric),
                     ),
                 ],
@@ -726,8 +728,8 @@ class _PartnerBusinessDashboardScreenState
             ),
             child: _dashboardPng(
               _metricPng(metric.label),
-              width: 27,
-              height: 27,
+              width: 32,
+              height: 32,
               fallback: Icon(metric.icon, color: metric.color, size: 23),
             ),
           ),
@@ -792,7 +794,7 @@ class _PartnerBusinessDashboardScreenState
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            vertical: compact ? 8 : 12,
+            vertical: compact ? 5 : 12,
             horizontal: 5,
           ),
           child: Column(
@@ -800,11 +802,11 @@ class _PartnerBusinessDashboardScreenState
               compact
                   ? _dashboardPng(
                       _quickPng(action.title),
-                      width: 35,
-                      height: 35,
+                      width: 42,
+                      height: 42,
                     )
                   : Icon(action.icon, size: 25, color: const Color(0xFF03A9F4)),
-              const SizedBox(height: 8),
+              const SizedBox(height: 3),
               Text(
                 action.title,
                 textAlign: TextAlign.center,
