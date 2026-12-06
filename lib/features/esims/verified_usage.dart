@@ -13,6 +13,16 @@ class VerifiedUsage {
   }
 
   static VerifiedUsage? normalize(String provider, Map data) {
+    if (provider == 'cxtravel') {
+      if (data['read_only'] != true ||
+          !const ['orange', 'llamaya', 'vodafone'].contains(data['operator'])) return null;
+      final remaining = data['usage_verified'] == true &&
+          data['operator'] != 'vodafone' && data['usage_error'] == null
+          ? number(data['remaining_gb']) : null;
+      final expiry = data['expiry_date'];
+      return VerifiedUsage(remaining: remaining,
+        expiresAt: expiry is String && DateTime.tryParse(expiry) != null ? expiry : null);
+    }
     final nested = data['data'];
     final root = nested is Map && nested['verified_usage'] is Map ? nested : data;
     final v = root['verified_usage'] is Map ? root['verified_usage'] as Map : root;
