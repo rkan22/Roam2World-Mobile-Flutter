@@ -19,6 +19,7 @@ import 'lpa_install_screen.dart';
 import 'provider_lifecycle_repository.dart';
 import 'provider_status_sheet.dart';
 import 'verified_usage.dart';
+import 'tsim_renewal_screen.dart';
 import 'widgets/esim_display_helpers.dart';
 import '../packages/package_catalog.dart';
 import '../packages/packages_repository.dart';
@@ -750,6 +751,19 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   filled: false,
                   loading: _operating,
                 ),
+                if (providerKey == 'tsim') ...[
+                  const SizedBox(height: B2BSpacing.sm),
+                  _ActionButton(
+                    onPressed: _operating ? null : () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => TsimRenewalScreen(esim: _esim)));
+                      if (mounted) await _load();
+                    },
+                    icon: Icons.autorenew_rounded,
+                    label: 'Renew eSIM',
+                    filled: true,
+                  ),
+                ],
                 if (providerKey.contains('tgt')) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
