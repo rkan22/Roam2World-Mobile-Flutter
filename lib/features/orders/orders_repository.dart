@@ -190,6 +190,30 @@ class OrdersRepository {
       _newClientOrderId,
     );
 
+    String? activationScope;
+    if (llamaya) {
+      final profile = await _tokenStorage.readProfile();
+      final owner = profile?['id'] ?? profile?['user_id'];
+      if (owner == null || owner.toString().isEmpty) {
+        throw StateError('Authenticated account identity unavailable.');
+      }
+      activationScope = '$owner:$clientId:${package.id}';
+      final previous = await _tokenStorage.readPendingActivation(activationScope);
+      if (previous != null) {
+        // Only a read-only status check can release a previously attempted order.
+        final terminal = await _apiClient.get<bool>(
+          '/api/v1/activationsim/sales/orders/$previous/',
+          parser: (response) => response is Map &&
+              const ['completed', 'refunded'].contains(response['status']),
+        );
+        if (terminal) {
+          await _tokenStorage.clearPendingActivation(activationScope);
+        }
+        throw StateError('Previous activation: $previous. Check Orders before a new purchase.');
+      }
+      await _tokenStorage.savePendingActivation(activationScope, clientOrderId);
+    }
+
     try {
       final result = await _apiClient.post<MobileOrderResult>(
         llamaya ? '/api/v1/activationsim/sales/checkout/' :
@@ -272,6 +296,9 @@ class OrdersRepository {
           return result;
         },
       );
+      if (activationScope != null) {
+        await _tokenStorage.clearPendingActivation(activationScope);
+      }
       // Daily acceptance is not completion: retain the same reference for review.
       if (dailyDays == null || result.status == 'completed') {
         _checkoutClientOrderIds.remove(key);
