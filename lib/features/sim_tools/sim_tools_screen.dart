@@ -41,7 +41,13 @@ class SimToolsScreen extends StatelessWidget {
         route: AppRoutes.tgtBulkOperations,
       ),
       _SimTool(
-        title: 'Physical SIM Stock',
+        title: 'My SIM Inventory',
+        description: 'View owned stock, assigned cards, customers and recorded expiry.',
+        icon: Icons.inventory_2_outlined,
+        route: AppRoutes.ownedSimInventory,
+      ),
+      _SimTool(
+        title: 'Order Physical SIM Stock',
         description: 'Order physical SIM inventory from the live B2B catalog.',
         icon: Icons.inventory_2_outlined,
         route: AppRoutes.simCards,
