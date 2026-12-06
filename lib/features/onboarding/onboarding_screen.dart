@@ -43,8 +43,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   Future<void> _complete() async {
-    await _storage.markOnboardingCompleted();
-    if (mounted) context.go(AppRoutes.login);
+    try {
+      await _storage.markOnboardingCompleted();
+      if (mounted) context.go(AppRoutes.login);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Secure storage is unavailable. Please try again.')),
+      );
+    }
   }
 
   @override
@@ -71,12 +78,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(20, 10, 12, 0),
               child: Row(
                 children: [
-                  Image.asset(
-                    'assets/branding/roam2world_logo_transparent.png',
-                    width: 190,
-                    fit: BoxFit.contain,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Image.asset(
+                        'assets/branding/roam2world_logo_transparent.png',
+                        width: 190,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   TextButton(
                     onPressed: _complete,
                     style: TextButton.styleFrom(foregroundColor: Colors.white),
