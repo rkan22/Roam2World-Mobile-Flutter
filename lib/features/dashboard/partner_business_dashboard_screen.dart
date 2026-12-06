@@ -204,13 +204,20 @@ class _PartnerBusinessDashboardScreenState
             fit: BoxFit.scaleDown,
             child: Row(
               children: [
-                Image.asset('assets/branding/roam2world_logo_transparent.png', width: 140, height: 36, fit: BoxFit.contain),
+                Image.asset(
+                  'assets/branding/roam2world_logo_transparent.png',
+                  width: 140,
+                  height: 36,
+                  fit: BoxFit.contain,
+                  color: Theme.of(context).brightness == Brightness.light ? const Color(0xFF102B49) : null,
+                  colorBlendMode: BlendMode.srcIn,
+                ),
               ],
             ),
           ),
         ),
         const SizedBox(width: 6),
-        const CurrencySwitcherButton(),
+        const CurrencySwitcherButton(compact: true),
         const SizedBox(width: 6),
         ValueListenableBuilder<int>(
           valueListenable: mobileNotificationUnreadCount,
@@ -219,7 +226,8 @@ class _PartnerBusinessDashboardScreenState
             badgeCount: unreadCount,
             onTap: () async {
               await context.push('/notifications');
-              if (mounted) PushNotificationService.instance.refreshUnreadCount();
+              if (mounted)
+                PushNotificationService.instance.refreshUnreadCount();
             },
           ),
         ),
@@ -234,13 +242,20 @@ class _PartnerBusinessDashboardScreenState
 
   Widget _welcome() {
     final theme = Theme.of(context);
-    final name = _displayName.isEmpty ? 'Partner' : _displayName.split(RegExp(r'\s+')).first;
+    final name = _displayName.isEmpty
+        ? 'Partner'
+        : _displayName.split(RegExp(r'\s+')).first;
     return Stack(
       children: [
         Positioned(
-          right: 0, top: 0, bottom: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
           child: IgnorePointer(
-            child: Icon(Icons.public_rounded, size: 60, color: const Color(0xFF03A9F4).withValues(alpha: .12)),
+            child: Opacity(
+              opacity: .55,
+              child: _dashboardPng('world_map', width: 155, height: 70),
+            ),
           ),
         ),
         Padding(
@@ -248,9 +263,22 @@ class _PartnerBusinessDashboardScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello, $name', style: theme.textTheme.headlineSmall?.copyWith(fontSize: 23, letterSpacing: -.5, fontWeight: FontWeight.w800)),
+              Text(
+                'Hello, $name',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontSize: 23,
+                  letterSpacing: -.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 3),
-              Text('Welcome to your B2B workspace', style: theme.textTheme.bodySmall?.copyWith(fontSize: 11, letterSpacing: 0)),
+              Text(
+                'Welcome to your B2B workspace',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11,
+                  letterSpacing: 0,
+                ),
+              ),
             ],
           ),
         ),
@@ -266,9 +294,14 @@ class _PartnerBusinessDashboardScreenState
       style: Theme.of(context).textTheme.labelMedium,
       items: [
         for (final item in _periods)
-          DropdownMenuItem(value: item.$1, child: Text(item.$2 == '30 days' ? 'Last 30 Days' : item.$2)),
+          DropdownMenuItem(
+            value: item.$1,
+            child: Text(item.$2 == '30 days' ? 'Last 30 Days' : item.$2),
+          ),
       ],
-      onChanged: (value) { if (value != null) _selectPeriod(value); },
+      onChanged: (value) {
+        if (value != null) _selectPeriod(value);
+      },
     );
   }
 
@@ -346,9 +379,13 @@ class _PartnerBusinessDashboardScreenState
         : '••••••••';
 
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF173D65), Color(0xFF071E3B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF173D65), Color(0xFF071E3B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
@@ -368,9 +405,9 @@ class _PartnerBusinessDashboardScreenState
               child: Opacity(
                 opacity: .96,
                 child: Image.asset(
-                  'assets/images/lpa/active_profile.png',
-                  width: 105,
-                  height: 105,
+                  'assets/images/dashboard/sim_esim.png',
+                  width: 138,
+                  height: 112,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),
@@ -431,7 +468,7 @@ class _PartnerBusinessDashboardScreenState
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 30,
+                  fontSize: 27,
                   height: 1,
                   letterSpacing: -.8,
                   fontWeight: FontWeight.w900,
@@ -439,7 +476,7 @@ class _PartnerBusinessDashboardScreenState
               ),
               const SizedBox(height: 9),
               SizedBox(
-                height: 36,
+                height: 32,
                 child: FilledButton(
                   onPressed: () => _openTopUp(currency),
                   style: FilledButton.styleFrom(
@@ -463,19 +500,109 @@ class _PartnerBusinessDashboardScreenState
     );
   }
 
+  Widget _dashboardPng(
+    String name, {
+    required double width,
+    required double height,
+    Widget? fallback,
+  }) {
+    return Image.asset(
+      'assets/images/dashboard/$name.png',
+      width: width,
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) =>
+          fallback ?? Icon(Icons.image_not_supported_outlined, size: width),
+    );
+  }
+
+  String _quickPng(String title) => switch (title) {
+    'Buy eSIM' => 'buy_esim',
+    'Buy SIM' => 'buy_sim',
+    'Top-up' => 'top_up',
+    _ => 'usage',
+  };
+
+  String _metricPng(String label) => switch (label) {
+    'Total Orders' => 'orders',
+    'Active eSIMs' => 'active_sims',
+    'Revenue' => 'revenue',
+    _ => 'profit',
+  };
+
+  Widget _orderFlag(String name) {
+    final label = name.toLowerCase();
+    // Only use a flag when the product name identifies its destination.
+    final destinations = <String, List<String>>{
+      'eu': ['europe', 'avrupa', 'europa'],
+      'tr': ['turkey', 'türkiye', 'turkiye', 'turkish'],
+      'es': ['spain', 'españa', 'ispanya'],
+      'de': ['germany', 'deutschland', 'almanya'],
+      'fr': ['france', 'fransa'],
+      'it': ['italy', 'italia', 'italya'],
+      'gb': ['united kingdom', 'great britain', 'ingiltere'],
+      'us': ['united states', 'usa', 'amerika'],
+    };
+    final matches = destinations.entries
+        .where(
+          (entry) => entry.value.any(
+            (word) => RegExp(
+              '(^|[^a-z])' + RegExp.escape(word) + r'([^a-z]|$)',
+            ).hasMatch(label),
+          ),
+        )
+        .toList();
+    if (matches.length != 1 ||
+        label.contains('global') ||
+        label.contains('world')) {
+      return const Icon(
+        Icons.public_rounded,
+        size: 24,
+        color: Color(0xFF03A9F4),
+      );
+    }
+    return _dashboardPng('flag_${matches.single.key}', width: 36, height: 36);
+  }
+
   Widget _quickActions() {
     final actions = <_ActionData>[
-      _ActionData('Buy eSIM', 'Open catalog', Icons.sim_card_download_outlined, () => context.go('/packages')),
-      _ActionData('Buy SIM', 'Physical SIM catalog', Icons.sim_card_outlined, () => context.push('/sim-cards')),
-      _ActionData('Top-up', 'Renew a plan', Icons.autorenew_rounded, () => context.push('/provider-tools/renew')),
-      _ActionData('Usage', 'Check remaining data', Icons.bar_chart_rounded, () => context.push('/provider-tools/usage')),
+      _ActionData(
+        'Buy eSIM',
+        'Open catalog',
+        Icons.sim_card_download_outlined,
+        () => context.go('/packages'),
+      ),
+      _ActionData(
+        'Buy SIM',
+        'Physical SIM catalog',
+        Icons.sim_card_outlined,
+        () => context.push('/sim-cards'),
+      ),
+      _ActionData(
+        'Top-up',
+        'Renew a plan',
+        Icons.autorenew_rounded,
+        () => context.push('/provider-tools/renew'),
+      ),
+      _ActionData(
+        'Usage',
+        'Check remaining data',
+        Icons.bar_chart_rounded,
+        () => context.push('/provider-tools/usage'),
+      ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(12) > 15 ? 2 : 4;
+        final columns =
+            constraints.maxWidth < 300 ||
+                MediaQuery.textScalerOf(context).scale(12) > 15
+            ? 2
+            : 4;
         final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
         return Wrap(
-          spacing: 8, runSpacing: 8,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final action in actions)
               SizedBox(width: width, child: _actionTile(action, compact: true)),
@@ -488,10 +615,40 @@ class _PartnerBusinessDashboardScreenState
   Widget _kpiGrid(DashboardData data) {
     final theme = Theme.of(context);
     final items = <_MetricData>[
-      _MetricData('Total Orders', '${data.totalOrders}', '${data.successfulOrders} successful', Icons.shopping_cart_outlined, AppColors.primary, AppColors.primarySoft),
-      _MetricData('Active eSIMs', '${data.activeEsimCount}', '${data.totalEsimCount} inventory', Icons.sim_card_outlined, AppColors.primary, AppColors.primarySoft),
-      _MetricData('Revenue', _money(data.monthlySales, data.currency), 'Reported revenue', Icons.payments_outlined, AppColors.primary, AppColors.primarySoft),
-      _MetricData('Gross Profit', data.pricedOrders == 0 ? '—' : _money(data.grossProfit, data.currency), data.pricedOrders < data.successfulOrders ? 'Partial pricing coverage' : 'Reported gross profit', Icons.percent_rounded, AppColors.primary, AppColors.primarySoft),
+      _MetricData(
+        'Total Orders',
+        '${data.totalOrders}',
+        '${data.successfulOrders} successful',
+        Icons.shopping_cart_outlined,
+        AppColors.primary,
+        AppColors.primarySoft,
+      ),
+      _MetricData(
+        'Active eSIMs',
+        '${data.activeEsimCount}',
+        '${data.totalEsimCount} inventory',
+        Icons.sim_card_outlined,
+        AppColors.primary,
+        AppColors.primarySoft,
+      ),
+      _MetricData(
+        'Revenue',
+        _money(data.monthlySales, data.currency),
+        'Reported revenue',
+        Icons.payments_outlined,
+        AppColors.primary,
+        AppColors.primarySoft,
+      ),
+      _MetricData(
+        'Gross Profit',
+        data.pricedOrders == 0 ? '—' : _money(data.grossProfit, data.currency),
+        data.pricedOrders < data.successfulOrders
+            ? 'Partial pricing coverage'
+            : 'Reported gross profit',
+        Icons.percent_rounded,
+        AppColors.primary,
+        AppColors.primarySoft,
+      ),
     ];
     return Container(
       padding: const EdgeInsets.all(9),
@@ -507,23 +664,46 @@ class _PartnerBusinessDashboardScreenState
             children: [
               const Icon(Icons.bar_chart_rounded, color: Color(0xFF03A9F4)),
               const SizedBox(width: 6),
-              Expanded(child: Text('Business Overview', style: theme.textTheme.titleMedium?.copyWith(fontSize: 14, letterSpacing: 0, fontWeight: FontWeight.w800))),
+              Expanded(
+                child: Text(
+                  'Business Overview',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 14,
+                    letterSpacing: 0,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
               _periodSelector(),
             ],
           ),
           if (_loading) const LinearProgressIndicator(minHeight: 2),
           const SizedBox(height: 10),
-          LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth < 250 || MediaQuery.textScalerOf(context).scale(12) > 16 ? 1 : 2;
-            final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
-            return Wrap(
-              spacing: 8, runSpacing: 8,
-              children: [
-                for (final metric in items)
-                  SizedBox(width: width, height: MediaQuery.textScalerOf(context).scale(12) > 16 ? null : 76, child: _metricCard(metric)),
-              ],
-            );
-          }),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns =
+                  constraints.maxWidth < 250 ||
+                      MediaQuery.textScalerOf(context).scale(12) > 16
+                  ? 1
+                  : 2;
+              final width =
+                  (constraints.maxWidth - (columns - 1) * 8) / columns;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final metric in items)
+                    SizedBox(
+                      width: width,
+                      height: MediaQuery.textScalerOf(context).scale(12) > 16
+                          ? null
+                          : 70,
+                      child: _metricCard(metric),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -540,22 +720,59 @@ class _PartnerBusinessDashboardScreenState
       ),
       child: Row(
         children: [
-          Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: metric.soft.withValues(alpha: .35), borderRadius: BorderRadius.circular(8)), child: Icon(metric.icon, color: metric.color, size: 23)),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: metric.soft.withValues(alpha: .35),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: _dashboardPng(
+              _metricPng(metric.label),
+              width: 32,
+              height: 32,
+              fallback: Icon(metric.icon, color: metric.color, size: 23),
+            ),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(metric.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(fontSize: 11, letterSpacing: 0)),
+                Text(
+                  metric.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    letterSpacing: 0,
+                  ),
+                ),
                 const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: AnimatedMetricValue(value: metric.value, maxLines: 1, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: -.4)),
+                  child: AnimatedMetricValue(
+                    value: metric.value,
+                    maxLines: 1,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 19,
+                      letterSpacing: -.4,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 3),
-                Text(metric.detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 9, letterSpacing: 0)),
+                Text(
+                  metric.detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 9,
+                    letterSpacing: 0,
+                  ),
+                ),
               ],
             ),
           ),
@@ -576,15 +793,36 @@ class _PartnerBusinessDashboardScreenState
         onTap: action.onTap,
         borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: compact ? 8 : 12, horizontal: 5),
+          padding: EdgeInsets.symmetric(
+            vertical: compact ? 5 : 12,
+            horizontal: 5,
+          ),
           child: Column(
             children: [
-              Icon(action.icon, size: compact ? 31 : 25, color: const Color(0xFF03A9F4)),
-              const SizedBox(height: 8),
-              Text(action.title, textAlign: TextAlign.center, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 0)),
+              compact
+                  ? _dashboardPng(
+                      _quickPng(action.title),
+                      width: 42,
+                      height: 42,
+                    )
+                  : Icon(action.icon, size: 25, color: const Color(0xFF03A9F4)),
+              const SizedBox(height: 3),
+              Text(
+                action.title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                  letterSpacing: 0,
+                ),
+              ),
               if (!compact) ...[
                 const SizedBox(height: 4),
-                Text(action.subtitle, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+                Text(
+                  action.subtitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
             ],
           ),
@@ -692,11 +930,7 @@ class _PartnerBusinessDashboardScreenState
               color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Icon(
-              Icons.shopping_bag_outlined,
-              size: 18,
-              color: Color(0xFF334155),
-            ),
+            child: _orderFlag(order.productName),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -718,7 +952,10 @@ class _PartnerBusinessDashboardScreenState
                   date,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, letterSpacing: 0),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 10,
+                    letterSpacing: 0,
+                  ),
                 ),
               ],
             ),
@@ -737,8 +974,20 @@ class _PartnerBusinessDashboardScreenState
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                decoration: BoxDecoration(color: statusColor.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-                child: Text(status.replaceAll('_', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, color: statusColor, fontWeight: FontWeight.w800)),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  status.replaceAll('_', ' '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    color: statusColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ],
           ),
@@ -791,38 +1040,35 @@ class _SquareIconButton extends StatelessWidget {
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Icon(icon, size: 20, color: AppColors.textPrimary),
-                if (badgeCount > 0)
-                  Positioned(
-                    right: -7,
-                    top: -7,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.danger,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                      child: Text(
-                        badgeCount > 99 ? '99+' : '$badgeCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Icon(icon, size: 20, color: AppColors.textPrimary),
+          if (badgeCount > 0)
+            Positioned(
+              right: -7,
+              top: -7,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.danger,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text(
+                  badgeCount > 99 ? '99+' : '$badgeCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                   ),
-              ],
+                ),
+              ),
             ),
+        ],
+      ),
     ),
   );
 }

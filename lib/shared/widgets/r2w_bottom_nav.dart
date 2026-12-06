@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_role.dart';
-import '../../design_system/tokens/b2b_tokens.dart';
 import '../../features/auth/auth_repository.dart';
 
 class R2WBottomNav extends StatefulWidget {
@@ -31,7 +30,6 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final items = _itemsFor(_role);
     final currentPath = GoRouterState.of(context).uri.path;
     final fallbackIndex = widget.selectedIndex.clamp(0, items.length - 1);
@@ -39,19 +37,20 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      minimum: EdgeInsets.zero,
       child: Container(
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(B2BRadius.xl),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
-          boxShadow: isDark ? null : B2BShadows.elevated,
+          border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(B2BRadius.xl),
+          borderRadius: BorderRadius.zero,
           child: NavigationBar(
             selectedIndex: selected,
-            backgroundColor: Colors.transparent,
+            height: 60,
+            elevation: 0,
+            indicatorColor: Colors.transparent,
+            backgroundColor: theme.colorScheme.surface,
             onDestinationSelected: (index) {
               final item = items[index];
               if (item.opensWorkspace) {
