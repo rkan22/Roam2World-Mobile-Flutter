@@ -51,7 +51,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool get _llamayaPhysical => _llamaya && widget.package.packageType == 'simcard';
   LlamayaIdentity get _identity => LlamayaIdentity(name: _identityName.text, surname: _identitySurname.text, document: _identityDocument.text, birthDate: _identityBirth.text, nationality: _identityNationality.text.trim().toUpperCase(), type: _identityType, email: _identityEmail.text.trim(), iccid: _simNumberController.text.trim());
   bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
-  bool get _registeredCheckout => _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
+  bool get _movistar => widget.package.provider.toLowerCase() == 'activationsim' && widget.package.operatorKey == 'movistar';
+  bool get _registeredCheckout => _movistar || _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
   bool _accepted = false;
@@ -105,7 +106,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
-      if (_registeredCheckout && (_customer == null || _paymentMethod == null)) return;
+      if (_registeredCheckout && (_customer == null || (!_movistar && _paymentMethod == null))) return;
+      if (_movistar && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_identityEmail.text.trim())) {
+        setState(() => _error = 'Enter a valid delivery email.');
+        return;
+      }
       if (_llamaya) {
         try { _identity.toPayload(physical: _llamayaPhysical); }
         on FormatException { setState(() => _error = 'Check the customer identity, adult birth date, email and ICCID.'); return; }
@@ -178,7 +183,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         phone: _phoneController.text,
         simNumber: _simNumberController.text,
         clientId: _customer?.id,
-        email: _customer?.email,
+        email: _movistar ? _identityEmail.text.trim() : _customer?.email,
         customerPaymentMethod: _paymentMethod,
         otaQuote: _otaQuote,
         llamayaIdentity: _llamaya ? _identity : null,
@@ -190,6 +195,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
           builder: (_) => LlamayaResultScreen(result: result),
         ));
+      } else if (_movistar) {
+        await showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) => AlertDialog(
+          title: const Text('Payment accepted'),
+          content: Text('Order ${result.orderNumber}\nWallet charge: ${result.formattedTotal}\nActivation and QR delivery are pending.'),
+          actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('View orders'))],
+        ));
+        if (mounted) context.go('/orders');
       } else if (_registeredCheckout) {
         // The web endpoint does not return an authoritative final charge or
         // promise immediate QR delivery. Use persisted order history instead.
@@ -283,6 +295,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _firstNameController.text = _customer!.name;
                 _lastNameController.clear();
                 _phoneController.text = _customer!.phoneNumber;
+                if (_movistar) _identityEmail.text = _customer!.email;
                 if (_llamaya) {
                   _identityName.clear(); _identitySurname.clear(); _identityDocument.clear();
                   _identityBirth.clear(); _identityNationality.clear();
@@ -295,7 +308,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           },
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
+        if (_movistar) TextFormField(
+          controller: _identityEmail,
+          enabled: !_submitting,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Delivery email'),
+          validator: (value) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((value ?? '').trim()) ? null : 'Valid delivery email required',
+        ) else DropdownButtonFormField<String>(
           initialValue: _paymentMethod,
           decoration: const InputDecoration(labelText: 'Customer payment method'),
           items: const [
@@ -546,8 +565,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _SectionCard(
                       step: '3',
                       title: 'Final confirmation',
-                      subtitle:
-                          'Provisioning starts after the backend accepts this order.',
+                      subtitle: _movistar
+                          ? 'Payment is charged in USD at the server-verified EUR conversion rate. Activation and QR delivery follow separately.'
+                          : 'Provisioning starts after the backend accepts this order.',
                       child: CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
