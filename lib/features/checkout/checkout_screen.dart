@@ -13,6 +13,8 @@ import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
 import 'widgets/checkout_progress.dart';
 import 'tsim_ota_repository.dart';
+import 'llamaya_identity.dart';
+import 'llamaya_result_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.package});
@@ -38,8 +40,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String? _paymentMethod;
   bool _outcomeUncertain = false;
   TsimOtaQuote? _otaQuote;
+  final _identityName = TextEditingController();
+  final _identitySurname = TextEditingController();
+  final _identityDocument = TextEditingController();
+  final _identityBirth = TextEditingController();
+  final _identityNationality = TextEditingController();
+  final _identityEmail = TextEditingController();
+  String _identityType = 'passport';
+  bool get _llamaya => widget.package.provider.toLowerCase() == 'activationsim' && widget.package.operatorKey == 'llamaya';
+  bool get _llamayaPhysical => _llamaya && widget.package.packageType == 'simcard';
+  LlamayaIdentity get _identity => LlamayaIdentity(name: _identityName.text, surname: _identitySurname.text, document: _identityDocument.text, birthDate: _identityBirth.text, nationality: _identityNationality.text.trim().toUpperCase(), type: _identityType, email: _identityEmail.text.trim(), iccid: _simNumberController.text.trim());
   bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
-  bool get _registeredCheckout => const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
+  bool get _registeredCheckout => _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
   bool _accepted = false;
@@ -59,6 +71,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _lastNameController.dispose();
     _phoneController.dispose();
     _simNumberController.dispose();
+    for (final controller in [_identityName, _identitySurname, _identityDocument, _identityBirth, _identityNationality, _identityEmail]) { controller.dispose(); }
     super.dispose();
   }
 
@@ -93,6 +106,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
       if (_registeredCheckout && (_customer == null || _paymentMethod == null)) return;
+      if (_llamaya) {
+        try { _identity.toPayload(physical: _llamayaPhysical); }
+        on FormatException { setState(() => _error = 'Check the customer identity, adult birth date, email and ICCID.'); return; }
+      }
       if (widget.package.worldmoveDailyDays != null && !widget.package.canPurchase) return;
       if (_tsimPhysical) {
         setState(() { _submitting = true; _error = null; _otaQuote = null; });
@@ -164,11 +181,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         email: _customer?.email,
         customerPaymentMethod: _paymentMethod,
         otaQuote: _otaQuote,
+        llamayaIdentity: _llamaya ? _identity : null,
       );
 
       if (!mounted) return;
       _walletRepository.invalidateCache();
-      if (_registeredCheckout) {
+      if (_llamaya) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (_) => LlamayaResultScreen(result: result),
+        ));
+      } else if (_registeredCheckout) {
         // The web endpoint does not return an authoritative final charge or
         // promise immediate QR delivery. Use persisted order history instead.
         context.go('/orders');
@@ -194,6 +216,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Widget _llamayaIdentityFields() {
+    Widget field(TextEditingController controller, String label, {int? maxLength, TextInputType? keyboard}) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: TextFormField(controller: controller, enabled: !_submitting,
+        maxLength: maxLength, keyboardType: keyboard, autocorrect: false,
+        decoration: InputDecoration(labelText: label),
+        validator: (value) => (value ?? '').trim().isEmpty ? 'Required' : null),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 16),
+      const Text('Customer identity for activation'),
+      field(_identityName, 'Legal first name', maxLength: 100),
+      field(_identitySurname, 'Legal surname', maxLength: 100),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        initialValue: _identityType,
+        decoration: const InputDecoration(labelText: 'Identification type'),
+        items: const [
+          DropdownMenuItem(value: 'passport', child: Text('Passport')),
+          DropdownMenuItem(value: 'nie', child: Text('NIE')),
+          DropdownMenuItem(value: 'personal-identity-code', child: Text('Personal identity code')),
+          DropdownMenuItem(value: 'business-identity-code', child: Text('Business identity code')),
+        ],
+        onChanged: _submitting ? null : (value) => setState(() => _identityType = value ?? 'passport'),
+      ),
+      field(_identityDocument, 'Document number', maxLength: 64),
+      field(_identityBirth, 'Date of birth (YYYY-MM-DD)', maxLength: 10, keyboard: TextInputType.datetime),
+      field(_identityNationality, 'Nationality (ISO 2 letters)', maxLength: 2),
+      field(_identityEmail, 'Email', keyboard: TextInputType.emailAddress),
+    ]);
   }
 
   Widget _registeredCustomerFields() {
@@ -229,6 +283,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _firstNameController.text = _customer!.name;
                 _lastNameController.clear();
                 _phoneController.text = _customer!.phoneNumber;
+                if (_llamaya) {
+                  _identityName.clear(); _identitySurname.clear(); _identityDocument.clear();
+                  _identityBirth.clear(); _identityNationality.clear();
+                  _identityEmail.text = _customer!.email;
+                  _simNumberController.clear();
+                }
               }),
               validator: (value) => value == null ? 'Select a registered customer' : null,
             );
@@ -257,7 +317,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final isPhysicalSim = package.packageType.toLowerCase() == 'simcard';
     final requiresTgtIccid = provider == 'tgt' && isPhysicalSim;
     final requiresWorldmoveSim = provider == 'worldmove' && isPhysicalSim;
-    final requiresSimIdentifier = requiresTgtIccid || requiresWorldmoveSim || _tsimPhysical;
+    final requiresSimIdentifier = requiresTgtIccid || requiresWorldmoveSim || _tsimPhysical || _llamayaPhysical;
 
     final media = MediaQuery.of(context);
     final keyboardInset = media.viewInsets.bottom;
@@ -323,6 +383,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           if (_registeredCheckout) ...[
                             _registeredCustomerFields(),
+                            if (_llamaya) _llamayaIdentityFields(),
                           ] else ...[
                           Row(
                             children: [
@@ -416,7 +477,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 FocusManager.instance.primaryFocus?.unfocus();
                               },
                               decoration: InputDecoration(
-                                labelText: _tsimPhysical ? 'Registered SIM ICCID' : requiresTgtIccid
+                                labelText: _llamayaPhysical ? 'SIM ICCID (19–20 digits)' : _tsimPhysical ? 'Registered SIM ICCID' : requiresTgtIccid
                                     ? 'SIM ICCID / barcode'
                                     : '20-digit SIM number',
                                 helperText: requiresTgtIccid
@@ -425,7 +486,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 prefixIcon: const Icon(Icons.sim_card_outlined),
                               ),
                               validator: (value) {
-                                if (_tsimPhysical) {
+                                if (_tsimPhysical || _llamayaPhysical) {
                                   return RegExp(r'^[0-9]{19,20}$').hasMatch((value ?? '').trim()) ? null : 'Enter a registered 19–20 digit ICCID';
                                 }
                                 if (requiresTgtIccid) {
