@@ -12,6 +12,7 @@ import '../packages/package_catalog.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
 import 'widgets/checkout_progress.dart';
+import 'tsim_ota_repository.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.package});
@@ -36,6 +37,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   CustomerDirectoryItem? _customer;
   String? _paymentMethod;
   bool _outcomeUncertain = false;
+  TsimOtaQuote? _otaQuote;
+  bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
   bool get _registeredCheckout => const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
@@ -60,6 +63,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _goBack() {
+    if (_submitting) return;
+    if (_outcomeUncertain) { context.go('/orders'); return; }
+    _otaQuote = null;
+    _accepted = false;
     FocusManager.instance.primaryFocus?.unfocus();
     if (_currentStep > 0) {
       setState(() {
@@ -71,7 +78,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     context.pop();
   }
 
-  void _continueCheckout() {
+  Future<void> _continueCheckout() async {
+    if (_submitting || _outcomeUncertain) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (_currentStep == 0) {
@@ -86,6 +94,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!(_formKey.currentState?.validate() ?? false)) return;
       if (_registeredCheckout && (_customer == null || _paymentMethod == null)) return;
       if (widget.package.worldmoveDailyDays != null && !widget.package.canPurchase) return;
+      if (_tsimPhysical) {
+        setState(() { _submitting = true; _error = null; _otaQuote = null; });
+        try {
+          final quote = await TsimOtaRepository().preview(
+            iccid: _simNumberController.text.trim(),
+            sku: widget.package.id, clientId: _customer!.id!,
+          );
+          if (!mounted) return;
+          if (widget.package.currency != 'USD' ||
+              (quote.amount - widget.package.price).abs() >= .005) {
+            throw StateError('Price changed. Refresh the catalog before purchasing.');
+          }
+          _otaQuote = quote;
+        } catch (_) {
+          if (mounted) setState(() {
+            _error = 'SIM verification or financial quote failed. Check inventory, price and balances, then try again.';
+          });
+          return;
+        } finally {
+          if (mounted) setState(() => _submitting = false);
+        }
+      }
       setState(() {
         _currentStep = 2;
         _error = null;
@@ -110,6 +140,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    if (_tsimPhysical && _otaQuote == null) return;
     if (!_accepted) {
       setState(() {
         _error = 'Confirm the order information before continuing.';
@@ -132,6 +163,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         clientId: _customer?.id,
         email: _customer?.email,
         customerPaymentMethod: _paymentMethod,
+        otaQuote: _otaQuote,
       );
 
       if (!mounted) return;
@@ -225,7 +257,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final isPhysicalSim = package.packageType.toLowerCase() == 'simcard';
     final requiresTgtIccid = provider == 'tgt' && isPhysicalSim;
     final requiresWorldmoveSim = provider == 'worldmove' && isPhysicalSim;
-    final requiresSimIdentifier = requiresTgtIccid || requiresWorldmoveSim;
+    final requiresSimIdentifier = requiresTgtIccid || requiresWorldmoveSim || _tsimPhysical;
 
     final media = MediaQuery.of(context);
     final keyboardInset = media.viewInsets.bottom;
@@ -384,7 +416,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 FocusManager.instance.primaryFocus?.unfocus();
                               },
                               decoration: InputDecoration(
-                                labelText: requiresTgtIccid
+                                labelText: _tsimPhysical ? 'Registered SIM ICCID' : requiresTgtIccid
                                     ? 'SIM ICCID / barcode'
                                     : '20-digit SIM number',
                                 helperText: requiresTgtIccid
@@ -393,6 +425,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 prefixIcon: const Icon(Icons.sim_card_outlined),
                               ),
                               validator: (value) {
+                                if (_tsimPhysical) {
+                                  return RegExp(r'^[0-9]{19,20}$').hasMatch((value ?? '').trim()) ? null : 'Enter a registered 19–20 digit ICCID';
+                                }
                                 if (requiresTgtIccid) {
                                   final normalized = _normalizeTgtIccid(
                                     value ?? '',
@@ -419,7 +454,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ),
                   ],
+                  if (_currentStep == 1 && _error != null) _CheckoutError(message: _error!),
                   if (_currentStep == 2) ...[
+                    if (_tsimPhysical && _otaQuote != null) ...[
+                      const SizedBox(height: 12),
+                      Text('Verified server quote: USD ${_otaQuote!.amount.toStringAsFixed(2)}'),
+                      const Text('SIM inventory, wallet and provider allocation verified.'),
+                    ],
                     const SizedBox(height: 14),
                     FutureBuilder<WalletData>(
                       future: _walletFuture,
