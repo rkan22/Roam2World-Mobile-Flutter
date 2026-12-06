@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/routing/app_role.dart';
+import '../auth/auth_repository.dart';
+import '../../shared/widgets/notification_icon_button.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/currency/currency_controller.dart';
 import '../../core/theme/app_colors.dart';
-import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/package_destination_visual.dart';
 import '../../shared/widgets/content_state.dart';
@@ -73,6 +76,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
     return 'Travel plans';
   }
 
+  AppRole _role = AppRole.unknown;
   Timer? _searchTimer;
   List<MobilePackage> _packages = const [];
   CatalogFilterSelection _filters = const CatalogFilterSelection();
@@ -83,10 +87,18 @@ class _PackagesScreenState extends State<PackagesScreen> {
   @override
   void initState() {
     super.initState();
+    _loadRole();
     PackagesRepository.catalogRevision.addListener(_onCatalogInvalidated);
     CurrencyController.instance.addListener(_onCurrencyChanged);
     CurrencyController.instance.initialize();
     _load();
+  }
+
+  Future<void> _loadRole() async {
+    try {
+      final profile = await AuthRepository().readStoredProfile();
+      if (mounted) setState(() => _role = parseAppRole(profile?.role));
+    } catch (_) {}
   }
 
   void _onCatalogInvalidated() {
@@ -255,40 +267,15 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 const _StaleDataBanner(),
                 const SizedBox(height: 14),
               ],
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Catalog',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Browse eSIM & SIM plans',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const CurrencySwitcherButton(),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    tooltip: 'Bildirimler',
-                    onPressed: () => context.push('/notifications'),
-                    icon: const Icon(Icons.notifications_none_rounded),
-                  ),
-                ],
-              ),
+              _brandHeader(),
+              const SizedBox(height: 12),
+              _catalogTitle(),
               const SizedBox(height: 12),
               _typeSelector(),
               const SizedBox(height: 10),
               CatalogFilterToolbar(
                 searchController: _searchController,
-                selection: _filters,
+                selection: _filters.copyWith(operatorKey: '', packageType: ''),
                 operatorLabel: _selectedOperatorLabel,
                 countryLabel: _selectedCountryLabel,
                 onSearchChanged: _onSearchChanged,
@@ -309,7 +296,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                     ),
                   ),
                   Text(
-                    '${visible.length} plan',
+                    '${visible.length} plans',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w900,
@@ -368,39 +355,89 @@ class _PackagesScreenState extends State<PackagesScreen> {
         onAction: _clearFilters,
       );
     }
-    final groups = <String, List<MobilePackage>>{};
-    for (final package in visible) {
-      groups.putIfAbsent(package.operatorKey, () => []).add(package);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final group in groups.entries) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
-            child: Row(
-              children: [
-                Expanded(child: Text(
-                  _operators.where((item) => item.$2 == group.key)
-                      .firstOrNull?.$1 ?? _publicOperator(group.value.first),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                )),
-                Text('${group.value.length} plans',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
-          for (final package in group.value) ...[
-            _OperatorPlanCard(
-              key: ValueKey('${package.provider}-${package.id}'),
-              package: package,
-              onTap: () => context.push('/packages/detail', extra: package),
-            ),
-            const SizedBox(height: 8),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth < 300 ||
+                MediaQuery.textScalerOf(context).scale(12) > 16
+            ? 1 : constraints.maxWidth >= 700 ? 3 : 2;
+        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final package in visible)
+              SizedBox(
+                width: width,
+                child: _OperatorPlanCard(
+                  key: ValueKey('${package.provider}-${package.id}'),
+                  package: package,
+                  operator: _operators.where((item) => item.$2 == package.operatorKey)
+                      .firstOrNull?.$1 ?? _publicOperator(package),
+                  onTap: () => context.push('/packages/detail', extra: package),
+                ),
+              ),
           ],
-        ],
+        );
+      },
+    );
+  }
+
+  Widget _brandHeader() {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        IconButton.outlined(
+          tooltip: 'Workspace',
+          onPressed: () => showR2WWorkspaceMenu(context, _role),
+          icon: const Icon(Icons.menu_rounded, size: 21),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: SvgPicture.asset(
+            theme.brightness == Brightness.dark
+                ? 'assets/branding/logo-dark-outlined.svg'
+                : 'assets/branding/logo-light-outlined.svg',
+            height: 36,
+            fit: BoxFit.contain,
+            alignment: Alignment.centerLeft,
+            semanticsLabel: 'Roam2World B2B',
+          ),
+        ),
+        const CurrencySwitcherButton(compact: true),
+        NotificationIconButton(onTap: () => context.push('/notifications')),
+        const SizedBox(width: 4),
+        IconButton.outlined(
+          tooltip: 'Profile',
+          onPressed: () => context.push('/profile'),
+          icon: const Icon(Icons.person_outline_rounded, size: 21),
+        ),
+      ],
+    );
+  }
+
+  Widget _catalogTitle() {
+    final theme = Theme.of(context);
+    return Stack(
+      children: [
+        Positioned(
+          right: 0, top: 0, bottom: 0,
+          child: IgnorePointer(child: Opacity(
+            opacity: theme.brightness == Brightness.dark ? .35 : .45,
+            child: Image.asset('assets/images/dashboard/world_map.png',
+                width: 145, fit: BoxFit.contain),
+          )),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Catalog', style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w900, letterSpacing: -.5)),
+              Text('Browse eSIM & SIM plans', style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -427,29 +464,25 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Widget _operatorSelector() {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: _operators.any((item) => item.$2 == _filters.operatorKey)
-              ? _filters.operatorKey : '',
-          items: [
-            for (final item in _operators)
-              DropdownMenuItem(value: item.$2, child: Text(item.$1,
-                  overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              setState(() => _filters = _filters.copyWith(operatorKey: value));
-            }
-          },
-        ),
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _operators.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 7),
+        itemBuilder: (context, index) {
+          final item = _operators[index];
+          return ChoiceChip(
+            label: Text(item.$1),
+            selected: _filters.operatorKey == item.$2,
+            showCheckmark: false,
+            labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+              color: _filters.operatorKey == item.$2
+                  ? theme.colorScheme.primary : theme.colorScheme.onSurface),
+            onSelected: (_) => setState(() =>
+                _filters = _filters.copyWith(operatorKey: item.$2)),
+          );
+        },
       ),
     );
   }
@@ -520,14 +553,17 @@ class _CatalogTypeTile extends StatelessWidget {
 }
 
 class _OperatorPlanCard extends StatelessWidget {
-  const _OperatorPlanCard({super.key, required this.package, required this.onTap});
+  const _OperatorPlanCard({super.key, required this.package,
+      required this.operator, required this.onTap});
   final MobilePackage package;
+  final String operator;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final physical = package.packageType == 'simcard';
     final region = package.destinationKey.toLowerCase();
     final code = region == 'europe' ? 'EU' : region == 'turkey' ? 'TR' :
@@ -536,84 +572,101 @@ class _OperatorPlanCard extends StatelessWidget {
     final price = package.isPriceAvailable
         ? CurrencyController.instance.format(package.price, fromCurrency: package.currency)
         : 'Contact Admin';
+    final data = package.dataLabel
+        .replaceAllMapped(RegExp(r'(GB|MB)\s+\1\b', caseSensitive: false), (m) => m[1]!);
+    final cleanData = data.replaceAllMapped(
+        RegExp(r'(\d)(GB|MB)\b', caseSensitive: false),
+        (m) => '${m[1]} ${m[2]}');
 
-    return B2BSurface(
-      onTap: package.isPriceAvailable ? onTap : null,
-      padding: const EdgeInsets.all(12),
-      radius: 16,
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xFF17354D), Color(0xFF071426), Color(0xFF0A2138)]
+              : [const Color(0xFFEAF6FF), scheme.surface, const Color(0xFFEFF9FF)],
+        ),
+        border: Border.all(color: dark ? const Color(0xFF35516B) : scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(15),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Row(children: [
+            PackageDestinationVisual(code: code, destinationKey: region, size: 30),
+            const SizedBox(width: 7),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(package.destination, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: scheme.onSurface, fontWeight: FontWeight.w800)),
+                Text(operator, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 10, color: scheme.onSurfaceVariant)),
+              ],
+            )),
+          ]),
+          const SizedBox(height: 9),
+          Stack(
             children: [
-              PackageDestinationVisual(code: code, destinationKey: region, size: 36),
-              const SizedBox(width: 9),
-              Expanded(
+              Positioned(
+                right: 0, bottom: 1,
+                child: IgnorePointer(child: Image.asset(
+                  physical ? 'assets/images/dashboard/buy_sim.png'
+                      : 'assets/images/dashboard/buy_esim.png',
+                  width: 48, height: 48, fit: BoxFit.contain,
+                  semanticLabel: physical ? 'Physical SIM' : 'eSIM',
+                )),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 39),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(package.destination, maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                            color: scheme.onSurface, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(package.validityLabel, maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant)),
+                    SizedBox(height: 27, child: FittedBox(
+                      fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                      child: Text(cleanData, style: theme.textTheme.headlineSmall?.copyWith(
+                        fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+                    )),
+                    const SizedBox(height: 3),
+                    Row(children: [
+                      Icon(Icons.calendar_today_outlined, size: 12,
+                          color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Expanded(child: Text(package.validityLabel,
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(fontSize: 11))),
+                    ]),
+                    const SizedBox(height: 5),
+                    SizedBox(height: 23, child: FittedBox(
+                      fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                      child: Text(price, style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 17, fontWeight: FontWeight.w900,
+                        color: package.isPriceAvailable
+                            ? const Color(0xFF03A9F4) : scheme.onSurfaceVariant)),
+                    )),
                   ],
                 ),
               ),
-              Image.asset(
-                physical ? 'assets/images/dashboard/buy_sim.png'
-                    : 'assets/images/dashboard/buy_esim.png',
-                width: 36, height: 36, fit: BoxFit.contain,
-                semanticLabel: physical ? 'Physical SIM' : 'eSIM',
-              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(package.dataLabel, maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                        fontSize: 22, letterSpacing: -.5,
-                        color: scheme.onSurface, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, height: 34,
+            child: FilledButton(
+              onPressed: package.isPriceAvailable ? onTap : null,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                backgroundColor: const Color(0xFF009FD5),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(price, textAlign: TextAlign.end,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                        color: package.isPriceAvailable
-                            ? scheme.primary : scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w900)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              if (package.supportedCountries.isNotEmpty)
-                Expanded(child: Text(
-                  '${package.supportedCountries.length} coverage destinations',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant),
-                ))
-              else const Spacer(),
-              if (package.isPriceAvailable)
-                TextButton(
-                  onPressed: onTap,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text('View plan'),
-                ),
-            ],
+              child: FittedBox(fit: BoxFit.scaleDown,
+                child: Text(package.isPriceAvailable ? 'View Plan ›' : 'Contact Admin',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+            ),
           ),
         ],
       ),
