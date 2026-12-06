@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../shared/widgets/animated_metric_value.dart';
 import 'package:go_router/go_router.dart';
@@ -204,13 +205,14 @@ class _PartnerBusinessDashboardScreenState
             fit: BoxFit.scaleDown,
             child: Row(
               children: [
-                Image.asset(
-                  'assets/branding/roam2world_logo_transparent.png',
+                SvgPicture.asset(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? 'assets/branding/logo-dark-outlined.svg'
+                      : 'assets/branding/logo-light-outlined.svg',
                   width: 140,
                   height: 36,
                   fit: BoxFit.contain,
-                  color: Theme.of(context).brightness == Brightness.light ? const Color(0xFF102B49) : null,
-                  colorBlendMode: BlendMode.srcIn,
+                  semanticsLabel: 'Roam2World B2B',
                 ),
               ],
             ),
