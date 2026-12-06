@@ -16,6 +16,7 @@ import 'tsim_ota_repository.dart';
 import 'llamaya_identity.dart';
 import 'llamaya_result_screen.dart';
 import 'masorange_checkout_screen.dart';
+import 'masorange_physical_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.package});
@@ -110,7 +111,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (_registeredCheckout && (_customer == null || (!_masorange && _paymentMethod == null))) return;
       if (_masorange) {
         if (!widget.package.canPurchase) return;
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MasOrangeCheckoutScreen(package: widget.package, clientId: _customer!.id!)));
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+          widget.package.packageType == 'simcard'
+            ? MasOrangePhysicalScreen(package: widget.package, clientId: _customer!.id!)
+            : MasOrangeCheckoutScreen(package: widget.package, clientId: _customer!.id!)));
         return;
       }
       if (_llamaya) {

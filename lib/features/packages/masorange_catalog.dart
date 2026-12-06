@@ -61,8 +61,8 @@ class MasOrangeOffer {
       'package_type': type, 'currency': 'EUR',
       'supported_countries': gb == 50 ? ukCountries : euCountries,
       'price': visible ? amount : 0, 'is_price_visible': visible,
-      'purchase_enabled': visible && type == 'esim' && gb != 50 && pricing?['is_available'] == true,
-      'is_available': visible && type == 'esim' && gb != 50 && pricing?['is_available'] == true,
+      'purchase_enabled': visible && gb != 50 && pricing?['is_available'] == true,
+      'is_available': visible && gb != 50 && pricing?['is_available'] == true,
     });
   }
 }
