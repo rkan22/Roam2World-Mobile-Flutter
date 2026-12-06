@@ -46,8 +46,12 @@ class CurrencyController extends ChangeNotifier {
   Future<void> _refreshPair(String target) async {
     try {
       final response = await _api.get<dynamic>(
-        ApiEndpoints.currencyExchangeRate,
-        queryParameters: {'from': 'USD', 'to': target},
+        target == 'TRY'
+            ? ApiEndpoints.currencyLatestRates
+            : ApiEndpoints.currencyExchangeRate,
+        queryParameters: target == 'TRY'
+            ? {'base': 'USD', 'symbols': 'TRY'}
+            : {'from': 'USD', 'to': target},
         parser: (data) => data,
       );
       final rate = _extractRate(response, target);

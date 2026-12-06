@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/currency/currency_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../design_system/components/b2b_metric_card.dart';
 import '../../design_system/components/b2b_surface.dart';
@@ -35,7 +36,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   void initState() {
     super.initState();
+    CurrencyController.instance.addListener(_onCurrencyChanged);
+    CurrencyController.instance.initialize();
     _load();
+  }
+
+  void _onCurrencyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    CurrencyController.instance.removeListener(_onCurrencyChanged);
+    super.dispose();
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -104,15 +117,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final completed = _orders
         .where((order) => _isCompleted(order.status))
         .toList(growable: false);
-    final completedRevenue = completed.fold<double>(
-      0,
-      (sum, order) => sum + order.amount,
-    );
-    final averageOrder = completed.isEmpty
-        ? 0
-        : completedRevenue / completed.length;
-    final daily = _dailyRevenue(completed);
-    final packages = _topPackages(completed);
+    final fx = CurrencyController.instance;
+    final converted = <double>[];
+    for (final order in completed) {
+      final amount = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
+      if (amount != null) converted.add(amount);
+    }
+    final completeCoverage = converted.length == completed.length;
+    final approximate = !fx.hasVerifiedRate && completed.any((order) =>
+        order.currency.toUpperCase() != fx.selectedCurrency &&
+        (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
+    final averageOrder = completed.isEmpty ? 0.0 :
+        converted.fold<double>(0, (sum, amount) => sum + amount) / completed.length;
+    final averageLabel = completeCoverage
+        ? fx.format(averageOrder, fromCurrency: fx.selectedCurrency)
+        : '—';
+    // Keep the original currency for historical chart amounts; only
+    // aggregate homogeneous source-currency records.
+    final homogeneous = completed.every((order) =>
+        order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
+    final daily = homogeneous ? _dailyRevenue(completed) : <_DailyRevenue>[];
+    final packages = homogeneous ? _topPackages(completed) : <_PackagePerformance>[];
 
     return [
       _ReportSummary(
@@ -126,12 +151,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         children: [
           B2BMetricCard(
             label: 'Monthly sales',
-            value: '${data.currency} ${data.monthlySales.toStringAsFixed(2)}',
+            value: fx.format(data.monthlySales, fromCurrency: data.currency),
             icon: Icons.show_chart_rounded,
           ),
           B2BMetricCard(
             label: 'Today sales',
-            value: '${data.currency} ${data.todaySales.toStringAsFixed(2)}',
+            value: fx.format(data.todaySales, fromCurrency: data.currency),
             icon: Icons.today_rounded,
           ),
           B2BMetricCard(
@@ -141,13 +166,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           B2BMetricCard(
             label: 'Average order',
-            value: '${data.currency} ${averageOrder.toStringAsFixed(2)}',
+            value: approximate && completeCoverage ? '≈$averageLabel' : averageLabel,
             icon: Icons.receipt_long_rounded,
           ),
         ],
       ),
       const SizedBox(height: B2BSpacing.xl),
-      ReportsInsightsLayout(
+      if (!homogeneous)
+        const Text('Revenue trend and package ranking unavailable for mixed source currencies.')
+      else ReportsInsightsLayout(
         primary: _RevenuePanel(daily: daily),
         secondary: _PackagesPanel(
           packages: packages,
@@ -262,7 +289,7 @@ class _ReportSummary extends StatelessWidget {
           ),
           const SizedBox(height: B2BSpacing.md),
           Text(
-            '$currency ${monthlySales.toStringAsFixed(2)}',
+            CurrencyController.instance.format(monthlySales, fromCurrency: currency),
             style: const TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w900,
@@ -283,7 +310,7 @@ class _ReportSummary extends StatelessWidget {
               Expanded(
                 child: _HeroStat(
                   label: 'Bugün',
-                  value: '$currency ${todaySales.toStringAsFixed(2)}',
+                  value: CurrencyController.instance.format(todaySales, fromCurrency: currency),
                 ),
               ),
               const SizedBox(width: B2BSpacing.sm),
@@ -417,7 +444,7 @@ class _PackagesPanel extends StatelessWidget {
                         name: packages[index].name,
                         orders: packages[index].orders,
                         revenue:
-                            '$currency ${packages[index].revenue.toStringAsFixed(2)}',
+                            CurrencyController.instance.format(packages[index].revenue, fromCurrency: currency),
                       ),
                       if (index != packages.length - 1)
                         const Divider(height: B2BSpacing.xl),
