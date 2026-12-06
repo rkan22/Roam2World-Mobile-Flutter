@@ -56,7 +56,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
   bool get _masorange => widget.package.provider.toLowerCase() == 'tiekom';
   bool get _cxphysical => widget.package.provider == 'cxtravel' && widget.package.packageType == 'simcard' && cxtravelPhysicalSkus.containsKey(widget.package.id);
-  bool get _registeredCheckout => _cxphysical || _masorange || _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
+  bool get _registeredCheckout => _cxphysical || _masorange || _llamaya || const ['worldmove', 'tsim', 'airhub'].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
   bool _accepted = false;
