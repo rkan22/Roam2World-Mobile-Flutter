@@ -52,7 +52,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   LlamayaIdentity get _identity => LlamayaIdentity(name: _identityName.text, surname: _identitySurname.text, document: _identityDocument.text, birthDate: _identityBirth.text, nationality: _identityNationality.text.trim().toUpperCase(), type: _identityType, email: _identityEmail.text.trim(), iccid: _simNumberController.text.trim());
   bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
   bool get _movistar => widget.package.provider.toLowerCase() == 'activationsim' && widget.package.operatorKey == 'movistar';
-  bool get _registeredCheckout => _movistar || _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
+  bool get _registeredCheckout => _movistar || _llamaya || widget.package.provider.toLowerCase() == 'cxtravel' || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
   bool _accepted = false;
