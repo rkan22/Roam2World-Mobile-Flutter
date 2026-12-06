@@ -12,6 +12,8 @@ import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../shared/widgets/r2w_toast.dart';
 import 'esim_catalog.dart';
 import 'esims_repository.dart';
+import 'verified_usage.dart';
+import 'provider_lifecycle_repository.dart';
 import 'widgets/esim_display_helpers.dart';
 
 class EsimsScreen extends StatefulWidget {
@@ -31,6 +33,11 @@ class _EsimsScreenState extends State<EsimsScreen> {
   bool _loading = true;
   String? _error;
   List<MobileEsim> _esims = const [];
+  final _lifecycle = ProviderLifecycleRepository();
+  final Map<int, VerifiedUsage> _usage = {};
+  final Set<int> _checking = {};
+  final Set<int> _failed = {};
+  int _generation = 0;
 
   String? get _status => switch (selectedTab) {
     1 => 'active',
@@ -58,7 +65,11 @@ class _EsimsScreenState extends State<EsimsScreen> {
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
     setState(() {
+      _usage.clear();
+      _checking.clear();
+      _failed.clear();
       _loading = true;
       _error = null;
     });
@@ -67,16 +78,49 @@ class _EsimsScreenState extends State<EsimsScreen> {
         search: _searchController.text,
         status: _status,
       );
-      if (!mounted) return;
-      setState(() => _esims = result.esims);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _esims = result.esims;
+        for (final item in _esims) {
+          final snapshot = VerifiedUsage.normalize(item.providerKey.toLowerCase(), item.usage);
+          if (snapshot != null) _usage[item.id] = snapshot;
+        }
+      });
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() => _error = error.message);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() => _error = 'eSIMs could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _generation) setState(() => _loading = false);
+    }
+  }
+
+  bool _canCheck(MobileEsim item) =>
+      item.id > 0 && const ['worldmove', 'tsim', 'activationsim', 'tiekom', 'cxtravel']
+          .contains(item.providerKey.toLowerCase());
+
+  Future<void> _checkUsage(MobileEsim item) async {
+    if (!_canCheck(item) || _checking.contains(item.id) || _checking.isNotEmpty) return;
+    final generation = _generation;
+    final provider = item.providerKey.toLowerCase();
+    setState(() { _checking.add(item.id); _failed.remove(item.id); });
+    try {
+      final response = provider == 'cxtravel'
+          ? await _lifecycle.checkCxtravelOwnedUsage(item.id)
+          : await _lifecycle.checkVerifiedUsage(provider: provider, iccid: item.iccid,
+              reference: item.activationSimReference, refresh: true);
+      final snapshot = VerifiedUsage.normalize(provider, response);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        if (snapshot != null) { _usage[item.id] = snapshot; }
+        else { _failed.add(item.id); }
+      });
+    } catch (_) {
+      if (mounted && generation == _generation) setState(() => _failed.add(item.id));
+    } finally {
+      if (mounted && generation == _generation) setState(() => _checking.remove(item.id));
     }
   }
 
@@ -210,6 +254,11 @@ class _EsimsScreenState extends State<EsimsScreen> {
                 for (var index = 0; index < _esims.length; index++) ...[
                   _EsimCard(
                     esim: _esims[index],
+                    usage: _usage[_esims[index].id],
+                    checking: _checking.contains(_esims[index].id),
+                    failed: _failed.contains(_esims[index].id),
+                    onCheck: _canCheck(_esims[index]) && _checking.isEmpty
+                        ? () => _checkUsage(_esims[index]) : null,
                     onTap: () =>
                         context.push('/esims/detail', extra: _esims[index]),
                   ),
@@ -281,7 +330,11 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _EsimCard extends StatelessWidget {
-  const _EsimCard({required this.esim, required this.onTap});
+  const _EsimCard({required this.esim, required this.onTap,
+    this.usage, this.checking = false, this.failed = false, this.onCheck});
+  final VerifiedUsage? usage;
+  final bool checking, failed;
+  final VoidCallback? onCheck;
 
   final MobileEsim esim;
   final VoidCallback onTap;
@@ -408,6 +461,9 @@ class _EsimCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 13),
+              _UsageSummary(usage: usage, checking: checking, failed: failed, onCheck: onCheck,
+                recordedExpiry: esim.expiresAt),
+              const SizedBox(height: 13),
               Row(
                 children: [
                   Container(
@@ -509,4 +565,49 @@ class _InfoLine extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _UsageSummary extends StatelessWidget {
+  const _UsageSummary({required this.usage, required this.checking,
+    required this.failed, required this.onCheck, required this.recordedExpiry});
+  final VerifiedUsage? usage;
+  final bool checking, failed;
+  final VoidCallback? onCheck;
+  final DateTime? recordedExpiry;
+
+  String _gb(double value) => '${value.toStringAsFixed(2)} GB';
+  String _date(DateTime date) => date.toLocal().toIso8601String().substring(0, 10);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final u = usage;
+    final expiry = DateTime.tryParse(u?.expiresAt ?? '');
+    final deadline = DateTime.tryParse(u?.activationDeadline ?? '');
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text(u?.remaining != null
+          ? '${_gb(u!.remaining!)} remaining'
+          : 'Remaining data unavailable',
+          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+        if (onCheck != null || checking)
+          IconButton(tooltip: 'Check usage', onPressed: onCheck,
+            icon: checking ? const SizedBox(width: 18, height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh)),
+      ]),
+      if (u?.used != null) Text('${u!.monthly ? 'Monthly used' : 'Used'}: ${_gb(u.used!)}'),
+      if (u?.total != null) Text('Total: ${_gb(u!.total!)}'),
+      if (u?.remaining != null && u?.total != null && u!.total! > 0)
+        Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+          child: LinearProgressIndicator(value: (u.remaining! / u.total!).clamp(0.0, 1.0).toDouble())),
+      if (u?.highSpeed != null) Text('High-speed balance: ${_gb(u!.highSpeed!)}'),
+      if (u?.estimatedRemaining != null && !failed && !u!.stale)
+        Text('Estimated monthly balance: ${_gb(u.estimatedRemaining!)} (not supplier verified)'),
+      if (expiry != null) Text('Plan expiry: ${_date(expiry)}')
+      else if (deadline != null) Text('Activation deadline: ${_date(deadline)}')
+      else if (recordedExpiry != null) Text('Recorded expiry: ${_date(recordedExpiry!)}'),
+      if (u?.observedAt != null) Text('Observed: ${u!.observedAt}'),
+      if (failed || u?.stale == true) const Text('Last known data / live check unavailable'),
+    ]);
+  }
 }
