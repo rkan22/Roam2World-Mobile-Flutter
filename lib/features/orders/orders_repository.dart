@@ -149,6 +149,10 @@ class OrdersRepository {
         package.operatorKey == 'movistar') {
       return _createMovistarOrder(package: package, clientId: clientId, email: email);
     }
+    if (package.provider.toLowerCase() == 'cxtravel') {
+      return _createCxtravelOrder(package: package, clientId: clientId,
+        paymentMethod: customerPaymentMethod, paymentNote: customerPaymentNote);
+    }
     final worldmove = package.provider.toLowerCase() == 'worldmove';
     final worldmoveEsim = worldmove && package.packageType.toLowerCase() == 'esim';
     final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
@@ -375,6 +379,54 @@ class OrdersRepository {
           'order_status': 'processing', 'package_name': package.name,
           'total_amount': body['total_amount_usd'], 'currency': 'USD',
         });
+      },
+    );
+    await _tokenStorage.clearPendingActivation(scope);
+    return result;
+  }
+
+  Future<MobileOrderResult> _createCxtravelOrder({
+    required MobilePackage package, required int? clientId,
+    required String? paymentMethod, String? paymentNote,
+  }) async {
+    if (!package.canPurchase || package.packageType != 'esim' ||
+        package.cxtravelActivationType != 0 ||
+        !RegExp(r'^Pe_[A-Za-z0-9_-]{3,96}$').hasMatch(package.id) ||
+        clientId == null || clientId <= 0 ||
+        !const ['cash', 'bank_transfer', 'credit_card'].contains(paymentMethod)) {
+      throw StateError('Verified package, registered customer and payment method required.');
+    }
+    final profile = await _tokenStorage.readProfile();
+    final owner = profile?['id'] ?? profile?['user_id'];
+    if (owner == null || owner.toString().isEmpty) {
+      throw StateError('Authenticated account identity unavailable.');
+    }
+    final scope = 'cxtravel:$owner:$clientId:${package.id}';
+    final previous = await _tokenStorage.readPendingActivation(scope);
+    if (previous != null) {
+      throw StateError('Previous order $previous requires review. Check Orders.');
+    }
+    final reference = _newClientOrderId();
+    await _tokenStorage.savePendingActivation(scope, reference);
+    final result = await _apiClient.post<MobileOrderResult>(
+      '/api/v1/mobile/b2b/checkout/',
+      data: {
+        'provider': 'cxtravel', 'category': 'cxtravel',
+        'package_id': package.id, 'client_order_id': reference,
+        'client_id': clientId, 'qty': 1,
+        'customer_payment_method': paymentMethod,
+        'customer_payment_note': paymentNote ?? '',
+      },
+      parser: (body) {
+        if (body is! Map || body['code'] != 'CXTRAVEL_DELIVERED' ||
+            body['qr_ready'] != true) {
+          throw StateError('Order delivery not confirmed. Check Orders before retrying.');
+        }
+        final result = MobileOrderResult.fromResponse(body);
+        if (result.orderId.isEmpty) {
+          throw StateError('Order reference missing. Check Orders before retrying.');
+        }
+        return result;
       },
     );
     await _tokenStorage.clearPendingActivation(scope);
