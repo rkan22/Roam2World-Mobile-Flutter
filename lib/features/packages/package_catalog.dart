@@ -134,11 +134,11 @@ class PackageCatalog {
         'is_price_visible': visible,
         'isPriceVisible': visible,
         // Dedicated mobile checkout adapters must be verified before release.
-        'purchase_enabled': provider == 'tsim' && !physicalOta &&
+        'purchase_enabled': provider == 'tsim' &&
             row['purchase_enabled'] == true &&
             row['is_available'] != false && row['stock'] != false &&
             row['catalogPreview'] != true && row['catalog_preview'] != true &&
-            RegExp(r'^[a-fA-F0-9]{32}
+            RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(id),
       }));
     }
     return PackageCatalog(packages: packages, hasMore: false);
