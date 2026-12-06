@@ -69,5 +69,6 @@ flutter:
     - assets/onboarding/
     - assets/images/lpa/
     - assets/images/products/
+    - assets/images/dashboard/
   config:
     enable-swift-package-manager: false
