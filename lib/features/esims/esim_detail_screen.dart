@@ -45,7 +45,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   bool _usageLoading = false;
   bool _usageFailed = false;
   String get _usageProvider => _esim.providerKey.toLowerCase();
-  bool get _supportsVerifiedUsage => const ['tsim', 'worldmove', 'activationsim', 'tiekom'].contains(_usageProvider);
+  bool get _supportsVerifiedUsage => const ['tsim', 'worldmove', 'activationsim', 'tiekom', 'cxtravel'].contains(_usageProvider);
 
   @override
   void initState() {
@@ -75,7 +75,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
           _liveUsage = VerifiedUsage.normalize(_usageProvider, result.usage);
           _usageFailed = false;
         });
-        if (_supportsVerifiedUsage && (_liveUsage == null || _usageProvider == 'tiekom')) {
+        if (_supportsVerifiedUsage && _usageProvider != 'cxtravel' && (_liveUsage == null || _usageProvider == 'tiekom')) {
           await _readVerifiedUsage();
         }
       }
@@ -291,7 +291,9 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     if (_usageLoading || !_supportsVerifiedUsage || !mounted) return;
     setState(() { _usageLoading = true; _usageFailed = false; });
     try {
-      final result = await _lifecycleRepository.checkVerifiedUsage(
+      final result = _usageProvider == 'cxtravel'
+          ? await _lifecycleRepository.checkCxtravelOwnedUsage(_esim.id)
+          : await _lifecycleRepository.checkVerifiedUsage(
         provider: _usageProvider, iccid: _esim.iccid,
         reference: _esim.activationSimReference, refresh: refresh,
       );
@@ -323,7 +325,9 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
             ),
           ]),
           if (_usageLoading) const LinearProgressIndicator(),
-          if (u == null) const Text('Verified usage unavailable')
+          if (u == null) Text(_usageProvider == 'cxtravel'
+            ? 'Supplier check is manual. Refresh to query an approved line.'
+            : 'Verified usage unavailable')
           else ...[
             Text(u.monthly ? 'Month-to-date used: ${gb(u.used)}' : 'Used: ${gb(u.used)}'),
             if (u.total != null) Text('Total: ${gb(u.total)}'),
