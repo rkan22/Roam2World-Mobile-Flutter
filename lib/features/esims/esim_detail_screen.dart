@@ -21,6 +21,7 @@ import 'provider_status_sheet.dart';
 import 'verified_usage.dart';
 import 'tsim_renewal_screen.dart';
 import 'airhub_renewal_screen.dart';
+import 'llamaya_repeat_screen.dart';
 import 'worldmove_daily_renewal_screen.dart';
 import 'widgets/esim_display_helpers.dart';
 import '../packages/package_catalog.dart';
@@ -791,6 +792,20 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     icon: Icons.add_card_rounded,
                     label: 'Top up SIM',
                     filled: false,
+                  ),
+                ],
+                if (providerKey == 'activationsim' && !_esim.physical &&
+                    _esim.activationSimReference.trim().isNotEmpty) ...[
+                  const SizedBox(height: B2BSpacing.sm),
+                  _ActionButton(
+                    onPressed: _renewing ? null : () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => LlamayaRepeatScreen(esim: _esim)));
+                      if (mounted) await _load();
+                    },
+                    icon: Icons.autorenew_rounded,
+                    label: 'Renewal & Top-up',
+                    filled: true,
                   ),
                 ],
                 if (providerKey == 'airhub') ...[
