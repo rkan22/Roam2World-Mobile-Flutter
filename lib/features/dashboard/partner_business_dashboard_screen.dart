@@ -695,9 +695,9 @@ class _PartnerBusinessDashboardScreenState
                   for (final metric in items)
                     SizedBox(
                       width: width,
-                      height: MediaQuery.textScalerOf(context).scale(12) > 16
+                      height: MediaQuery.textScalerOf(context).scale(12) > 14
                           ? null
-                          : 70,
+                          : 80,
                       child: _metricCard(metric),
                     ),
                 ],
