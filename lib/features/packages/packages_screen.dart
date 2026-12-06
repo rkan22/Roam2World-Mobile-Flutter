@@ -623,9 +623,7 @@ class _OperatorPlanCard extends StatelessWidget {
                 Text(package.destination, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: scheme.onSurface, fontWeight: FontWeight.w800)),
-                Text(operator, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 10, color: scheme.onSurfaceVariant)),
+                _CatalogOperatorLogo(operator: operator),
               ],
             )),
           ]),
@@ -779,6 +777,36 @@ class _CatalogFlag extends StatelessWidget {
         errorBuilder: (_, _, _) => PackageDestinationVisual(
           code: code, destinationKey: region, size: 32),
       ),
+    );
+  }
+}
+
+class _CatalogOperatorLogo extends StatelessWidget {
+  const _CatalogOperatorLogo({required this.operator});
+  final String operator;
+  @override
+  Widget build(BuildContext context) {
+    final name = operator.toLowerCase();
+    final asset = name.contains('vodafone') ? 'vodafone'
+        : name.contains('orange') && !name.contains('masorange') ? 'orange'
+        : name.contains('kpn') ? 'kpn'
+        : name.contains('movistar') ? 'movistar'
+        : name.contains('pluscell') ? 'pluscell'
+        : name.contains('ctexcel') ? 'ctexcel'
+        : name.contains('masorange') ? 'masorange'
+        : name.contains('telekom') || name == 't.t turkey' ? 'turktelekom'
+        : name == 'ee' || name == 'e.e' ? 'ee' : null;
+    if (asset == null) return Text(operator, maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
+    return Container(
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(color: Colors.white,
+          borderRadius: BorderRadius.circular(4)),
+      child: SvgPicture.asset('assets/branding/operator_$asset.svg',
+        fit: BoxFit.contain, alignment: Alignment.centerLeft,
+        semanticsLabel: operator),
     );
   }
 }
