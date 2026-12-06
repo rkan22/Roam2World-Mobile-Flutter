@@ -145,6 +145,10 @@ class OrdersRepository {
       );
     }
 
+    if (package.provider.toLowerCase() == 'activationsim' &&
+        package.operatorKey == 'movistar') {
+      return _createMovistarOrder(package: package, clientId: clientId, email: email);
+    }
     final worldmove = package.provider.toLowerCase() == 'worldmove';
     final worldmoveEsim = worldmove && package.packageType.toLowerCase() == 'esim';
     final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
@@ -316,6 +320,65 @@ class OrdersRepository {
     } catch (_) {
       rethrow;
     }
+  }
+
+  Future<MobileOrderResult> _createMovistarOrder({
+    required MobilePackage package, required int? clientId, required String? email,
+  }) async {
+    final delivery = email?.trim() ?? '';
+    if (!package.canPurchase || package.packageType != 'esim' ||
+        package.currency != 'EUR' ||
+        !RegExp(r'^MOVISTAR-UNL-(?:(?:SPAIN|EU-BALKANS|AFRICA|ASIA|MIDDLE-EAST|AMERICA-PLUS)-28D|(?:EUROPE-PLUS|AMERICA-PLUS)-(?:7|14)D)$').hasMatch(package.id) ||
+        clientId == null || clientId <= 0 ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(delivery)) {
+      throw StateError('Verified Movistar package, registered customer and delivery email required.');
+    }
+    final profile = await _tokenStorage.readProfile();
+    final owner = profile?['id'] ?? profile?['user_id'];
+    if (owner == null || owner.toString().isEmpty) {
+      throw StateError('Authenticated account identity unavailable.');
+    }
+    final scope = 'movistar:$owner:$clientId:${package.id}';
+    final previous = await _tokenStorage.readPendingActivation(scope);
+    // A lost checkout response can already have charged the wallet.
+    // Do not create a second intent for the same customer and SKU.
+    if (previous != null) {
+      throw StateError('Previous Movistar order $previous requires review. Check Orders.');
+    }
+    final reference = _newClientOrderId();
+    await _tokenStorage.savePendingActivation(scope, reference);
+    final intentId = await _apiClient.post<int>(
+      '/api/v1/activationsim/sales/movistar/intents/',
+      data: {'package_id': package.id, 'client_reference': reference},
+      parser: (body) {
+        if (body is! Map || body['package_id'] != package.id ||
+            body['wallet_charged'] != false || body['intent_id'] is! int ||
+            (body['intent_id'] as int) <= 0) {
+          throw StateError('Movistar intent not confirmed.');
+        }
+        return body['intent_id'] as int;
+      },
+    );
+    final result = await _apiClient.post<MobileOrderResult>(
+      '/api/v1/activationsim/sales/movistar/checkout/',
+      data: {'intent_id': intentId, 'client_id': clientId, 'delivery_email': delivery},
+      parser: (body) {
+        if (body is! Map || body['wallet_charged'] != true ||
+            body['supplier_submitted'] != false || body['qr_ready'] != false ||
+            body['status'] != 'paid_pending_submit' ||
+            (int.tryParse('${body['order_id']}') ?? 0) <= 0 ||
+            (int.tryParse('${body['execution_id']}') ?? 0) <= 0) {
+          throw StateError('Movistar order state is uncertain. Check Orders.');
+        }
+        return MobileOrderResult.fromResponse({
+          'order_id': body['order_id'], 'order_number': body['order_number'],
+          'order_status': 'processing', 'package_name': package.name,
+          'total_amount': body['total_amount_usd'], 'currency': 'USD',
+        });
+      },
+    );
+    await _tokenStorage.clearPendingActivation(scope);
+    return result;
   }
 
   String _checkoutKey({
