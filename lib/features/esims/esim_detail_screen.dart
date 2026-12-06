@@ -21,6 +21,7 @@ import 'provider_status_sheet.dart';
 import 'verified_usage.dart';
 import 'tsim_renewal_screen.dart';
 import 'airhub_renewal_screen.dart';
+import 'worldmove_daily_renewal_screen.dart';
 import 'widgets/esim_display_helpers.dart';
 import '../packages/package_catalog.dart';
 import '../packages/packages_repository.dart';
@@ -402,6 +403,14 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   }
 
   Future<void> _topUpWorldmove() async {
+    final sku = _esim.packageId.toUpperCase();
+    if (_esim.physical && (sku.startsWith('WM-EU-B-') || sku.startsWith('WM-TR-'))) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WorldmoveDailyRenewalScreen(esim: _esim)));
+      if (mounted) await _load();
+      return;
+    }
+
     if (_esim.iccid.isEmpty) {
       R2WToast.warning(
         context,
@@ -415,7 +424,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
         forceRefresh: true,
       );
       final packages = catalog.packages
-          .where((item) => item.provider.toLowerCase().contains('worldmove'))
+          .where((item) => item.provider.toLowerCase() == 'worldmove' && item.worldmoveDailyDays == null && item.canPurchase && item.packageType == 'simcard' && _esim.physical && item.id == _esim.packageId)
           .toList(growable: false);
       if (!mounted) return;
       if (packages.isEmpty) {
