@@ -5,6 +5,7 @@ import '../../core/api/api_endpoints.dart';
 import '../../core/cache/timed_cache.dart';
 import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
+import 'masorange_catalog.dart';
 
 class PackagesRepository {
   PackagesRepository({ApiClient? apiClient})
@@ -318,6 +319,7 @@ class PackagesRepository {
   Future<List<PackageCatalog>> _fetchPartnerCatalogs(String role) async {
     if (role != 'reseller' && role != 'dealer') return const [];
     return Future.wait([
+      _fetchMasOrangePreviews(),
       _fetchPartner('/api/v1/tsim/combined-catalog/', 'tsim', 'Pluscell'),
       _fetchPartner('/api/v1/tsim/physical-ota-catalog/', 'tsim', 'Pluscell',
           physicalOta: true),
@@ -329,6 +331,39 @@ class PackagesRepository {
           : '/api/v1/cxtravel/reseller-pricing-catalog/',
           'cxtravel', 'Travel plans', cxtravel: true),
     ]);
+  }
+
+  Future<PackageCatalog> _fetchMasOrangePreviews() async {
+    const offers = MasOrangeOffer.offers;
+    try {
+      return await _apiClient.post<PackageCatalog>(
+        ApiEndpoints.pricingBatchPreview,
+        data: {'items': offers.map((offer) => offer.quoteItem).toList()},
+        parser: (response) {
+          final root = response as Map;
+          final rows = root['data'];
+          if (rows is! List || rows.length != offers.length) {
+            throw const FormatException('Incomplete MasOrange quote');
+          }
+          final packages = <MobilePackage>[];
+          for (var i = 0; i < offers.length; i++) {
+            final row = rows[i];
+            final pricing = row is Map ? row['pricing'] : null;
+            if (pricing is! Map) {
+              throw const FormatException('Invalid MasOrange quote');
+            }
+            final package = offers[i].fromPricing(pricing);
+            if (package != null) packages.add(package);
+          }
+          return PackageCatalog(packages: packages, hasMore: false);
+        },
+      );
+    } catch (_) {
+      // No quote means visibility and price are unknown; do not invent cards
+      // or surface supplier costs.
+      lastFetchIncomplete = true;
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
   }
 
   Future<PackageCatalog> _fetchPartner(String path, String provider, String label,
