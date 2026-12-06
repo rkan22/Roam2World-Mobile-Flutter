@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/currency/currency_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
@@ -38,6 +39,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void initState() {
     super.initState();
+    CurrencyController.instance.addListener(_onCurrencyChanged);
+    CurrencyController.instance.initialize();
     if (widget.initialOrderNumber?.isNotEmpty == true) {
       _searchController.text = widget.initialOrderNumber!;
     } else if (widget.initialOrderId != null) {
@@ -46,8 +49,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _load();
   }
 
+  void _onCurrencyChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    CurrencyController.instance.removeListener(_onCurrencyChanged);
     _searchTimer?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -149,11 +157,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 _OrdersSummary(
                   label: _tabs[_selectedTab],
                   count: _orders.length,
-                  total: _orders.fold<double>(
-                    0,
-                    (sum, order) => sum + order.amount,
-                  ),
-                  currency: _orders.first.currency,
+                  totals: _orderTotals(_orders),
                 ),
                 const SizedBox(height: B2BSpacing.md),
               ],
@@ -219,18 +223,31 @@ class _OrdersHeader extends StatelessWidget {
   }
 }
 
+String _orderTotals(List<MobileOrderSummary> orders) {
+  final fx = CurrencyController.instance;
+  var total = 0.0;
+  for (final order in orders) {
+    final converted = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
+    if (converted == null) return '—';
+    total += converted;
+  }
+  final formatted = fx.format(total, fromCurrency: fx.selectedCurrency);
+  final approximate = !fx.hasVerifiedRate && orders.any((order) =>
+      order.currency.toUpperCase() != fx.selectedCurrency &&
+      (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
+  return approximate ? '≈$formatted' : formatted;
+}
+
 class _OrdersSummary extends StatelessWidget {
   const _OrdersSummary({
     required this.label,
     required this.count,
-    required this.total,
-    required this.currency,
+    required this.totals,
   });
 
   final String label;
   final int count;
-  final double total;
-  final String currency;
+  final String totals;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +279,7 @@ class _OrdersSummary extends StatelessWidget {
             ),
           ),
           Text(
-            '$currency ${total.toStringAsFixed(2)}',
+            totals,
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontWeight: FontWeight.w900,
@@ -327,7 +344,7 @@ class _OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    order.formattedAmount,
+                    CurrencyController.instance.format(order.amount, fromCurrency: order.currency),
                     style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: B2BSpacing.xs),
