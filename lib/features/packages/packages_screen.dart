@@ -63,9 +63,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
   static String _publicOperator(MobilePackage package) {
     final key = package.operatorKey;
     final label = package.displayProvider.trim();
-    if (key == 'tsim' || key == 'pluscell') return 'Pluscell';
+    if (key == 'tsim' || key == 'pluscell' || key == 'balcell') return 'Pluscell';
+    if (key == 'tsim-turkiye') return 'Türk Telekom';
+    if (key == 'caucasus') return 'Caucasus Mountains';
+    if (key == 'ee') return 'EE';
     if (key == 'activationsim' || key == 'llamaya') return 'Llamaya';
-    if (key == 'masorange') return 'MasOrange';
+    if (key == 'masorange' || key == 'tiekom') return 'MasOrange';
     if (key == 'movistar') return 'Movistar';
     if (key == 'ctexcel') return 'CTExcel';
     if (label.isNotEmpty &&
@@ -82,6 +85,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   CatalogFilterSelection _filters = const CatalogFilterSelection();
   bool _loading = true;
   bool _showingStaleData = false;
+  bool _catalogIncomplete = false;
   String? _error;
 
   @override
@@ -132,6 +136,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
       setState(() {
         _packages = catalog.packages;
         _showingStaleData = _repository.lastFetchUsedStale;
+        _catalogIncomplete = _repository.lastFetchIncomplete;
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -264,6 +269,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
             children: [
+              if (_catalogIncomplete) ...[
+                const Text('Some catalog sources are temporarily unavailable. Pull to refresh.'),
+                const SizedBox(height: 8),
+              ],
               if (_showingStaleData) ...[
                 const _StaleDataBanner(),
                 const SizedBox(height: 14),
@@ -370,7 +379,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
               SizedBox(
                 width: width,
                 child: _OperatorPlanCard(
-                  key: ValueKey('${package.provider}-${package.id}'),
+                  key: ValueKey('${package.provider}-${package.id}-${package.packageType}'),
                   package: package,
                   operator: _operators.where((item) => item.$2 == package.operatorKey)
                       .firstOrNull?.$1 ?? _publicOperator(package),
@@ -682,7 +691,7 @@ class _OperatorPlanCard extends StatelessWidget {
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, height: 32,
             child: FilledButton(
-              onPressed: package.isPriceAvailable ? onTap : null,
+              onPressed: onTap,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 minimumSize: Size.zero,
@@ -692,7 +701,7 @@ class _OperatorPlanCard extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
               ),
               child: FittedBox(fit: BoxFit.scaleDown,
-                child: Text(package.isPriceAvailable ? 'View Plan ›' : 'Contact Admin',
+                child: Text(package.canPurchase ? 'View Plan ›' : 'View details',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
             ),
           ),
