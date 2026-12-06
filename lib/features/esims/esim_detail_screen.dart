@@ -808,6 +808,40 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     filled: true,
                   ),
                 ],
+                if (providerKey == 'tiekom') ...[
+                  const SizedBox(height: B2BSpacing.sm),
+                  _ActionButton(
+                    onPressed: () {
+                      final expiry = _esim.expiresAt;
+                      final hours = expiry?.difference(DateTime.now()).inMinutes;
+                      final eligible = hours != null && hours > 24 * 60 && hours <= 48 * 60;
+                      showDialog<void>(context: context, builder: (context) => AlertDialog(
+                        title: const Text('MasOrange renewal preview'),
+                        content: SingleChildScrollView(child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_esim.customerName),
+                            Text(_esim.packageName),
+                            Text('Recorded expiry: ${expiry?.toLocal().toString().split(" ").first ?? "Not verified"}'),
+                            const SizedBox(height: 12),
+                            Text(hours == null ? 'Expiry review required' : eligible ?
+                              'Within internal review window' : 'Outside internal review window'),
+                            const Text('Internal review: 48–24 hours before expiry.'),
+                            const Text('Partner renewal price rule: current price minus EUR 2. Exact quote not verified.'),
+                            const SizedBox(height: 12),
+                            const Text('Renewal checkout unavailable. No wallet debit or supplier request.'),
+                          ],
+                        )),
+                        actions: [TextButton(onPressed: () => Navigator.pop(context),
+                          child: const Text('Close'))],
+                      ));
+                    },
+                    icon: Icons.autorenew_rounded,
+                    label: 'Renewal preview',
+                    filled: false,
+                  ),
+                ],
                 if (providerKey == 'airhub') ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
