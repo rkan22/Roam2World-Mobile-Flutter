@@ -133,6 +133,9 @@ class OrdersRepository {
     if (!package.canPurchase) {
       throw StateError('Package is not available for mobile checkout.');
     }
+    if (package.provider.toLowerCase() == 'tiekom') {
+      throw StateError('Use the dedicated MasOrange staged checkout.');
+    }
     final isAdmin = package.provider.toLowerCase() == 'manual';
     if (isAdmin) {
       return _createLegacyManualOrder(
