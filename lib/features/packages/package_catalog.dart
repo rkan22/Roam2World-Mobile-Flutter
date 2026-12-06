@@ -134,7 +134,11 @@ class PackageCatalog {
         'is_price_visible': visible,
         'isPriceVisible': visible,
         // Dedicated mobile checkout adapters must be verified before release.
-        'purchase_enabled': provider == 'tsim' &&
+        'purchase_enabled': (provider == 'activationsim' && !movistar && key == 'llamaya' &&
+            row['is_available'] == true && row['catalog_status'] == 'active' &&
+            row['is_price_visible'] == true && row['currency'] == 'USD' &&
+            const ['esim', 'simcard'].contains(row['package_type'])) ||
+            provider == 'tsim' &&
             row['purchase_enabled'] == true &&
             row['is_available'] != false && row['stock'] != false &&
             row['catalogPreview'] != true && row['catalog_preview'] != true &&
