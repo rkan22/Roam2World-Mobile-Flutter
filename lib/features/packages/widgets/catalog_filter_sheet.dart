@@ -86,40 +86,32 @@ class CatalogFilterToolbar extends StatelessWidget {
                 controller: searchController,
                 onChanged: onSearchChanged,
                 decoration: const InputDecoration(
-                  hintText: 'Search plans, operators, countries...',
-                  prefixIcon: Icon(Icons.search_rounded),
+                  hintText: 'Search plans',
+                  prefixIcon: Icon(Icons.search_rounded, size: 19),
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 10),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            OutlinedButton.icon(
-              onPressed: onFiltersPressed,
-              icon: const Icon(Icons.filter_list_rounded),
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Filters'),
-                  if (selection.activeCount > 0) ...[
-                    const SizedBox(width: 7),
-                    Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '${selection.activeCount}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Filters',
+              child: OutlinedButton(
+                onPressed: onFiltersPressed,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.filter_list_rounded, size: 20),
+                    if (selection.activeCount > 0) ...[
+                      const SizedBox(width: 5),
+                      Text('${selection.activeCount}'),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],
