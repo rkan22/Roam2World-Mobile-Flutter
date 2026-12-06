@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/currency/currency_controller.dart';
 import '../../core/notifications/push_notification_service.dart';
 import '../../core/routing/app_role.dart';
 import '../../core/theme/app_colors.dart';
@@ -161,7 +162,9 @@ class _PartnerBusinessDashboardScreenState
     }
 
     final data = _data!;
-    return SafeArea(
+    return ListenableBuilder(
+      listenable: CurrencyController.instance,
+      builder: (context, _) => SafeArea(
       bottom: false,
       child: RefreshIndicator(
         onRefresh: _refreshDashboard,
@@ -187,6 +190,7 @@ class _PartnerBusinessDashboardScreenState
             _recentOrders(data),
           ],
         ),
+      ),
       ),
     );
   }
@@ -255,7 +259,7 @@ class _PartnerBusinessDashboardScreenState
           bottom: 0,
           child: IgnorePointer(
             child: Opacity(
-              opacity: .55,
+              opacity: theme.brightness == Brightness.dark ? .24 : .55,
               child: _dashboardPng('world_map', width: 155, height: 70),
             ),
           ),
@@ -725,7 +729,9 @@ class _PartnerBusinessDashboardScreenState
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: metric.soft.withValues(alpha: .35),
+              color: theme.brightness == Brightness.dark
+                  ? Colors.transparent
+                  : metric.soft.withValues(alpha: .35),
               borderRadius: BorderRadius.circular(8),
             ),
             child: _dashboardPng(
@@ -925,14 +931,9 @@ class _PartnerBusinessDashboardScreenState
       padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: _orderFlag(order.productName),
+          SizedBox.square(
+            dimension: 36,
+            child: ClipOval(child: _orderFlag(order.productName)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -969,7 +970,7 @@ class _PartnerBusinessDashboardScreenState
               Text(
                 _money(order.totalAmount, currency),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textPrimary,
+                  color: theme.colorScheme.onSurface,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -1007,6 +1008,13 @@ class _PartnerBusinessDashboardScreenState
 
   String _money(double value, String currency) {
     final normalized = currency.trim().toUpperCase();
+    if (normalized == 'USD' || normalized == 'EUR') {
+      final controller = CurrencyController.instance;
+      final formatted = controller.format(value, fromCurrency: normalized);
+      return normalized != controller.selectedCurrency && !controller.hasVerifiedRate
+          ? '≈$formatted'
+          : formatted;
+    }
     final symbol = switch (normalized) {
       'USD' => r'$',
       'EUR' => '€',
@@ -1045,7 +1053,7 @@ class _SquareIconButton extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          Icon(icon, size: 20, color: AppColors.textPrimary),
+          Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurface),
           if (badgeCount > 0)
             Positioned(
               right: -7,

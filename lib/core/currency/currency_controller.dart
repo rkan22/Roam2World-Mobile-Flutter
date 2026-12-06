@@ -15,6 +15,8 @@ class CurrencyController extends ChangeNotifier {
 
   String _selectedCurrency = 'USD';
   double _usdToEurRate = 0.85;
+  bool _hasVerifiedRate = false;
+  bool get hasVerifiedRate => _hasVerifiedRate;
   bool _initialized = false;
   bool _loading = false;
 
@@ -48,7 +50,8 @@ class CurrencyController extends ChangeNotifier {
         parser: (data) => data,
       );
       final rate = _extractRate(response);
-      if (rate != null && rate > 0) {
+      if (rate != null && rate.isFinite && rate > 0) {
+        _hasVerifiedRate = true;
         _usdToEurRate = rate;
         notifyListeners();
       }
