@@ -7,6 +7,7 @@ import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/package_type_chip.dart';
 import '../../shared/widgets/package_destination_visual.dart';
 import '../orders/orders_repository.dart';
+import '../customers/customers_repository.dart';
 import '../packages/package_catalog.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
@@ -31,6 +32,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _walletRepository = WalletRepository();
 
   late Future<WalletData> _walletFuture;
+  late Future<CustomerDirectory> _customersFuture;
+  CustomerDirectoryItem? _customer;
+  String? _paymentMethod;
+  bool _outcomeUncertain = false;
+  bool get _worldmoveEsim => widget.package.provider.toLowerCase() == 'worldmove' &&
+      widget.package.packageType.toLowerCase() == 'esim';
 
   int _currentStep = 0;
   bool _accepted = false;
@@ -41,6 +48,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _walletFuture = _walletRepository.fetchSmartWalletStatus();
+    if (_worldmoveEsim) _customersFuture = CustomersRepository().fetchCustomers();
   }
 
   @override
@@ -77,6 +85,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
+      if (_worldmoveEsim && (_customer == null || _paymentMethod == null)) return;
       setState(() {
         _currentStep = 2;
         _error = null;
@@ -97,7 +106,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    if (_submitting || !(_formKey.currentState?.validate() ?? false)) {
+    if (_outcomeUncertain || _submitting || !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
@@ -120,22 +129,93 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lastName: _lastNameController.text,
         phone: _phoneController.text,
         simNumber: _simNumberController.text,
+        clientId: _customer?.id,
+        email: _customer?.email,
+        customerPaymentMethod: _paymentMethod,
       );
 
       if (!mounted) return;
       _walletRepository.invalidateCache();
-      context.go('/checkout/success', extra: result);
+      if (_worldmoveEsim) {
+        // The web endpoint does not return an authoritative final charge or
+        // promise immediate QR delivery. Use persisted order history instead.
+        context.go('/orders');
+      } else {
+        context.go('/checkout/success', extra: result);
+      }
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) setState(() {
+        _outcomeUncertain = _worldmoveEsim;
+        _error = _worldmoveEsim
+            ? '${error.message} Check Orders before starting another purchase.'
+            : error.message;
+      });
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = 'The B2B order could not be completed. Please try again.';
+          _outcomeUncertain = _worldmoveEsim;
+          _error = _worldmoveEsim
+              ? 'Order outcome is unconfirmed. Check Orders before retrying.'
+              : 'The B2B order could not be completed. Please try again.';
         });
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Widget _registeredCustomerFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FutureBuilder<CustomerDirectory>(
+          future: _customersFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return TextButton(onPressed: () => setState(() {
+                _customersFuture = CustomersRepository().fetchCustomers();
+              }), child: const Text('Could not load customers. Retry'));
+            }
+            final customers = {
+              for (final item in snapshot.data?.customers ?? <CustomerDirectoryItem>[])
+                if (item.id != null && item.id! > 0 && item.isActive != false) item.id!: item,
+            }.values.toList();
+            return DropdownButtonFormField<int>(
+              initialValue: _customer?.id,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Registered customer'),
+              items: [
+                for (final item in customers)
+                  DropdownMenuItem(value: item.id, child: Text(item.name,
+                    overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: _submitting ? null : (id) => setState(() {
+                _customer = customers.firstWhere((item) => item.id == id);
+                _firstNameController.text = _customer!.name;
+                _lastNameController.clear();
+                _phoneController.text = _customer!.phoneNumber;
+              }),
+              validator: (value) => value == null ? 'Select a registered customer' : null,
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _paymentMethod,
+          decoration: const InputDecoration(labelText: 'Customer payment method'),
+          items: const [
+            DropdownMenuItem(value: 'cash', child: Text('Cash')),
+            DropdownMenuItem(value: 'bank_transfer', child: Text('Bank transfer')),
+            DropdownMenuItem(value: 'credit_card', child: Text('Credit card')),
+          ],
+          onChanged: _submitting ? null : (value) => setState(() => _paymentMethod = value),
+          validator: (value) => value == null ? 'Select payment method' : null,
+        ),
+      ],
+    );
   }
 
   @override
@@ -209,6 +289,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           'These details will be attached to the B2B order.',
                       child: Column(
                         children: [
+                          if (_worldmoveEsim) ...[
+                            _registeredCustomerFields(),
+                          ] else ...[
                           Row(
                             children: [
                               Expanded(
@@ -283,6 +366,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               return null;
                             },
                           ),
+                          ],
                           if (requiresSimIdentifier) ...[
                             const SizedBox(height: 12),
                             TextFormField(
@@ -402,7 +486,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               keyboardOpen: keyboardOpen,
               currentStep: _currentStep,
               accepted: _accepted,
-              submitting: _submitting,
+              submitting: _submitting || _outcomeUncertain,
               onCloseKeyboard: () {
                 FocusManager.instance.primaryFocus?.unfocus();
               },
