@@ -34,7 +34,7 @@ class PackageDetailScreen extends StatelessWidget {
         child: SizedBox(
           height: 58,
           child: FilledButton.icon(
-            onPressed: package.isPriceAvailable
+            onPressed: package.canPurchase
                 ? () => context.push('/checkout', extra: package)
                 : null,
             icon: Icon(
@@ -43,7 +43,7 @@ class PackageDetailScreen extends StatelessWidget {
                   : Icons.support_agent_rounded,
             ),
             label: Text(
-              package.isPriceAvailable ? 'Add to cart' : 'Contact Admin',
+              package.canPurchase ? 'Add to cart' : 'Unavailable',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
             ),
           ),
@@ -169,7 +169,7 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
                 FilledButton.icon(
-                  onPressed: package.isPriceAvailable
+                  onPressed: package.canPurchase
                       ? () => context.push('/checkout', extra: package)
                       : null,
                   icon: Icon(
@@ -179,7 +179,7 @@ class _ProductCard extends StatelessWidget {
                     size: 18,
                   ),
                   label: Text(
-                    package.isPriceAvailable ? 'Add to cart' : 'Contact Admin',
+                    package.canPurchase ? 'Add to cart' : 'Unavailable',
                   ),
                 ),
               ],
