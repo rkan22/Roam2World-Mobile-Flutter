@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/currency/currency_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../design_system/components/b2b_metric_card.dart';
 import '../../design_system/components/b2b_surface.dart';
@@ -37,7 +38,19 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void initState() {
     super.initState();
+    CurrencyController.instance.addListener(_onCurrencyChanged);
+    CurrencyController.instance.initialize();
     _load();
+  }
+
+  void _onCurrencyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    CurrencyController.instance.removeListener(_onCurrencyChanged);
+    super.dispose();
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -301,12 +314,8 @@ class _WalletScreenState extends State<WalletScreen> {
     reasonController.dispose();
   }
 
-  String _money(double value, String currency) {
-    return NumberFormat.currency(
-      name: currency,
-      symbol: '$currency ',
-    ).format(value);
-  }
+  String _money(double value, String currency) =>
+      CurrencyController.instance.format(value, fromCurrency: currency);
 
   List<WalletTransaction> _visibleTransactions(WalletData wallet) {
     return switch (_selectedFilter) {
