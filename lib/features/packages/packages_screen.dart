@@ -207,8 +207,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
         })
         .toList();
     if (_sort == 'popular') {
-      final featured = result.where((p) => p.isFeatured).toList();
-      return [...featured, ...result.where((p) => !p.isFeatured)];
+      return [
+        ...result.where((p) => p.canPurchase && p.isFeatured),
+        ...result.where((p) => p.canPurchase && !p.isFeatured),
+        ...result.where((p) => !p.canPurchase && p.isFeatured),
+        ...result.where((p) => !p.canPurchase && !p.isFeatured),
+      ];
     }
     if (_sort == 'data') {
       result.sort((a, b) => (b.dataGb ?? 0).compareTo(a.dataGb ?? 0));
@@ -261,20 +265,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
     return result;
   }
 
-  String get _selectedOperatorLabel {
-    for (final item in _operators) {
-      if (item.$2 == _filters.operatorKey) return item.$1;
-    }
-    return _filters.operatorKey;
-  }
-
-  String get _selectedCountryLabel {
-    for (final country in _countryOptions) {
-      if (country.code == _filters.countryCode) return country.name;
-    }
-    return _filters.countryCode;
-  }
-
   Future<void> _showCatalogFilters() async {
     final selected = await showCatalogFilterSheet(
       context,
@@ -300,7 +290,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           onRefresh: () => _load(forceRefresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
             children: [
               if (_catalogIncomplete) ...[
                 const Text('Some catalog sources are temporarily unavailable. Pull to refresh.'),
@@ -311,50 +301,45 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 const SizedBox(height: 14),
               ],
               _brandHeader(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 7),
               _catalogTitle(),
-              const SizedBox(height: 12),
-              CatalogFilterToolbar(
-                searchController: _searchController,
-                selection: _filters.copyWith(operatorKey: '', packageType: ''),
-                operatorLabel: _selectedOperatorLabel,
-                countryLabel: _selectedCountryLabel,
-                onSearchChanged: _onSearchChanged,
-                onFiltersPressed: _showCatalogFilters,
-                onClearAll: _clearFilters,
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 7),
+              _compactSearch(),
+              const SizedBox(height: 8),
               _typeSelector(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               _destinations(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 7),
               _operatorSelector(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Packages',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    child: Text('Packages',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w900)),
                   ),
-                  DropdownButton<String>(
-                    value: _sort,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 'popular', child: Text('Sort: Popular')),
-                      DropdownMenuItem(value: 'data', child: Text('Most data')),
-                      DropdownMenuItem(value: 'duration', child: Text('Longest validity')),
+                  PopupMenuButton<String>(
+                    tooltip: 'Sort packages',
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) => setState(() => _sort = value),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'popular', child: Text('Popular')),
+                      PopupMenuItem(value: 'data', child: Text('Most data')),
+                      PopupMenuItem(value: 'duration', child: Text('Longest validity')),
                     ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _sort = value);
-                    },
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(switch (_sort) {
+                        'data' => 'Most data',
+                        'duration' => 'Longest validity',
+                        _ => 'Sort: Popular',
+                      }, style: Theme.of(context).textTheme.labelMedium),
+                      const Icon(Icons.arrow_drop_down, size: 18),
+                    ]),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 7),
               AnimatedSwitcher(
                 duration: B2BMotion.standard,
                 switchInCurve: Curves.easeOutCubic,
@@ -413,7 +398,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
         final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
         return Wrap(
           spacing: 10,
-          runSpacing: 10,
+          runSpacing: 7,
           children: [
             for (final package in visible)
               SizedBox(
@@ -511,40 +496,86 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
+  Widget _compactSearch() {
+    final scheme = Theme.of(context).colorScheme;
+    final count = _filters.activeCount + (_planKind.isEmpty ? 0 : 1);
+    return Row(children: [
+      Expanded(child: TextField(
+        controller: _searchController,
+        onChanged: _onSearchChanged,
+        style: const TextStyle(fontSize: 13),
+        decoration: InputDecoration(
+          hintText: 'Search plans',
+          prefixIcon: const Icon(Icons.search_rounded, size: 19),
+          prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          isDense: true,
+          filled: true,
+          fillColor: scheme.surface,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+        ),
+      )),
+      const SizedBox(width: 6),
+      Tooltip(message: 'Filters', child: OutlinedButton(
+        onPressed: _showCatalogFilters,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          minimumSize: const Size(38, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.tune_rounded, size: 18),
+          if (count > 0) Text(' $count'),
+        ]),
+      )),
+      if (count > 0 || _searchController.text.isNotEmpty)
+        IconButton(
+          tooltip: 'Clear all',
+          onPressed: _clearFilters,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+          icon: const Icon(Icons.close_rounded, size: 18),
+        ),
+    ]);
+  }
+
   Widget _typeSelector() {
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(children: [
-        for (final type in const [
-          ('All', '', Icons.grid_view_rounded),
-          ('eSIM', 'esim', Icons.memory_rounded),
-          ('SIM', 'simcard', Icons.sim_card_outlined),
-          ('Data', 'data', Icons.layers_outlined),
-          ('Daily', 'daily', Icons.calendar_today_outlined),
-        ]) ...[
-          ChoiceChip(
-            avatar: Icon(type.$3, size: 16,
-                color: (_planKind.isNotEmpty ? _planKind : _filters.packageType) == type.$2
-                    ? Colors.white : scheme.onSurfaceVariant),
-            label: Text(type.$1),
-            selected: (_planKind.isNotEmpty ? _planKind : _filters.packageType) == type.$2,
-            selectedColor: const Color(0xFF03A9F4),
-            backgroundColor: scheme.surface,
-            labelStyle: TextStyle(fontWeight: FontWeight.w700,
-                color: (_planKind.isNotEmpty ? _planKind : _filters.packageType) == type.$2
-                    ? Colors.white : scheme.onSurface),
-            showCheckmark: false,
-            shape: const StadiumBorder(),
-            onSelected: (_) => setState(() {
+    final selected = _planKind.isNotEmpty ? _planKind : _filters.packageType;
+    return Row(children: [
+      for (final type in const [
+        ('All', '', Icons.grid_view_rounded),
+        ('eSIM', 'esim', Icons.memory_rounded),
+        ('SIM', 'simcard', Icons.sim_card_outlined),
+        ('Data', 'data', Icons.layers_outlined),
+        ('Daily', 'daily', Icons.calendar_today_outlined),
+      ]) ...[
+        if (type.$2.isNotEmpty) const SizedBox(width: 4),
+        Expanded(child: Material(
+          color: selected == type.$2 ? const Color(0xFF03A9F4) : scheme.surface,
+          shape: StadiumBorder(side: BorderSide(color: selected == type.$2
+              ? const Color(0xFF03A9F4) : scheme.outlineVariant)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => setState(() {
               _planKind = const ['data', 'daily'].contains(type.$2) ? type.$2 : '';
               _filters = _filters.copyWith(packageType: _planKind.isEmpty ? type.$2 : '');
             }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 3),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Row(
+                mainAxisSize: MainAxisSize.min, children: [
+                  Icon(type.$3, size: 13, color: selected == type.$2 ? Colors.white : scheme.onSurface),
+                  const SizedBox(width: 3),
+                  Text(type.$1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+                    color: selected == type.$2 ? Colors.white : scheme.onSurface)),
+                ],
+              )),
+            ),
           ),
-          const SizedBox(width: 6),
-        ],
-      ]),
-    );
+        )),
+      ],
+    ]);
   }
 
   Widget _destinations() {
@@ -552,65 +583,76 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final available = _countryOptions.map((c) => c.code).toSet();
     final destinations = const [('EU', 'Europe'), ('TR', 'Türkiye'),
       ('ES', 'Spain'), ('GB', 'UK'), ('US', 'USA')]
-        .where((item) => available.contains(item.$1));
+        .where((item) => available.contains(item.$1)).toList();
+    if (destinations.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('Popular Destinations',
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-        TextButton(onPressed: _showCatalogFilters, child: const Text('View all')),
+          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900))),
+        TextButton(
+          onPressed: _showCatalogFilters,
+          style: TextButton.styleFrom(minimumSize: const Size(0, 30),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          child: const Text('View all', style: TextStyle(fontSize: 12)),
+        ),
       ]),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final item in destinations) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() => _filters = _filters.copyWith(
-                countryCode: _filters.countryCode == item.$1 ? '' : item.$1)),
-              child: Container(
-                width: 64, padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _filters.countryCode == item.$1
-                      ? theme.colorScheme.primary : theme.colorScheme.outlineVariant),
-                ),
-                child: Column(children: [
-                  _CatalogFlag(code: item.$1, region: '', size: 36),
-                  const SizedBox(height: 4),
-                  Text(item.$2, style: theme.textTheme.labelSmall),
-                ]),
+      const SizedBox(height: 4),
+      Row(children: [
+        for (final item in destinations) ...[
+          if (item != destinations.first) const SizedBox(width: 5),
+          Expanded(child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _filters = _filters.copyWith(
+              countryCode: _filters.countryCode == item.$1 ? '' : item.$1)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _filters.countryCode == item.$1
+                    ? theme.colorScheme.primary : theme.colorScheme.outlineVariant),
               ),
+              child: Column(children: [
+                _CatalogFlag(code: item.$1, region: '', size: 27),
+                const SizedBox(height: 3),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(item.$2,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600))),
+              ]),
             ),
-            const SizedBox(width: 7),
-          ],
-          TextButton(onPressed: _showCatalogFilters, child: const Text('More')),
-        ]),
-      ),
+          )),
+        ],
+      ]),
     ]);
   }
 
   Widget _operatorSelector() {
     final theme = Theme.of(context);
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _operators.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 7),
-        itemBuilder: (context, index) {
-          final item = _operators[index];
-          return ChoiceChip(
-            label: Text(item.$1),
-            selected: _filters.operatorKey == item.$2,
-            showCheckmark: false,
-            labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-              color: _filters.operatorKey == item.$2
-                  ? theme.colorScheme.primary : theme.colorScheme.onSurface),
-            onSelected: (_) => setState(() =>
-                _filters = _filters.copyWith(operatorKey: item.$2)),
-          );
-        },
+    final operators = _operators;
+    final selected = operators.where((item) => item.$2 == _filters.operatorKey).firstOrNull;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          isExpanded: true,
+          isDense: true,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          value: selected?.$2 ?? '',
+          style: theme.textTheme.labelMedium,
+          items: [
+            for (final item in operators)
+              DropdownMenuItem(value: item.$2, child: Text(item.$1,
+                maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _filters = _filters.copyWith(operatorKey: value));
+          },
+        ),
       ),
     );
   }
@@ -679,18 +721,18 @@ class _OperatorPlanCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(11),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            _CatalogFlag(code: code, region: region, size: 42),
+            _CatalogFlag(code: code, region: region, size: 36),
             const SizedBox(width: 9),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text('${premium ? '10 Mbps · 1 GB / Day' : daily ? '$data / Day' : data} · ${package.validityLabel}',
                   maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall),
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
               Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 _CatalogOperatorLogo(operator: operator),
                 if (daily) _tag(context, premium ? 'Daily Unlimited' : 'Daily'),
@@ -700,20 +742,22 @@ class _OperatorPlanCard extends StatelessWidget {
             SizedBox(width: 91, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               _tag(context, physical ? 'SIM' : 'eSIM',
                   icon: physical ? Icons.sim_card_outlined : Icons.memory_rounded),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               FittedBox(fit: BoxFit.scaleDown, child: Text(price,
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: onTap,
                 style: FilledButton.styleFrom(
                   backgroundColor: accent, foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 38),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(package.canPurchase ? 'Order' : 'Details',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
               )),
             ])),
           ]),
@@ -819,9 +863,8 @@ class _CatalogFlag extends StatelessWidget {
 }
 
 class _CatalogOperatorLogo extends StatelessWidget {
-  const _CatalogOperatorLogo({required this.operator, this.onHeader = false});
+  const _CatalogOperatorLogo({required this.operator});
   final String operator;
-  final bool onHeader;
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
@@ -836,9 +879,9 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name == 'ee' || name == 'e.e' ? 'ee' : null;
     if (asset == null) return Text(operator, maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: onHeader ? Colors.white : null));
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
     return Container(
-      height: 22,
+      height: 18,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(color: Colors.white,
           borderRadius: BorderRadius.circular(4)),
