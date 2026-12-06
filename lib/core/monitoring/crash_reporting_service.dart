@@ -6,7 +6,13 @@ import 'package:flutter/foundation.dart';
 import '../../firebase_options.dart';
 
 abstract final class CrashReportingService {
+  static bool get _supportsCrashReporting =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   static Future<void> initialize() async {
+    if (!_supportsCrashReporting) return;
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
@@ -35,7 +41,10 @@ abstract final class CrashReportingService {
   }
 
   static Future<void> recordApiFailure(DioException exception) async {
-    if (kDebugMode || exception.type == DioExceptionType.cancel) return;
+    if (!_supportsCrashReporting || kDebugMode ||
+        exception.type == DioExceptionType.cancel) {
+      return;
+    }
 
     final statusCode = exception.response?.statusCode;
     final isServerError = statusCode != null && statusCode >= 500;
