@@ -58,6 +58,16 @@ class TokenStorage {
     return _storage.write(key: _profileKey, value: jsonEncode(profile));
   }
 
+  // Persist references only, never customer identity or installation credentials.
+  Future<String?> readPendingActivation(String scope) =>
+      _storage.read(key: 'pending_activation_$scope');
+
+  Future<void> savePendingActivation(String scope, String reference) =>
+      _storage.write(key: 'pending_activation_$scope', value: reference);
+
+  Future<void> clearPendingActivation(String scope) =>
+      _storage.delete(key: 'pending_activation_$scope');
+
   Future<void> clear() async {
     await Future.wait([
       _storage.delete(key: _accessTokenKey),
