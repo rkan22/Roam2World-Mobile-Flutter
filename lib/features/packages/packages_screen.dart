@@ -367,9 +367,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth < 300 ||
+        final columns = constraints.maxWidth < 620 ||
                 MediaQuery.textScalerOf(context).scale(12) > 16
-            ? 1 : constraints.maxWidth >= 700 ? 3 : 2;
+            ? 1 : constraints.maxWidth >= 1050 ? 3 : 2;
         final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
         return Wrap(
           spacing: 10,
@@ -601,114 +601,160 @@ class _OperatorPlanCard extends StatelessWidget {
     final price = package.isPriceAvailable
         ? CurrencyController.instance.format(package.price, fromCurrency: package.currency)
         : 'Contact Admin';
-    final data = package.dataLabel
-        .replaceAllMapped(RegExp(r'(GB|MB)\s+\1\b', caseSensitive: false), (m) => m[1]!);
+    final data = package.dataLabel.replaceAllMapped(
+        RegExp(r'(GB|MB)\s+\1\b', caseSensitive: false), (m) => m[1]!);
     final cleanData = data.replaceAllMapped(
         RegExp(r'(\d)(GB|MB)\b', caseSensitive: false),
         (m) => '${m[1]} ${m[2]}');
-
+    final countries = package.supportedCountries.where((c) => c.code.isNotEmpty).toList();
+    final accent = const Color(0xFF03A9F4);
     return Container(
-      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xFF17354D), Color(0xFF071426), Color(0xFF0A2138)]
-              : [const Color(0xFFEAF6FF), scheme.surface, const Color(0xFFEFF9FF)],
-        ),
-        border: Border.all(color: dark ? const Color(0xFF35516B) : scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            _CatalogFlag(code: code, region: region),
-            const SizedBox(width: 7),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(package.destination, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.onSurface, fontWeight: FontWeight.w800)),
-                _CatalogOperatorLogo(operator: operator),
-              ],
-            )),
-          ]),
-          const SizedBox(height: 9),
-          Stack(
-            children: [
-              Positioned(
-                right: 0, bottom: 0,
-                child: IgnorePointer(child: Container(
-                  width: 60, height: 60,
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(colors: [
-                      const Color(0xFF03A9F4).withValues(alpha: dark ? .32 : .13),
-                      Colors.transparent,
-                    ]),
-                  ),
-                  child: Image.asset(
-                  physical ? 'assets/images/dashboard/buy_sim.png'
-                      : 'assets/images/dashboard/buy_esim.png',
-                  width: 60, height: 60, fit: BoxFit.contain,
-                  semanticLabel: physical ? 'Physical SIM' : 'eSIM',
-                ))),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 48),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(height: 27, child: FittedBox(
-                      fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-                      child: Text(cleanData, style: theme.textTheme.headlineSmall?.copyWith(
-                        fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -.6)),
-                    )),
-                    const SizedBox(height: 3),
-                    Row(children: [
-                      Icon(Icons.calendar_today_outlined, size: 12,
-                          color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text(package.validityLabel,
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(fontSize: 11))),
-                    ]),
-                    const SizedBox(height: 5),
-                    SizedBox(height: 23, child: FittedBox(
-                      fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-                      child: Text(price, style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 17, fontWeight: FontWeight.w900,
-                        color: package.isPriceAvailable
-                            ? const Color(0xFF03A9F4) : scheme.onSurfaceVariant)),
-                    )),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, height: 32,
-            child: FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: const Color(0xFF009FD5),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-              ),
-              child: FittedBox(fit: BoxFit.scaleDown,
-                child: Text(package.canPurchase ? 'View Plan ›' : 'View details',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-            ),
-          ),
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
+        boxShadow: dark ? null : [
+          BoxShadow(color: Colors.black.withValues(alpha: .07),
+            blurRadius: 12, offset: const Offset(0, 4)),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ClipPath(
+          clipper: _CatalogWaveClipper(),
+          child: Container(
+            height: 72,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
+            decoration: const BoxDecoration(gradient: LinearGradient(
+              colors: [Color(0xFF00588E), Color(0xFF08A4C9), Color(0xFF00688E)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            )),
+            child: Row(children: [
+              Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: _CatalogOperatorLogo(operator: operator, onHeader: true))),
+              const SizedBox(width: 8),
+              Flexible(child: Text(operator, maxLines: 2, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))),
+            ]),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(height: 49, child: FittedBox(
+                  fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                  child: Text(cleanData, style: TextStyle(fontSize: 42,
+                    fontWeight: FontWeight.w900, letterSpacing: -1.6, color: scheme.onSurface)),
+                )),
+                const SizedBox(height: 5),
+                Row(children: [
+                  _CatalogFlag(code: code, region: region),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(package.destination, maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                ]),
+              ])),
+              Image.asset(physical ? 'assets/images/dashboard/buy_sim.png'
+                  : 'assets/images/dashboard/buy_esim.png',
+                width: 76, height: 76, fit: BoxFit.contain,
+                semanticLabel: physical ? 'Physical SIM' : 'eSIM'),
+            ]),
+            const SizedBox(height: 13),
+            Container(
+              height: 78,
+              decoration: BoxDecoration(border: Border.all(color: scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                _metric(context, Icons.storage_rounded, 'DATA', cleanData, const Color(0xFFF08A22)),
+                _metricDivider(scheme),
+                _metric(context, Icons.cell_tower_rounded, 'NETWORK', '—', const Color(0xFF963DDF)),
+                _metricDivider(scheme),
+                _metric(context, Icons.calendar_month_outlined, 'VALIDITY', package.validityLabel, accent),
+                _metricDivider(scheme),
+                _metric(context, Icons.sim_card_outlined, 'TYPE', physical ? 'SIM' : 'eSIM', const Color(0xFF42A95A)),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(colors: dark
+                  ? [const Color(0xFF26364B), const Color(0xFF173D55)]
+                  : [const Color(0xFFFFEED8), const Color(0xFFE2E9FF)])),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(height: 30, child: FittedBox(fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(price, style: TextStyle(fontSize: 27,
+                      fontWeight: FontWeight.w900, color: scheme.onSurface)))),
+                  Text('Your price', style: theme.textTheme.bodySmall),
+                ])),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(backgroundColor: accent,
+                    foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                  icon: Icon(package.canPurchase ? Icons.shopping_cart_outlined : Icons.info_outline, size: 18),
+                  label: Text(package.canPurchase ? 'Order' : 'Details',
+                    style: const TextStyle(fontWeight: FontWeight.w800))),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Text('COVERAGE', style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            SizedBox(height: 32, child: Row(children: [
+              if (countries.isEmpty)
+                Text('See details', style: theme.textTheme.bodySmall),
+              for (final c in countries.take(4)) ...[
+                _CatalogFlag(code: c.code, region: ''), const SizedBox(width: 5),
+              ],
+              if (countries.length > 4)
+                Text('+${countries.length - 4}', style: theme.textTheme.labelMedium),
+            ])),
+          ]),
+        ),
+        Divider(height: 1, color: scheme.outlineVariant),
+        Align(alignment: Alignment.centerRight,
+          child: TextButton(onPressed: onTap,
+            child: const Text('Network details ›', style: TextStyle(fontWeight: FontWeight.w800)))),
+      ]),
     );
   }
+
+  Widget _metric(BuildContext context, IconData icon, String label, String value, Color color) {
+    final theme = Theme.of(context);
+    return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: color, size: 23),
+        const SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label,
+          style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700))),
+        const SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(value,
+          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+      ])));
+  }
+
+  Widget _metricDivider(ColorScheme scheme) =>
+      Container(width: 1, height: 54, color: scheme.outlineVariant);
+}
+
+class _CatalogWaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(0, size.height - 9)
+    ..cubicTo(size.width * .28, size.height - 27,
+      size.width * .38, size.height + 10, size.width * .66, size.height - 8)
+    ..quadraticBezierTo(size.width * .90, size.height - 24, size.width, size.height - 8)
+    ..lineTo(size.width, 0)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant _CatalogWaveClipper oldClipper) => false;
 }
 
 class _SquareIconButton extends StatelessWidget {
@@ -791,8 +837,9 @@ class _CatalogFlag extends StatelessWidget {
 }
 
 class _CatalogOperatorLogo extends StatelessWidget {
-  const _CatalogOperatorLogo({required this.operator});
+  const _CatalogOperatorLogo({required this.operator, this.onHeader = false});
   final String operator;
+  final bool onHeader;
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
@@ -807,7 +854,7 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name == 'ee' || name == 'e.e' ? 'ee' : null;
     if (asset == null) return Text(operator, maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: onHeader ? Colors.white : null));
     return Container(
       height: 22,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
