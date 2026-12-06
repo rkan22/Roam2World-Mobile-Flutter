@@ -6,6 +6,7 @@ import '../../core/cache/timed_cache.dart';
 import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
 import 'masorange_catalog.dart';
+import 'airhub_catalog.dart';
 
 class PackagesRepository {
   PackagesRepository({ApiClient? apiClient})
@@ -63,11 +64,6 @@ class PackagesRepository {
         _fetchWorldmoveCatalog(),
         _fetchManualCatalog(),
         _fetchFirstProviderSource(
-          ApiEndpoints.airhubCatalogSources,
-          provider: 'airhub',
-          displayProvider: 'Vodafone',
-        ),
-        _fetchFirstProviderSource(
           ApiEndpoints.flexnetCatalogSources,
           provider: 'flexnet',
           displayProvider: 'Orange Big Data',
@@ -89,7 +85,7 @@ class PackagesRepository {
         for (final package in page.packages) {
           // TGT catalog has a dedicated backend-authoritative endpoint.
           // Ignore stale or duplicated TGT rows from the unified endpoint.
-          if (_isTgtProvider(package) ||
+          if (package.provider.toLowerCase() == 'airhub' || _isTgtProvider(package) ||
               _isHiddenProvider(package) ||
               !_providerPackageAllowed(package)) {
             continue;
@@ -320,6 +316,7 @@ class PackagesRepository {
     if (role != 'reseller' && role != 'dealer') return const [];
     return Future.wait([
       _fetchMasOrangePreviews(),
+      _fetchAirhubCatalog(),
       _fetchCxtravelPhysical(),
       _fetchPartner('/api/v1/tsim/combined-catalog/', 'tsim', 'Pluscell'),
       _fetchPartner('/api/v1/tsim/physical-ota-catalog/', 'tsim', 'Pluscell',
@@ -365,6 +362,18 @@ class PackagesRepository {
           }
           return PackageCatalog(packages: plans, hasMore: false);
         },
+      );
+    } catch (_) {
+      lastFetchIncomplete = true;
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
+  }
+
+  Future<PackageCatalog> _fetchAirhubCatalog() async {
+    try {
+      return await _apiClient.get<PackageCatalog>(
+        '/api/v1/mobile/b2b/airhub/vodafone-europe/packages/',
+        parser: parseAirhubCatalog,
       );
     } catch (_) {
       lastFetchIncomplete = true;
