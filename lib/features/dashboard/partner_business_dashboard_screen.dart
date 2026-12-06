@@ -1008,12 +1008,8 @@ class _PartnerBusinessDashboardScreenState
 
   String _money(double value, String currency) {
     final normalized = currency.trim().toUpperCase();
-    if (normalized == 'USD' || normalized == 'EUR') {
-      final controller = CurrencyController.instance;
-      final formatted = controller.format(value, fromCurrency: normalized);
-      return normalized != controller.selectedCurrency && !controller.hasVerifiedRate
-          ? '≈$formatted'
-          : formatted;
+    if (CurrencyController.supportedCurrencies.contains(normalized)) {
+      return CurrencyController.instance.format(value, fromCurrency: normalized);
     }
     final symbol = switch (normalized) {
       'USD' => r'$',
