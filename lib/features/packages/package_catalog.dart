@@ -68,6 +68,78 @@ class PackageCatalog {
     );
   }
 
+  // Partner catalog DTOs already contain account-specific prices. Do not
+  // feed those prices back into the wholesale pricing engine.
+  factory PackageCatalog.fromPartnerResponse(
+    dynamic response, {
+    required String provider,
+    required String displayProvider,
+    bool physicalOta = false,
+    bool movistar = false,
+    bool cxtravel = false,
+  }) {
+    dynamic value = response;
+    for (var i = 0; i < 4 && value is Map; i++) {
+      if (value['success'] == false) {
+        throw const FormatException('Partner catalog unavailable');
+      }
+      value = value['products'] ?? value['data'] ?? value['results'] ??
+          value['packages'] ?? value['items'];
+    }
+    if (value is! List) throw const FormatException('Invalid partner catalog');
+    final packages = <MobilePackage>[];
+    for (final raw in value.whereType<Map>()) {
+      final row = Map<String, dynamic>.from(raw);
+      if (row['is_hidden'] == true || row['sales_status'] == 'hidden') continue;
+      if (physicalOta && row['physical_ota_catalog'] != true) continue;
+      final id = (row['id'] ?? row['package_id'] ?? row['channel_dataplan_id'] ??
+          row['sku'] ?? '').toString().trim();
+      if (id.isEmpty || (movistar && !id.startsWith('MOVISTAR-UNL-'))) continue;
+      if (physicalOta && !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(id)) continue;
+      final brand = (row['display_brand'] ?? row['operatorName'] ??
+          row['display_provider'] ?? row['operator'] ?? displayProvider).toString();
+      var key = (row['operator_id'] ?? row['operatorId'] ?? '').toString().toLowerCase();
+      if (provider == 'activationsim' &&
+          const ['lyca', 'lycamobile', 'llamaya'].contains(brand.toLowerCase())) {
+        key = 'llamaya';
+      }
+      if (provider == 'tsim' && key == 'pluscell') key = 'balcell';
+      if (provider == 'tsim' && key == 'turkey') key = 'tsim-turkiye';
+      if (movistar) key = 'movistar';
+      if (cxtravel && row['ctexcel_partner_preview'] == true) key = 'ctexcel';
+      final rawPrice = cxtravel
+          ? (row['dealer_price_eur'] ?? row['reseller_buy_price_eur'])
+          : row['price'];
+      final amount = double.tryParse('$rawPrice');
+      final visible = amount != null && amount.isFinite && amount > 0 &&
+          (cxtravel || row['is_price_visible'] == true);
+      if (cxtravel && (!visible || row['kind'] != 'esim' ||
+          row['catalog_visible'] != false || row['checkout_enabled'] != false)) continue;
+      packages.add(MobilePackage.fromJson({
+        ...row,
+        'id': id,
+        'provider': provider,
+        'operator_id': key,
+        'display_brand': key == 'llamaya' ? 'Llamaya' :
+            key == 'ctexcel' ? 'CTExcel' : movistar ? 'Movistar' : brand,
+        'display_provider': key == 'llamaya' ? 'Llamaya' : brand,
+        'name': row['name'] ?? row['product_name'] ?? row['channel_dataplan_name'] ?? id,
+        'package_type': physicalOta ? 'simcard' : row['package_type'] ?? row['type'] ?? 'esim',
+        'validity_days': row['validity_days'] ?? row['validityDays'] ?? row['duration_days'],
+        'data_gb': row['data_gb'] ?? row['dataGb'],
+        'data_unlimited': movistar || row['data_unlimited'] == true,
+        'currency': cxtravel || movistar ? 'EUR' : row['currency'] ?? 'USD',
+        'price': visible ? amount : 0,
+        'final_price': visible ? amount : 0,
+        'is_price_visible': visible,
+        'isPriceVisible': visible,
+        // Dedicated mobile checkout adapters must be verified before release.
+        'purchase_enabled': false,
+      }));
+    }
+    return PackageCatalog(packages: packages, hasMore: false);
+  }
+
   factory PackageCatalog.fromProviderResponse(
     dynamic response, {
     required String provider,
@@ -240,7 +312,6 @@ class MobilePackage {
               'productCode',
               'product_code',
               'code',
-              'sku',
             ]),
       name: _name(json, identity, wmCode, data, validity),
       provider: provider,
@@ -335,7 +406,11 @@ class MobilePackage {
   bool get canPurchase => isPriceAvailable && purchaseEnabled;
 
   String get operatorKey {
-    if (publicOperatorKey.isNotEmpty) return publicOperatorKey.toLowerCase();
+    if (publicOperatorKey.isNotEmpty) {
+      final key = publicOperatorKey.toLowerCase();
+      if (const ['lyca', 'lycamobile'].contains(key)) return 'llamaya';
+      return key;
+    }
     final p = provider.toLowerCase(),
         label = displayProvider.toLowerCase(),
         code = id.toUpperCase();
