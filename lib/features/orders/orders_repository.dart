@@ -123,6 +123,9 @@ class OrdersRepository {
     String? imei,
     String? simNumber,
   }) async {
+    if (!package.canPurchase) {
+      throw StateError('Package is not available for mobile checkout.');
+    }
     final isAdmin = package.provider.toLowerCase() == 'manual';
     if (isAdmin) {
       return _createLegacyManualOrder(

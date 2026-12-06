@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 150" role="img" aria-labelledby="title desc">
+  <title>KPN</title>
+  <desc>KPN crown mark and wordmark</desc>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9bdcf5"/><stop offset=".48" stop-color="#008ad1"/><stop offset="1" stop-color="#003b8f"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#75d34b"/><stop offset="1" stop-color="#159447"/></linearGradient>
+    <linearGradient id="lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef168"/><stop offset="1" stop-color="#a9b900"/></linearGradient>
+  </defs>
+  <g transform="translate(0 0)">
+    <path d="M34 72C19 49 24 13 49 7c27-6 73 18 76 53 2 22-14 40-36 44-22 4-43-9-55-32Z" fill="url(#blue)"/>
+    <path d="M76 93c5-26 34-47 60-37 26 10 30 47 12 74-15 23-42 22-60 5-13-12-17-26-12-42Z" fill="url(#lime)" opacity=".92"/>
+    <path d="M27 67c25-13 65-9 79 15 13 23-4 53-35 57-31 4-59-17-62-42-2-14 5-24 18-30Z" fill="url(#green)" opacity=".92"/>
+    <path d="M90 46l7 7-7 7-7-7 7-7Zm-45 48c8-13 17-16 24-8 5-9 14-12 21-5 6-7 15-5 21 4 8-5 16 0 22 9l-11 10c-5-8-9-9-13-2l-10-5c-4-9-8-9-12 0l-11 5c-4-8-8-7-13 2L45 94Zm20 19c17-7 34-7 51 0l-4 12c-15-5-29-5-43 0l-4-12Z" fill="#fff"/>
+  </g>
+  <text x="175" y="118" font-family="Arial, Helvetica, sans-serif" font-size="116" font-weight="500" letter-spacing="-8" fill="#26377f">kpn</text>
+</svg>

@@ -90,9 +90,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
-    if (!widget.package.isPriceAvailable) {
+    if (!widget.package.canPurchase) {
       setState(() {
-        _error = 'This package does not currently have an approved B2B price.';
+        _error = 'This package is not available for mobile checkout.';
       });
       return;
     }

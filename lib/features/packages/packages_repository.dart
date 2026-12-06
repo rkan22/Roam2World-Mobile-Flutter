@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
 import '../../core/cache/timed_cache.dart';
+import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
 
 class PackagesRepository {
@@ -13,6 +14,7 @@ class PackagesRepository {
   static final ValueNotifier<int> catalogRevision = ValueNotifier<int>(0);
   final ApiClient _apiClient;
   bool lastFetchUsedStale = false;
+  bool lastFetchIncomplete = false;
 
   Future<PackageCatalog> fetchPackages({
     String? search,
@@ -22,17 +24,23 @@ class PackagesRepository {
     bool forceRefresh = false,
   }) async {
     lastFetchUsedStale = false;
+    lastFetchIncomplete = false;
+    final profile = await TokenStorage().readProfile();
+    final role = profile?['role']?.toString() ?? '';
+    final account = profile?['id'] ?? profile?['user_id'] ?? profile?['email'];
     final normalizedSearch = search?.trim() ?? '';
     final normalizedDestination = destination?.trim() ?? '';
     final normalizedType = packageType?.trim() ?? '';
     final cacheKey = [
+      role,
+      account?.toString() ?? '',
       normalizedSearch.toLowerCase(),
       normalizedDestination.toLowerCase(),
       normalizedType.toLowerCase(),
       limit.toString(),
     ].join('|');
 
-    final cache = _caches.putIfAbsent(
+    final cache = account == null ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)) : _caches.putIfAbsent(
       cacheKey,
       () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
     );
@@ -49,6 +57,7 @@ class PackagesRepository {
       var hasMore = true;
       var pageCount = 0;
 
+      final partnerCatalogsFuture = _fetchPartnerCatalogs(role);
       final externalCatalogsFuture = Future.wait<PackageCatalog>([
         _fetchWorldmoveCatalog(),
         _fetchManualCatalog(),
@@ -86,7 +95,7 @@ class PackagesRepository {
           }
           final dedupeKey = package.id.isEmpty
               ? '${package.provider}|${package.name}|${package.destination}|${package.price}'
-              : '${package.provider}|${package.id}';
+              : _key(package);
           if (seenIds.add(dedupeKey)) {
             packages.add(package);
           }
@@ -99,13 +108,23 @@ class PackagesRepository {
         pageCount++;
       }
 
+      final partnerCatalogs = await partnerCatalogsFuture;
       final externalCatalogs = await externalCatalogsFuture;
+      // Prefer account-priced partner DTOs over legacy curated rows.
+      for (final catalog in partnerCatalogs) {
+        for (final package in catalog.packages) {
+          if (!_providerPackageAllowed(package)) continue;
+          packages.removeWhere((item) => _key(item) == _key(package));
+          seenIds.add(_key(package));
+          packages.add(package);
+        }
+      }
       for (final catalog in externalCatalogs) {
         for (final package in catalog.packages) {
           if (_isHiddenProvider(package) || !_providerPackageAllowed(package)) {
             continue;
           }
-          final key = '${package.provider}|${package.id}';
+          final key = _key(package);
           if (seenIds.add(key)) externalPackages.add(package);
         }
       }
@@ -154,7 +173,7 @@ class PackagesRepository {
           });
 
       final catalog = PackageCatalog(packages: filtered, hasMore: hasMore);
-      cache.set(catalog);
+      if (!lastFetchIncomplete) cache.set(catalog);
       return catalog;
     } catch (_) {
       final stale = cache.staleValue;
@@ -178,7 +197,7 @@ class PackagesRepository {
     try {
       return await _apiClient.get<PackageCatalog>(
         ApiEndpoints.mobileWorldmovePackages,
-        queryParameters: const {'scope': 'all'},
+        queryParameters: const {'scope': 'all', 'daily_topup_preview': '1', 'turkey_premium_preview': '1'},
         parser: PackageCatalog.fromWorldmoveResponse,
       );
     } catch (_) {
@@ -228,6 +247,7 @@ class PackagesRepository {
                   'country': package.destination,
                   'region': package.destinationKey,
                   'currency': package.currency,
+                  'sim_type': package.packageType,
                 },
               )
               .toList(),
@@ -259,12 +279,12 @@ class PackagesRepository {
         },
       );
       final pricedById = <String, MobilePackage>{
-        for (final item in pricedBatch) item.id: item,
+        for (final item in pricedBatch) _key(item): item,
       };
       // Keep unpriced packages visible, but zero their customer price so the
       // UI renders Contact Admin instead of leaking provider cost.
       return batch
-          .map((item) => pricedById[item.id] ?? item.withPrice(0))
+          .map((item) => pricedById[_key(item)] ?? item.withPrice(0))
           .toList(growable: false);
     } catch (_) {
       return batch.map((item) => item.withPrice(0)).toList(growable: false);
@@ -290,6 +310,38 @@ class PackagesRepository {
       } catch (_) {}
     }
     return const PackageCatalog(packages: [], hasMore: false);
+  }
+
+  String _key(MobilePackage package) =>
+      '${package.provider}|${package.id}|${package.packageType}';
+
+  Future<List<PackageCatalog>> _fetchPartnerCatalogs(String role) async {
+    if (role != 'reseller' && role != 'dealer') return const [];
+    return Future.wait([
+      _fetchPartner('/api/v1/tsim/combined-catalog/', 'tsim', 'Pluscell'),
+      _fetchPartner('/api/v1/tsim/physical-ota-catalog/', 'tsim', 'Pluscell',
+          physicalOta: true),
+      _fetchPartner('/api/v1/activationsim/sales/packages/', 'activationsim', 'Llamaya'),
+      _fetchPartner('/api/v1/activationsim/sales/movistar/catalog-preview/',
+          'activationsim', 'Movistar', movistar: true),
+      _fetchPartner(role == 'dealer'
+          ? '/api/v1/cxtravel/dealer-catalog-preview/'
+          : '/api/v1/cxtravel/reseller-pricing-catalog/',
+          'cxtravel', 'Travel plans', cxtravel: true),
+    ]);
+  }
+
+  Future<PackageCatalog> _fetchPartner(String path, String provider, String label,
+      {bool physicalOta = false, bool movistar = false, bool cxtravel = false}) async {
+    try {
+      return await _apiClient.get<PackageCatalog>(path,
+        parser: (response) => PackageCatalog.fromPartnerResponse(response,
+          provider: provider, displayProvider: label,
+          physicalOta: physicalOta, movistar: movistar, cxtravel: cxtravel));
+    } catch (_) {
+      lastFetchIncomplete = true;
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
   }
 
   bool _isTgtProvider(MobilePackage package) {
