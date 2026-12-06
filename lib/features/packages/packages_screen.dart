@@ -631,7 +631,7 @@ class _OperatorPlanCard extends StatelessWidget {
             )),
             child: Row(children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: _CatalogOperatorLogo(operator: operator))),
+                child: _CatalogOperatorLogo(operator: operator, onHeader: true))),
               const SizedBox(width: 8),
               Flexible(child: Text(operator, maxLines: 2, overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,
@@ -709,11 +709,11 @@ class _OperatorPlanCard extends StatelessWidget {
             SizedBox(height: 32, child: Row(children: [
               if (countries.isEmpty)
                 Text('See details', style: theme.textTheme.bodySmall),
-              for (final c in countries.take(5)) ...[
+              for (final c in countries.take(4)) ...[
                 _CatalogFlag(code: c.code, region: ''), const SizedBox(width: 5),
               ],
-              if (countries.length > 5)
-                Text('+${countries.length - 5}', style: theme.textTheme.labelMedium),
+              if (countries.length > 4)
+                Text('+${countries.length - 4}', style: theme.textTheme.labelMedium),
             ])),
           ]),
         ),
@@ -837,8 +837,9 @@ class _CatalogFlag extends StatelessWidget {
 }
 
 class _CatalogOperatorLogo extends StatelessWidget {
-  const _CatalogOperatorLogo({required this.operator});
+  const _CatalogOperatorLogo({required this.operator, this.onHeader = false});
   final String operator;
+  final bool onHeader;
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
@@ -853,7 +854,7 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name == 'ee' || name == 'e.e' ? 'ee' : null;
     if (asset == null) return Text(operator, maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: onHeader ? Colors.white : null));
     return Container(
       height: 22,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
