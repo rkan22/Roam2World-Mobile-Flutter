@@ -6,6 +6,7 @@ import '../../core/routing/app_role.dart';
 import '../../core/storage/token_storage.dart';
 import '../esims/esim_history_repository.dart';
 import '../packages/package_catalog.dart';
+import '../checkout/tsim_ota_repository.dart';
 import 'order_history.dart';
 import 'order_result.dart';
 
@@ -125,6 +126,7 @@ class OrdersRepository {
     int? clientId,
     String? customerPaymentMethod,
     String? customerPaymentNote,
+    TsimOtaQuote? otaQuote,
   }) async {
     if (!package.canPurchase) {
       throw StateError('Package is not available for mobile checkout.');
@@ -146,7 +148,8 @@ class OrdersRepository {
     final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
     final dailyDays = package.worldmoveDailyDays;
     final tsim = package.provider.toLowerCase() == 'tsim';
-    if (tsim && (package.packageType != 'esim' || !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
+    final tsimPhysical = tsim && package.packageType == 'simcard';
+    if (tsim && (!const ['esim', 'simcard'].contains(package.packageType) || !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
       throw StateError('TSIM physical or unverified SKU is not enabled for this checkout.');
     }
     if ((worldmove || tsim) &&
@@ -157,6 +160,11 @@ class OrdersRepository {
     final normalizedSim = _normalizedSimIdentifier(package, simNumber ?? '');
     if (worldmovePhysical && !RegExp(r'^\d{20}$').hasMatch(normalizedSim)) {
       throw StateError('Enter the complete 20-digit SIM number.');
+    }
+    if (tsimPhysical && (otaQuote == null || otaQuote.clientId != clientId ||
+        otaQuote.sku != package.id || otaQuote.iccid != normalizedSim ||
+        package.currency != 'USD' || (otaQuote.amount - package.price).abs() >= .005)) {
+      throw StateError('A matching server financial quote is required. Refresh the catalog if the price changed.');
     }
     final key = _checkoutKey(
       package: package,
@@ -174,10 +182,12 @@ class OrdersRepository {
 
     try {
       final result = await _apiClient.post<MobileOrderResult>(
-        tsim ? '/api/v1/tsim/esim-checkout/' :
+        tsimPhysical ? '/api/v1/tsim/physical-ota-pay/' :
+            tsim ? '/api/v1/tsim/esim-checkout/' :
             worldmovePhysical ? ApiEndpoints.mobileWorldmoveTopup :
             worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
         data: tsim ? {
+          if (tsimPhysical) 'inventory_id': otaQuote!.inventoryId,
           'channel_dataplan_id': package.id,
           'client_id': clientId,
           'client_order_id': clientOrderId,
