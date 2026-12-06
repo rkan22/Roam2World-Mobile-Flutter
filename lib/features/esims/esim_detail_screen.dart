@@ -20,6 +20,7 @@ import 'provider_lifecycle_repository.dart';
 import 'provider_status_sheet.dart';
 import 'verified_usage.dart';
 import 'tsim_renewal_screen.dart';
+import 'airhub_renewal_screen.dart';
 import 'widgets/esim_display_helpers.dart';
 import '../packages/package_catalog.dart';
 import '../packages/packages_repository.dart';
@@ -783,15 +784,17 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     filled: false,
                   ),
                 ],
-                if (providerKey.contains('vodafone') ||
-                    providerKey.contains('airhub')) ...[
+                if (providerKey == 'airhub') ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
-                    onPressed: _renewing ? null : _renewWithBackendOptions,
+                    onPressed: _renewing ? null : () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => AirhubRenewalScreen(esim: _esim)));
+                      if (mounted) await _load();
+                    },
                     icon: Icons.autorenew_rounded,
-                    label: _renewing ? 'Renewing...' : 'Renew eSIM',
+                    label: 'Renew eSIM',
                     filled: true,
-                    loading: _renewing,
                   ),
                 ],
                 if (_esim.hasQr || _esim.activationCode.isNotEmpty) ...[
