@@ -122,6 +122,9 @@ class OrdersRepository {
     String? email,
     String? imei,
     String? simNumber,
+    int? clientId,
+    String? customerPaymentMethod,
+    String? customerPaymentNote,
   }) async {
     if (!package.canPurchase) {
       throw StateError('Package is not available for mobile checkout.');
@@ -138,6 +141,13 @@ class OrdersRepository {
       );
     }
 
+    final worldmoveEsim = package.provider.toLowerCase() == 'worldmove' &&
+        package.packageType.toLowerCase() == 'esim';
+    if (worldmoveEsim &&
+        (clientId == null || clientId <= 0 ||
+         !const ['cash', 'bank_transfer', 'credit_card'].contains(customerPaymentMethod))) {
+      throw StateError('Select a registered customer and payment method.');
+    }
     final normalizedSim = _normalizedSimIdentifier(package, simNumber ?? '');
     final key = _checkoutKey(
       package: package,
@@ -147,7 +157,7 @@ class OrdersRepository {
       email: email,
       imei: imei,
       simNumber: normalizedSim,
-    );
+    ) + '|$clientId|$customerPaymentMethod';
     final clientOrderId = _checkoutClientOrderIds.putIfAbsent(
       key,
       _newClientOrderId,
@@ -155,11 +165,18 @@ class OrdersRepository {
 
     try {
       final result = await _apiClient.post<MobileOrderResult>(
-        '/api/v1/mobile/b2b/checkout/',
+        worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
         data: {
-          'category': package.packageType.isNotEmpty
-              ? package.packageType
-              : package.destinationKey,
+          if (worldmoveEsim) ...{
+            'provider': 'worldmove',
+            'wmproductId': package.id,
+            'qty': 1,
+            'qrcodeType': 2,
+            'client_id': clientId,
+            'customer_payment_method': customerPaymentMethod,
+            'customer_payment_note': customerPaymentNote ?? '',
+          } else 'category': package.packageType.isNotEmpty
+              ? package.packageType : package.destinationKey,
           'package_id': package.id,
           'quantity': 1,
           'customer_first_name': firstName.trim(),
@@ -170,7 +187,17 @@ class OrdersRepository {
           'client_order_id': clientOrderId,
           if (normalizedSim.isNotEmpty) 'sim_iccid': normalizedSim,
         },
-        parser: (response) => MobileOrderResult.fromResponse(response),
+        parser: (response) {
+          final result = MobileOrderResult.fromResponse(response);
+          if (worldmoveEsim) {
+            final body = response as Map;
+            if (body['success'] != true || result.orderId.isEmpty ||
+                body['manual_review_required'] == true || body['do_not_retry'] == true) {
+              throw StateError('Order outcome requires review. Check Orders before retrying.');
+            }
+          }
+          return result;
+        },
       );
       _checkoutClientOrderIds.remove(key);
       return result;
@@ -189,6 +216,7 @@ class OrdersRepository {
     String? simNumber,
   }) {
     return [
+      package.provider,
       package.id,
       package.packageType,
       firstName.trim().toLowerCase(),
