@@ -36,8 +36,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   CustomerDirectoryItem? _customer;
   String? _paymentMethod;
   bool _outcomeUncertain = false;
-  bool get _worldmoveEsim => widget.package.provider.toLowerCase() == 'worldmove' &&
-      widget.package.packageType.toLowerCase() == 'esim';
+  bool get _worldmoveCheckout => widget.package.provider.toLowerCase() == 'worldmove';
 
   int _currentStep = 0;
   bool _accepted = false;
@@ -48,7 +47,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _walletFuture = _walletRepository.fetchSmartWalletStatus();
-    if (_worldmoveEsim) _customersFuture = CustomersRepository().fetchCustomers();
+    if (_worldmoveCheckout) _customersFuture = CustomersRepository().fetchCustomers();
   }
 
   @override
@@ -85,7 +84,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
-      if (_worldmoveEsim && (_customer == null || _paymentMethod == null)) return;
+      if (_worldmoveCheckout && (_customer == null || _paymentMethod == null)) return;
+      if (widget.package.worldmoveDailyDays != null && !widget.package.canPurchase) return;
       setState(() {
         _currentStep = 2;
         _error = null;
@@ -136,7 +136,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
       _walletRepository.invalidateCache();
-      if (_worldmoveEsim) {
+      if (_worldmoveCheckout) {
         // The web endpoint does not return an authoritative final charge or
         // promise immediate QR delivery. Use persisted order history instead.
         context.go('/orders');
@@ -145,16 +145,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     } on ApiException catch (error) {
       if (mounted) setState(() {
-        _outcomeUncertain = _worldmoveEsim;
-        _error = _worldmoveEsim
+        _outcomeUncertain = _worldmoveCheckout;
+        _error = _worldmoveCheckout
             ? '${error.message} Check Orders before starting another purchase.'
             : error.message;
       });
     } catch (_) {
       if (mounted) {
         setState(() {
-          _outcomeUncertain = _worldmoveEsim;
-          _error = _worldmoveEsim
+          _outcomeUncertain = _worldmoveCheckout;
+          _error = _worldmoveCheckout
               ? 'Order outcome is unconfirmed. Check Orders before retrying.'
               : 'The B2B order could not be completed. Please try again.';
         });
@@ -289,7 +289,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           'These details will be attached to the B2B order.',
                       child: Column(
                         children: [
-                          if (_worldmoveEsim) ...[
+                          if (_worldmoveCheckout) ...[
                             _registeredCustomerFields(),
                           ] else ...[
                           Row(
