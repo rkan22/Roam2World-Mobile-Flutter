@@ -54,15 +54,15 @@ class MasOrangeOffer {
         amount != null && amount.isFinite && amount > 0 &&
         pricing?['currency']?.toString().toUpperCase() == 'EUR';
     return MobilePackage.fromJson({
-      'id': 'masorange-preview-$type-${gb}gb-30d',
+      'id': sku,
       'provider': 'tiekom', 'display_brand': 'MasOrange', 'operator_id': 'tiekom',
       'name': 'MasOrange $gb GB 30 Days', 'destination_key': 'europe',
       'destination': 'Europe', 'data_gb': gb, 'validity_days': 30,
       'package_type': type, 'currency': 'EUR',
       'supported_countries': gb == 50 ? ukCountries : euCountries,
       'price': visible ? amount : 0, 'is_price_visible': visible,
-      'purchase_enabled': false, 'checkout_enabled': false,
-      'is_available': false, 'stock': false, 'sales_status': 'out_of_stock',
+      'purchase_enabled': visible && type == 'esim' && gb != 50 && pricing?['is_available'] == true,
+      'is_available': visible && type == 'esim' && gb != 50 && pricing?['is_available'] == true,
     });
   }
 }
