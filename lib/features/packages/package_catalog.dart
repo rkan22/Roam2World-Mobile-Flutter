@@ -127,6 +127,8 @@ class MobilePackage {
     required this.countryCode,
     required this.isFeatured,
     this.isPriceVisible = true,
+    this.purchaseEnabled = true,
+    this.publicOperatorKey = '',
     this.badgeLabel,
     this.description = '',
     this.supportedCountries = const [],
@@ -151,6 +153,8 @@ class MobilePackage {
   final double price;
   final bool isFeatured;
   final bool isPriceVisible;
+  final bool purchaseEnabled;
+  final String publicOperatorKey;
   final String? badgeLabel;
   final List<PackageCountry> supportedCountries;
 
@@ -231,6 +235,8 @@ class MobilePackage {
               'id',
               'package_id',
               'planCode',
+              'channel_dataplan_id',
+              'sku',
               'productCode',
               'product_code',
               'code',
@@ -241,8 +247,10 @@ class MobilePackage {
       displayProvider: _display(json, identity, wmCode),
       destination: destination,
       destinationKey: destinationKey,
-      dataLabel: data == null
-          ? (json['unlimited'] == true ? 'Unlimited' : 'Data')
+      dataLabel: json['data_unlimited'] == true || json['unlimited'] == true
+          ? 'Unlimited'
+          : data == null
+          ? 'Data'
           : '${_clean(data)} ${_text(json, ['data_unit']).isNotEmpty ? _text(json, ['data_unit']) : 'GB'}',
       validityLabel: validity == null
           ? 'Flexible'
@@ -254,6 +262,11 @@ class MobilePackage {
       packageType: _type(json, identity, provider),
       countryCode: countryCode,
       isFeatured: json['is_featured'] == true || json['isFeatured'] == true,
+      purchaseEnabled: json['purchase_enabled'] != false &&
+          json['checkout_enabled'] != false && json['is_available'] != false &&
+          json['stock'] != false && json['catalogPreview'] != true &&
+          !const ['hidden', 'out_of_stock', 'coming_soon'].contains(json['sales_status']),
+      publicOperatorKey: _text(json, ['operator_id', 'operatorId']),
       isPriceVisible:
           json['is_price_visible'] == true ||
           json['isPriceVisible'] == true ||
@@ -310,6 +323,8 @@ class MobilePackage {
     countryCode: countryCode,
     isFeatured: isFeatured,
     isPriceVisible: value > 0,
+    purchaseEnabled: purchaseEnabled,
+    publicOperatorKey: publicOperatorKey,
     badgeLabel: badgeLabel,
     description: description,
     supportedCountries: supportedCountries,
@@ -317,7 +332,10 @@ class MobilePackage {
     voiceSmsLabel: voiceSmsLabel,
   );
 
+  bool get canPurchase => isPriceAvailable && purchaseEnabled;
+
   String get operatorKey {
+    if (publicOperatorKey.isNotEmpty) return publicOperatorKey.toLowerCase();
     final p = provider.toLowerCase(),
         label = displayProvider.toLowerCase(),
         code = id.toUpperCase();
@@ -420,6 +438,7 @@ class MobilePackage {
       return 'Worldmove';
     }
     final value = _text(j, [
+      'display_brand',
       'display_provider',
       'provider_label',
       'operator_name',
