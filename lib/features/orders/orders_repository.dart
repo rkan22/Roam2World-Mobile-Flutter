@@ -145,7 +145,11 @@ class OrdersRepository {
     final worldmoveEsim = worldmove && package.packageType.toLowerCase() == 'esim';
     final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
     final dailyDays = package.worldmoveDailyDays;
-    if (worldmove &&
+    final tsim = package.provider.toLowerCase() == 'tsim';
+    if (tsim && (package.packageType != 'esim' || !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
+      throw StateError('TSIM physical or unverified SKU is not enabled for this checkout.');
+    }
+    if ((worldmove || tsim) &&
         (clientId == null || clientId <= 0 ||
          !const ['cash', 'bank_transfer', 'credit_card'].contains(customerPaymentMethod))) {
       throw StateError('Select a registered customer and payment method.');
@@ -170,9 +174,16 @@ class OrdersRepository {
 
     try {
       final result = await _apiClient.post<MobileOrderResult>(
-        worldmovePhysical ? ApiEndpoints.mobileWorldmoveTopup :
+        tsim ? '/api/v1/tsim/esim-checkout/' :
+            worldmovePhysical ? ApiEndpoints.mobileWorldmoveTopup :
             worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
-        data: {
+        data: tsim ? {
+          'channel_dataplan_id': package.id,
+          'client_id': clientId,
+          'client_order_id': clientOrderId,
+          'customer_payment_method': customerPaymentMethod,
+          'customer_payment_note': customerPaymentNote ?? '',
+        } : {
           if (worldmove) ...{
             'provider': 'worldmove',
             'wmproductId': package.id,
@@ -197,6 +208,17 @@ class OrdersRepository {
           if (normalizedSim.isNotEmpty) 'sim_iccid': normalizedSim,
         },
         parser: (response) {
+          if (tsim) {
+            final body = response as Map;
+            final id = body['financial_order_id'];
+            if (body['success'] != true || (int.tryParse('$id') ?? 0) <= 0 || body['do_not_retry'] == true) {
+              throw StateError('TSIM order outcome requires review. Check Orders before retrying.');
+            }
+            return MobileOrderResult.fromResponse({
+              'order_id': id, 'order_status': 'processing',
+              'package_name': package.name,
+            });
+          }
           final result = MobileOrderResult.fromResponse(response);
           if (worldmove) {
             final body = response as Map;
