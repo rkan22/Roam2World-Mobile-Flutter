@@ -16,6 +16,7 @@ class PackagesRepository {
   final ApiClient _apiClient;
   bool lastFetchUsedStale = false;
   bool lastFetchIncomplete = false;
+  bool lastPricingIncomplete = false;
 
   Future<PackageCatalog> fetchPackages({
     String? search,
@@ -26,6 +27,7 @@ class PackagesRepository {
   }) async {
     lastFetchUsedStale = false;
     lastFetchIncomplete = false;
+    lastPricingIncomplete = false;
     final profile = await TokenStorage().readProfile();
     final role = profile?['role']?.toString() ?? '';
     final account = profile?['id'] ?? profile?['user_id'] ?? profile?['email'];
@@ -174,7 +176,7 @@ class PackagesRepository {
           });
 
       final catalog = PackageCatalog(packages: filtered, hasMore: hasMore);
-      if (!lastFetchIncomplete) cache.set(catalog);
+      if (!lastFetchIncomplete && !lastPricingIncomplete) cache.set(catalog);
       return catalog;
     } catch (_) {
       final stale = cache.staleValue;
@@ -256,7 +258,9 @@ class PackagesRepository {
         parser: (response) {
           final root = Map<String, dynamic>.from(response as Map);
           final rows = root['data'];
-          if (rows is! List) return const [];
+          if (rows is! List || rows.length != batch.length) {
+            throw const FormatException('Incomplete central pricing response');
+          }
           final priced = <MobilePackage>[];
           for (
             var index = 0;
@@ -264,17 +268,28 @@ class PackagesRepository {
             index++
           ) {
             final row = rows[index];
-            if (row is! Map) continue;
-            final pricing = row['pricing'];
-            if (pricing is! Map || pricing['is_price_visible'] != true) {
+            final item = batch[index];
+            if (row is! Map ||
+                row['package_id']?.toString() != item.id ||
+                row['provider']?.toString() != item.provider ||
+                row['sim_type']?.toString() != item.packageType) {
+              lastPricingIncomplete = true;
               continue;
             }
-            final rawPrice =
-                pricing['charge_amount'] ??
-                pricing['after_admin'] ??
-                pricing['final_customer_price'];
-            final price = double.tryParse('$rawPrice');
-            if (price != null) priced.add(batch[index].withPrice(price));
+            final pricing = row['pricing'];
+            if (pricing is! Map || pricing['is_price_visible'] is! bool) {
+              lastPricingIncomplete = true;
+              continue;
+            }
+            if (pricing['is_price_visible'] != true) continue;
+            final price = double.tryParse('${pricing['charge_amount']}');
+            final currency = pricing['currency']?.toString().trim().toUpperCase();
+            if (price == null || !price.isFinite || price <= 0 ||
+                currency != item.currency.toUpperCase()) {
+              lastPricingIncomplete = true;
+              continue;
+            }
+            priced.add(item.withPrice(price));
           }
           return priced;
         },
@@ -288,6 +303,7 @@ class PackagesRepository {
           .map((item) => pricedById[_key(item)] ?? item.withPrice(0))
           .toList(growable: false);
     } catch (_) {
+      lastPricingIncomplete = true;
       return batch.map((item) => item.withPrice(0)).toList(growable: false);
     }
   }
