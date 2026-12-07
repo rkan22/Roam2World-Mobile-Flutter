@@ -398,23 +398,20 @@ class _EsimCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Stack(children: [
-            Positioned(left: 0, top: 0, bottom: 0, width: 52,
+            Positioned(left: 0, top: 0, bottom: 0, width: 66,
               child: ClipPath(clipper: const _SimWaveClipper(),
                 child: Container(decoration: const BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
                     colors: [Color(0xFF60DBFF), Color(0xFF03A9F4), Color(0xFF006AA9)])),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Image.asset('assets/images/dashboard/buy_esim.png',
-                      width: 32, height: 32,
-                      errorBuilder: (_, _, _) => const Icon(Icons.memory_rounded,
-                        color: Colors.white, size: 30)),
-                    const Text('eSIM', style: TextStyle(color: Colors.white,
-                      fontWeight: FontWeight.w800, fontSize: 11)),
-                  ]),
+                  child: Align(
+                    alignment: const Alignment(-.18, 0),
+                    child: _EsimOperatorLogo(packageName: esim.packageName,
+                      provider: esim.provider),
+                  ),
                 ),
               )),
             Padding(
-              padding: const EdgeInsets.fromLTRB(55, 8, 8, 8),
+              padding: const EdgeInsets.fromLTRB(70, 8, 8, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -557,4 +554,55 @@ class _SquareIconButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _EsimOperatorLogo extends StatelessWidget {
+  const _EsimOperatorLogo({required this.packageName, required this.provider});
+  final String packageName;
+  final String provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = '$packageName $provider'.toLowerCase();
+    final brand = name.contains('masorange') || name.contains('tiekom')
+        ? ('MasOrange', 'masorange')
+        : name.contains('llamaya') || name.contains('lyca')
+        ? ('Llamaya', 'llamaya')
+        : name.contains('ctexcel') ? ('CTExcel', 'ctexcel')
+        : name.contains('movistar') ? ('Movistar', 'movistar')
+        : name.contains('vodafone') ? ('Vodafone', 'vodafone')
+        : name.contains('kpn') ? ('KPN', 'kpn')
+        : name.contains('telekom') || name.contains('t.t turkey')
+        ? ('Türk Telekom', 'turktelekom')
+        : name.contains('pluscell') || name.contains('balcell')
+        ? ('Pluscell', 'pluscell')
+        : name.contains('orange') ? ('Orange', 'orange')
+        : ('', '');
+    final label = brand.$1;
+    final asset = brand.$2;
+    if (asset.isEmpty) {
+      return const Icon(Icons.language_rounded, color: Colors.white, size: 26);
+    }
+    return SizedBox(
+      width: 49,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          height: 36,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: Colors.white,
+            borderRadius: BorderRadius.circular(8)),
+          child: SvgPicture.asset('assets/branding/operator_$asset.svg',
+            fit: BoxFit.contain, semanticsLabel: label,
+            errorBuilder: (_, _, _) => Center(child: Text(label,
+              maxLines: 2, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800,
+                color: Color(0xFF073254))))),
+        ),
+        const SizedBox(height: 4),
+        Text(label, maxLines: 2, textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 9,
+            fontWeight: FontWeight.w800)),
+      ]),
+    );
+  }
 }
