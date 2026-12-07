@@ -160,9 +160,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _exportCsv() async {
     final orders = _orders.where(_inPeriod).toList();
     final rows = <List<Object?>>[
-      ['Order', 'Date', 'Package', 'Operator', 'Payment method', 'Status', 'Amount', 'Currency'],
+      ['Order', 'Date', 'Package', 'Operator', 'Payment method', 'Status', 'Amount', 'Currency', 'Currency verification'],
       for (final order in orders)
-        [order.orderNumber, order.createdAt?.toIso8601String(), order.packageName, _operator(order), _payment(order), order.status, order.amount, order.currency],
+        [order.orderNumber, order.createdAt?.toIso8601String(), order.packageName, _operator(order), _payment(order), order.status, order.hasVerifiedAmount ? order.amount : null, order.currency, order.currencyStatus],
     ];
     await _shareReport('roam2world-order-report.csv', 'text/csv', () async => ReportExports.csv(rows));
   }
@@ -189,8 +189,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final packages = <String, int>{};
     for (final order in completed) {
       final currency = order.currency.trim().toUpperCase();
-      sales.update(currency, (sum) => sum + order.amount, ifAbsent: () => order.amount);
-      counts.update(currency, (n) => n + 1, ifAbsent: () => 1);
+      if (order.hasVerifiedAmount) {
+        sales.update(currency, (sum) => sum + order.amount, ifAbsent: () => order.amount);
+        counts.update(currency, (n) => n + 1, ifAbsent: () => 1);
+      }
       operators.update(_operator(order), (n) => n + 1, ifAbsent: () => 1);
       payments.update(_payment(order), (n) => n + 1, ifAbsent: () => 1);
       packages.update(order.packageName, (n) => n + 1, ifAbsent: () => 1);
@@ -212,7 +214,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final before = txn.balanceBefore;
         final after = txn.balanceAfter;
         final currency = txn.currency.trim().toUpperCase();
-        if (before == null || after == null || !before.isFinite || !after.isFinite || currency.isEmpty) {
+        if (before == null || after == null || !before.isFinite || !after.isFinite || !const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency)) {
           valid = false;
           break;
         }
@@ -238,7 +240,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         'Completed orders: ${completed.length}',
         for (final currency in sales.keys)
           '$currency | Completed sales: ${sales[currency]!.toStringAsFixed(2)} | Average: ${(sales[currency]! / counts[currency]!).toStringAsFixed(2)}',
-        'Amounts grouped by source currency; no currency conversion.',
+        'Unverified completed orders excluded: ${completed.where((o) => !o.hasVerifiedAmount).length}',
+        'Verified amounts only, grouped by source currency; no currency conversion.',
       ],
       sections: {
         'Operators (top 20 by completed orders)': ranked(operators),
@@ -247,7 +250,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         'Wallet movements (separate from sales)': walletLines,
         'Recent orders (up to 20)': [
           for (final order in all.take(20))
-            '${order.orderNumber} | ${order.packageName} | ${order.status} | ${order.currency} ${order.amount.toStringAsFixed(2)}',
+            '${order.orderNumber} | ${order.packageName} | ${order.status} | ${order.formattedAmount}',
           if (all.isEmpty) 'No orders in this period.',
         ],
       },
@@ -277,12 +280,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for (final txn in rows) {
       if (txn.balanceBefore == null || txn.balanceAfter == null ||
           !txn.balanceBefore!.isFinite || !txn.balanceAfter!.isFinite ||
-          txn.currency.trim().isEmpty) {
+          !const ['USD', 'EUR', 'TRY', 'GBP'].contains(txn.currency.trim().toUpperCase())) {
         return const Text('Wallet movement direction unavailable; wallet totals hidden.');
       }
       final delta = txn.balanceAfter! - txn.balanceBefore!;
       final map = delta >= 0 ? credits : debits;
-      map.update(txn.currency, (sum) => sum + delta.abs(), ifAbsent: () => delta.abs());
+      map.update(txn.currency.trim().toUpperCase(), (sum) => sum + delta.abs(), ifAbsent: () => delta.abs());
     }
     final currencies = {...credits.keys, ...debits.keys};
     return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -423,6 +426,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final fx = CurrencyController.instance;
     final converted = <double>[];
     for (final order in completed) {
+      if (!order.hasVerifiedAmount) continue;
       final amount = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
       if (amount != null) converted.add(amount);
     }
@@ -440,18 +444,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // Keep the original currency for historical chart amounts; only
     // aggregate homogeneous source-currency records.
     final homogeneous = completed.every((order) =>
-        order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
+        order.hasVerifiedAmount && order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
     final trendEnd = _period == -1 ? _customRange!.end : DateTime.now();
     final daily = homogeneous ? _dailyRevenue(completed, trendEnd) : <_DailyRevenue>[];
     final packages = homogeneous ? _topPackages(completed) : <_PackagePerformance>[];
 
     return [
-      _ReportSummary(
-        currency: data.currency,
-        monthlySales: data.monthlySales,
-        todaySales: data.todaySales,
-        completedOrders: completed.length,
-      ),
+      if (!completeCoverage) const Text('Some order amounts cannot be verified or converted. Period totals are hidden.'),
       const SizedBox(height: B2BSpacing.lg),
       ReportsKpiLayout(
         children: [
@@ -461,8 +460,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             icon: Icons.show_chart_rounded,
           ),
           B2BMetricCard(
-            label: 'Today sales (live)',
-            value: fx.format(data.todaySales, fromCurrency: data.currency),
+            label: 'Verified completed orders',
+            value: '${completed.where((order) => order.hasVerifiedAmount).length}',
             icon: Icons.today_rounded,
           ),
           B2BMetricCard(
