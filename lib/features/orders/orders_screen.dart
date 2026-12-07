@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
@@ -130,12 +131,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
-              B2BSpacing.md,
-              B2BSpacing.lg,
-              B2BSpacing.xxl,
-            ),
+            padding: WorkspaceLayout.pagePadding(context),
             children: [
               _OrdersHeader(onRefresh: _load),
               const SizedBox(height: B2BSpacing.lg),
