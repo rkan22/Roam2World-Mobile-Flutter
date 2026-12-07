@@ -54,7 +54,7 @@ class _CatalogControlsScreenState extends State<CatalogControlsScreen> {
         role == 'reseller' ? _own : _effective, parser: parseRules);
       final names = <String, String>{};
       try {
-        final catalog = await _repository.fetchPackages(forceRefresh: true);
+        final catalog = await _repository.fetchPackages(forceRefresh: true, forCatalogControls: true);
         for (final plan in catalog.packages) {
           if (plan.id.isNotEmpty) names[plan.id] = '${plan.name} · ${plan.displayProvider}';
         }
