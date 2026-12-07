@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
@@ -119,12 +120,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
-              B2BSpacing.md,
-              B2BSpacing.lg,
-              96,
-            ),
+            padding: WorkspaceLayout.pagePadding(context, bottom: 96),
             children: [
               _Header(onBack: _handleBack, onRefresh: _load),
               const SizedBox(height: B2BSpacing.lg),
@@ -185,14 +181,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   ],
                 ),
                 const SizedBox(height: B2BSpacing.sm),
-                for (final customer in visible) ...[
-                  _CustomerCard(
-                    customer: customer,
-                    onView: () => _showCustomer(customer),
-                    onOrder: () => context.go('/packages'),
-                  ),
-                  const SizedBox(height: B2BSpacing.sm),
-                ],
+                WorkspaceCards(children: [
+                  for (final customer in visible)
+                    _CustomerCard(
+                      customer: customer,
+                      onView: () => _showCustomer(customer),
+                      onOrder: () => context.go('/packages'),
+                    ),
+                ]),
               ],
               if (!_loading && _error == null && (_page > 1 || _directory?.hasNext == true))
                 Row(
