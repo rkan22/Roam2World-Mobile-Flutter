@@ -9,7 +9,7 @@ void main() {
       '/admin/governance', '/admin/routing', '/admin/provider-health',
       '/admin/provider-retry', '/admin/provider-callbacks',
       '/admin/manual-fulfillment', '/admin/whatsapp',
-      '/pricing/rules', '/dealers', '/dealers/pricing', '/notifications/rules',
+      '/catalog-controls', '/pricing/rules', '/dealers', '/dealers/pricing', '/notifications/rules',
     ]) {
       expect(canAccessMobileRoute(AppRole.dealer, path), isFalse, reason: path);
     }
@@ -21,7 +21,7 @@ void main() {
       '/orders', '/orders/detail', '/customers', '/esims',
       '/esims/tgt-bulk', '/sim-inventory', '/sim-management',
       '/sim-converter', '/sim-cards', '/wallet', '/finance',
-      '/monthly-statements', '/catalog-controls', '/pricing/customer',
+      '/monthly-statements', '/pricing/customer',
       '/provider-tools/usage', '/provider-tools/renew', '/profile', '/reports',
     ]) {
       expect(canAccessMobileRoute(AppRole.dealer, path), isTrue, reason: path);
@@ -29,6 +29,7 @@ void main() {
   });
 
   test('reseller cannot enter central admin pricing but keeps dealer tools', () {
+    expect(canAccessMobileRoute(AppRole.reseller, '/catalog-controls'), isFalse);
     expect(canAccessMobileRoute(AppRole.reseller, '/pricing/rules'), isFalse);
     expect(canAccessMobileRoute(AppRole.reseller, '/admin/commercial'), isFalse);
     expect(canAccessMobileRoute(AppRole.reseller, '/dealers'), isTrue);
@@ -36,6 +37,7 @@ void main() {
   });
 
   test('admin keeps admin tools and partner-only statements remain restricted', () {
+    expect(canAccessMobileRoute(AppRole.admin, '/catalog-controls'), isTrue);
     expect(canAccessMobileRoute(AppRole.admin, '/pricing/rules'), isTrue);
     expect(canAccessMobileRoute(AppRole.admin, '/admin/governance'), isTrue);
     expect(canAccessMobileRoute(AppRole.admin, '/monthly-statements'), isFalse);
