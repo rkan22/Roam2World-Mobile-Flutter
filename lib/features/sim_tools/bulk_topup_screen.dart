@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
@@ -16,6 +17,8 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
   String _operator = 'kpn_daily';
   String? _sku, _batch, _scope, _pending, _error;
   String _payment = 'cash';
+  String? _pendingToken;
+  int? _pendingCount;
   bool _busy = true;
   Map<String, dynamic>? _preview, _result;
   List<Map<String, String>>? _items;
@@ -104,7 +107,31 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       }
       final scope = 'bulk_topup_$id';
       final pending = await _storage.readPendingActivation(scope);
-      if (mounted) setState(() { _scope = scope; _pending = pending; });
+      String? batch = pending;
+      String? token;
+      int? count;
+      if (pending != null) {
+        try {
+          final record = jsonDecode(pending);
+          if (record is Map && record['batch'] is String &&
+              record['token'] is String && record['count'] is int) {
+            batch = record['batch'] as String;
+            token = record['token'] as String;
+            count = record['count'] as int;
+          }
+        } catch (_) {
+          // Legacy reference has no signed row manifest: keep locked.
+        }
+      }
+      if (mounted) setState(() {
+        _scope = scope;
+        _pending = batch;
+        _pendingToken = token;
+        _pendingCount = count;
+      });
+      if (mounted && token != null) {
+        await _checkPending(allowBusy: true);
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Account or pending batch could not be verified.');
     } finally {
@@ -189,19 +216,63 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
         if (mounted) setState(() => _pending = previous);
         return;
       }
-      await _storage.savePendingActivation(scope, batch);
+      final token = p['daily_quote_token'] as String;
+      await _storage.savePendingActivation(scope, jsonEncode({
+        'batch': batch, 'token': token, 'count': items.length,
+      }));
       if (!mounted) return;
-      setState(() => _pending = batch);
+      setState(() {
+        _pending = batch;
+        _pendingToken = token;
+        _pendingCount = items.length;
+      });
       final result = await _api.post<Map<String,dynamic>>(_endpoint, data: {
         'validate_only': false, 'batch_id': batch, 'items': items,
         'customer_payment_method': _payment, 'daily_quote_token': p['daily_quote_token'],
       }, parser: _map);
       if (mounted) setState(() => _result = result);
-      // Keep reference until authoritative reconciliation is available.
+      if (mounted) await _checkPending(allowBusy: true);
     } catch (_) {
       if (mounted) setState(() => _error = 'Outcome unconfirmed. Check Orders; do not resubmit.');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _checkPending({bool allowBusy = false}) async {
+    final batch = _pending;
+    final token = _pendingToken;
+    final count = _pendingCount;
+    final scope = _scope;
+    if ((!allowBusy && _busy) || batch == null || token == null ||
+        count == null || count < 1 || count > 100 || scope == null) return;
+    if (!allowBusy) setState(() => _busy = true);
+    try {
+      final status = await _api.post<Map<String, dynamic>>(
+        '/api/v1/mobile/worldmove/daily-bulk-status/',
+        data: {'batch_id': batch, 'daily_quote_token': token}, parser: _map);
+      final rows = status['results'];
+      if (status['success'] == true && status['batch_id'] == batch &&
+          status['unlock_allowed'] == true && rows is List &&
+          rows.length == count && rows.asMap().entries.every((entry) =>
+            entry.value is Map && entry.value['index'] == entry.key &&
+            entry.value['unlock_allowed'] == true &&
+            const ['completed', 'cancelled'].contains(entry.value['order_status']))) {
+        await _storage.clearPendingActivation(scope);
+        if (mounted) setState(() {
+          _pending = null;
+          _pendingToken = null;
+          _pendingCount = null;
+          _invalidate();
+          _result = status;
+        });
+      } else if (mounted) {
+        setState(() => _result = status);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Reconciliation unavailable. Batch remains locked.');
+    } finally {
+      if (!allowBusy && mounted) setState(() => _busy = false);
     }
   }
 
@@ -211,7 +282,11 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
     final rows = (_result ?? _preview)?['results'];
     return Scaffold(appBar: AppBar(title: const Text('Bulk Top-up')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_pending != null) Text('Batch locked: $_pending. Contact support for reconciliation before further purchases.'),
+        if (_pending != null) ...[
+          Text('Batch locked: $_pending. Check reconciliation before further purchases.'),
+          OutlinedButton(onPressed: !_busy && _pendingToken != null ? () => _checkPending() : null, child: const Text('Check batch status')),
+          if (_pendingToken == null) const Text('Legacy batch: contact support.'),
+        ],
         DropdownButton<String>(isExpanded: true, value: _operator, items: const [
           DropdownMenuItem(value: 'kpn_daily', child: Text('KPN daily')),
           DropdownMenuItem(value: 'turkey_daily', child: Text('Turkcell daily')),
@@ -242,9 +317,9 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text(_error!),
         if (rows is List) for (final row in rows.whereType<Map>())
-          ListTile(title: Text('${row['simNum'] ?? row['device_ids'] ?? 'SIM'}'),
-            subtitle: Text('${row['status'] ?? 'Unknown'}'),
-            trailing: row['success'] == true ? const Icon(Icons.check) : const Icon(Icons.info_outline)),
+          ListTile(title: Text('${row['simNum'] ?? row['device_ids'] ?? row['order_id'] ?? 'SIM'}'),
+            subtitle: Text('${row['status'] ?? row['order_status'] ?? 'Unknown'}'),
+            trailing: row['success'] == true || row['unlock_allowed'] == true ? const Icon(Icons.check) : const Icon(Icons.info_outline)),
       ])));
   }
 }
