@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../design_system/components/b2b_workspace.dart';
 import '../auth/auth_state.dart';
 import '../../features/auth/biometric_unlock_screen.dart';
 import '../../features/sim_cards/sim_card_order_history_screen.dart';
@@ -145,114 +146,114 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppRoutes.packages,
-      builder: (_, _) => const PackagesScreen(),
+      builder: (_, _) => B2BWorkspace(child: const PackagesScreen()),
     ),
     GoRoute(
       path: AppRoutes.packageDetail,
       redirect: (_, s) => s.extra is MobilePackage ? null : AppRoutes.packages,
       builder: (_, s) =>
-          PackageDetailScreen(package: s.extra! as MobilePackage),
+          B2BWorkspace(child: PackageDetailScreen(package: s.extra! as MobilePackage)),
     ),
     GoRoute(
       path: AppRoutes.checkout,
       redirect: (_, s) => s.extra is MobilePackage ? null : AppRoutes.packages,
-      builder: (_, s) => CheckoutScreen(package: s.extra! as MobilePackage),
+      builder: (_, s) => B2BWorkspace(child: CheckoutScreen(package: s.extra! as MobilePackage)),
     ),
     GoRoute(
       path: AppRoutes.checkoutSuccess,
       redirect: (_, s) =>
           s.extra is MobileOrderResult ? null : AppRoutes.orders,
       builder: (_, s) =>
-          OrderSuccessScreen(result: s.extra! as MobileOrderResult),
+          B2BWorkspace(child: OrderSuccessScreen(result: s.extra! as MobileOrderResult)),
     ),
     GoRoute(
       path: AppRoutes.customers,
-      builder: (_, _) => const CustomersScreen(),
+      builder: (_, _) => B2BWorkspace(child: const CustomersScreen()),
     ),
     GoRoute(
       path: AppRoutes.clients,
-      builder: (_, _) => const CustomersScreen(),
+      builder: (_, _) => B2BWorkspace(child: const CustomersScreen()),
     ),
     GoRoute(
       path: AppRoutes.dealerNetwork,
-      builder: (_, _) => const DealerNetworkScreen(),
+      builder: (_, _) => B2BWorkspace(child: const DealerNetworkScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminResellers,
       builder: (_, _) =>
-          const AdminPartnersScreen(type: AdminPartnerType.resellers),
+          B2BWorkspace(child: const AdminPartnersScreen(type: AdminPartnerType.resellers)),
     ),
     GoRoute(
       path: AppRoutes.adminDealers,
       builder: (_, _) =>
-          const AdminPartnersScreen(type: AdminPartnerType.dealers),
+          B2BWorkspace(child: const AdminPartnersScreen(type: AdminPartnerType.dealers)),
     ),
     GoRoute(
       path: AppRoutes.adminCommercial,
-      builder: (_, _) => const AdminCommercialScreen(),
+      builder: (_, _) => B2BWorkspace(child: const AdminCommercialScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminProviderRetry,
-      builder: (_, _) => const ProviderRetryScreen(),
+      builder: (_, _) => B2BWorkspace(child: const ProviderRetryScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminProviderCallbacks,
-      builder: (_, _) => const ProviderCallbackLogsScreen(),
+      builder: (_, _) => B2BWorkspace(child: const ProviderCallbackLogsScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminProviderHealth,
-      builder: (_, _) => const ProviderHealthScreen(),
+      builder: (_, _) => B2BWorkspace(child: const ProviderHealthScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminRouting,
-      builder: (_, _) => const AdminRoutingScreen(),
+      builder: (_, _) => B2BWorkspace(child: const AdminRoutingScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminManualFulfillment,
-      builder: (_, _) => const ManualFulfillmentScreen(),
+      builder: (_, _) => B2BWorkspace(child: const ManualFulfillmentScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminGovernance,
-      builder: (_, _) => const AdminGovernanceScreen(),
+      builder: (_, _) => B2BWorkspace(child: const AdminGovernanceScreen()),
     ),
     GoRoute(
       path: AppRoutes.adminWhatsApp,
-      builder: (_, _) => const AdminWhatsAppScreen(),
+      builder: (_, _) => B2BWorkspace(child: const AdminWhatsAppScreen()),
     ),
     GoRoute(
       path: AppRoutes.centralPricingRules,
-      builder: (_, _) => const CentralPricingRulesScreen(),
+      builder: (_, _) => B2BWorkspace(child: const CentralPricingRulesScreen()),
     ),
     GoRoute(
       path: AppRoutes.customerPricing,
-      builder: (_, _) => const CustomerPricingScreen(),
+      builder: (_, _) => B2BWorkspace(child: const CustomerPricingScreen()),
     ),
     GoRoute(
       path: AppRoutes.dealerPricing,
-      builder: (_, _) => const DealerPricingScreen(),
+      builder: (_, _) => B2BWorkspace(child: const DealerPricingScreen()),
     ),
     GoRoute(
       path: AppRoutes.finance,
-      builder: (_, _) => const RoleFinanceLedgerScreen(),
+      builder: (_, _) => B2BWorkspace(child: const RoleFinanceLedgerScreen()),
     ),
-    GoRoute(path: AppRoutes.esims, builder: (_, _) => const EsimsScreen()),
+    GoRoute(path: AppRoutes.esims, builder: (_, _) => B2BWorkspace(child: const EsimsScreen()),
     GoRoute(
       path: AppRoutes.esimHistory,
-      builder: (_, _) => const EsimHistoryScreen(),
+      builder: (_, _) => const EsimHistoryScreen()),
     ),
     GoRoute(
       path: AppRoutes.tgtBulkOperations,
-      builder: (_, _) => const BulkTopupScreen(),
+      builder: (_, _) => B2BWorkspace(child: const BulkTopupScreen()),
     ),
     GoRoute(
       path: AppRoutes.esimDetail,
       redirect: (_, s) => s.extra is MobileEsim ? null : AppRoutes.esims,
-      builder: (_, s) => EsimDetailScreen(initialEsim: s.extra! as MobileEsim),
+      builder: (_, s) => B2BWorkspace(child: EsimDetailScreen(initialEsim: s.extra! as MobileEsim)),
     ),
     GoRoute(
       path: AppRoutes.orders,
-      builder: (_, s) => OrdersScreen(
-        initialOrderId: int.tryParse(s.uri.queryParameters['order_id'] ?? ''),
+      builder: (_, s) => B2BWorkspace(child: OrdersScreen(
+        initialOrderId: int.tryParse(s.uri.queryParameters['order_id'] ?? '')),
       ),
     ),
     GoRoute(
@@ -260,60 +261,60 @@ GoRouter createAppRouter({
       redirect: (_, s) =>
           s.extra is MobileOrderSummary ? null : AppRoutes.orders,
       builder: (_, s) =>
-          OrderDetailScreen(order: s.extra! as MobileOrderSummary),
+          B2BWorkspace(child: OrderDetailScreen(order: s.extra! as MobileOrderSummary)),
     ),
-    GoRoute(path: AppRoutes.profile, builder: (_, _) => const ProfileScreen()),
+    GoRoute(path: AppRoutes.profile, builder: (_, _) => B2BWorkspace(child: const ProfileScreen()),
     GoRoute(path: AppRoutes.wallet, builder: (_, _) => const WalletScreen()),
     GoRoute(
       path: AppRoutes.simCards,
-      builder: (_, _) => const SimCardsScreen(),
+      builder: (_, _) => const SimCardsScreen()),
     ),
     GoRoute(
       path: AppRoutes.simCardOrders,
-      builder: (_, _) => const SimCardOrderHistoryScreen(),
+      builder: (_, _) => B2BWorkspace(child: const SimCardOrderHistoryScreen()),
     ),
-    GoRoute(path: AppRoutes.reports, builder: (_, _) => const ReportsScreen()),
+    GoRoute(path: AppRoutes.reports, builder: (_, _) => B2BWorkspace(child: const ReportsScreen()),
     GoRoute(
       path: AppRoutes.notifications,
-      builder: (_, _) => const NotificationsScreen(),
+      builder: (_, _) => const NotificationsScreen()),
     ),
     GoRoute(
       path: AppRoutes.roamLpa,
-      builder: (_, s) => RoamLpaScreen(
-        activationCode: s.extra is String ? s.extra! as String : null,
+      builder: (_, s) => B2BWorkspace(child: RoamLpaScreen(
+        activationCode: s.extra is String ? s.extra! as String : null),
       ),
     ),
     GoRoute(
       path: AppRoutes.notificationRules,
-      builder: (_, _) => const NotificationRulesScreen(),
+      builder: (_, _) => B2BWorkspace(child: const NotificationRulesScreen()),
     ),
     GoRoute(
       path: AppRoutes.operations,
-      builder: (_, _) => const OperationsCenterScreen(),
+      builder: (_, _) => B2BWorkspace(child: const OperationsCenterScreen()),
     ),
     GoRoute(
       path: AppRoutes.providerUsage,
-      builder: (_, _) => const ProviderOperationsScreen(initialTab: 0),
+      builder: (_, _) => B2BWorkspace(child: const ProviderOperationsScreen(initialTab: 0)),
     ),
     GoRoute(
       path: AppRoutes.providerRenew,
-      builder: (_, _) => const ProviderOperationsScreen(initialTab: 1),
+      builder: (_, _) => B2BWorkspace(child: const ProviderOperationsScreen(initialTab: 1)),
     ),
     GoRoute(
       path: AppRoutes.simConverter,
-      builder: (_, _) => const SimConverterScreen(),
+      builder: (_, _) => B2BWorkspace(child: const SimConverterScreen()),
     ),
     GoRoute(
       path: AppRoutes.ownedSimInventory,
-      builder: (_, _) => const OwnedSimInventoryScreen(),
+      builder: (_, _) => B2BWorkspace(child: const OwnedSimInventoryScreen()),
     ),
     GoRoute(
       path: AppRoutes.simTools,
-      builder: (_, _) => const SimToolsScreen(),
+      builder: (_, _) => B2BWorkspace(child: const SimToolsScreen()),
     ),
     GoRoute(
       path: AppRoutes.settings,
-      builder: (_, _) => const SettingsScreen(),
+      builder: (_, _) => B2BWorkspace(child: const SettingsScreen()),
     ),
     GoRoute(path: AppRoutes.support, builder: (_, _) => const SupportScreen()),
   ],
