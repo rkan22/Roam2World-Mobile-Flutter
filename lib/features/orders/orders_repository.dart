@@ -243,6 +243,7 @@ class OrdersRepository {
           'customer_payment_note': customerPaymentNote ?? '',
         } : tsim ? {
           if (tsimPhysical) 'inventory_id': otaQuote!.inventoryId,
+           if (tsimPhysical) 'expected_amount_usd': (TsimOtaRepository.cents(otaQuote!) / 100).toStringAsFixed(2),
           'channel_dataplan_id': package.id,
           'client_id': clientId,
           'client_order_id': clientOrderId,
@@ -296,7 +297,8 @@ class OrdersRepository {
           if (tsim) {
             final body = response as Map;
             final id = body['financial_order_id'];
-            if (body['success'] != true || (int.tryParse('$id') ?? 0) <= 0 || body['do_not_retry'] == true) {
+            final acceptedPhysical = tsimPhysical && body['do_not_retry'] == true && body['status'] == 'processing_reconciliation';
+             if (body['success'] != true || (int.tryParse('$id') ?? 0) <= 0 || (tsimPhysical ? !acceptedPhysical : body['do_not_retry'] == true)) {
               throw StateError('TSIM order outcome requires review. Check Orders before retrying.');
             }
             return MobileOrderResult.fromResponse({
@@ -320,7 +322,7 @@ class OrdersRepository {
         await _tokenStorage.clearPendingActivation(activationScope);
       }
       // Daily acceptance is not completion: retain the same reference for review.
-      if (dailyDays == null || result.status == 'completed') {
+      if (!tsimPhysical && (dailyDays == null || result.status == 'completed')) {
         _checkoutClientOrderIds.remove(key);
       }
       return result;
