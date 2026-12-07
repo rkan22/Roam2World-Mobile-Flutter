@@ -24,6 +24,7 @@ class PackagesRepository {
     String? packageType,
     int limit = 250,
     bool forceRefresh = false,
+    bool forCatalogControls = false,
   }) async {
     lastFetchUsedStale = false;
     lastFetchIncomplete = false;
@@ -40,6 +41,7 @@ class PackagesRepository {
       normalizedDestination.toLowerCase(),
       normalizedType.toLowerCase(),
       limit.toString(),
+      forCatalogControls.toString(),
     ].join('|');
 
     final cache = account == null ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)) : _caches.putIfAbsent(
@@ -128,6 +130,28 @@ class PackagesRepository {
 
       packages.addAll(await _applyCentralPricing(externalPackages));
 
+      final governance = <String, Map<String, dynamic>>{};
+      if (role == 'reseller' || role == 'dealer') {
+        final rules = await _apiClient.get<List<dynamic>>(
+          '/api/v1/catalog-governance/effective/',
+          parser: (raw) {
+            if (raw is! Map || raw['success'] != true || raw['rules'] is! List) {
+              throw const FormatException('Catalog governance unavailable');
+            }
+            return raw['rules'] as List;
+          },
+        );
+        for (final row in rules) {
+          if (row is! Map || row['package_id'] is! String) {
+            throw const FormatException('Invalid catalog governance rule');
+          }
+          final id = row['package_id'] as String;
+          if (governance.containsKey(id)) {
+            throw const FormatException('Duplicate catalog governance rule');
+          }
+          governance[id] = Map<String, dynamic>.from(row);
+        }
+      }
       final term = normalizedSearch.toLowerCase();
       final filtered =
           packages.where((package) {
@@ -135,6 +159,8 @@ class PackagesRepository {
                 !_providerPackageAllowed(package)) {
               return false;
             }
+            final rule = governance[package.id];
+            if (!forCatalogControls && (rule?['hidden'] == true || rule?['available'] == false)) return false;
             if (normalizedDestination.isNotEmpty &&
                 package.destinationKey.toLowerCase() !=
                     normalizedDestination.toLowerCase()) {
@@ -163,6 +189,9 @@ class PackagesRepository {
             final bTurkey = b.operatorKey == 'turkey';
             if (aTurkey != bTurkey) return aTurkey ? -1 : 1;
 
+            final aFeatured = governance[a.id]?['featured'] == true || governance[a.id]?['recommended'] == true;
+            final bFeatured = governance[b.id]?['featured'] == true || governance[b.id]?['recommended'] == true;
+            if (!forCatalogControls && aFeatured != bFeatured) return aFeatured ? -1 : 1;
             final priceCompare = a.price.compareTo(b.price);
             if (priceCompare != 0) return priceCompare;
 
@@ -174,7 +203,7 @@ class PackagesRepository {
       return catalog;
     } catch (_) {
       final stale = cache.staleValue;
-      if (stale != null) {
+      if (stale != null && role != 'reseller' && role != 'dealer') {
         lastFetchUsedStale = true;
         return stale;
       }

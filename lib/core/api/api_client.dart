@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -151,6 +152,26 @@ class ApiClient {
         queryParameters: queryParameters,
       );
       return parser(response.data);
+    } on DioException catch (exception) {
+      throw ApiException.fromDio(exception);
+    }
+  }
+
+  Future<Uint8List> getPdf(String path) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        options: Options(responseType: ResponseType.bytes,
+          headers: {'Accept': 'application/pdf'}),
+      );
+      final bytes = response.data;
+      final type = response.headers.value('content-type') ?? '';
+      if (!type.toLowerCase().startsWith('application/pdf') ||
+          bytes == null || bytes.length < 5 ||
+          String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+        throw const FormatException('Invalid PDF response.');
+      }
+      return Uint8List.fromList(bytes);
     } on DioException catch (exception) {
       throw ApiException.fromDio(exception);
     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/api/api_client.dart';
+import '../../core/storage/token_storage.dart';
 
 class OwnedSimInventoryScreen extends StatefulWidget {
   const OwnedSimInventoryScreen({super.key});
@@ -17,6 +18,8 @@ class _OwnedSimInventoryScreenState extends State<OwnedSimInventoryScreen> {
   bool _loading = true, _hasMore = false;
   String? _error;
   int _page = 1, _generation = 0;
+  bool _canTransfer = false, _transferring = false;
+  final _selected = <String, String>{};
   static const _base = '/api/v1/inventory/items/';
   static const _providers = {
     '': 'All operators', 'tsim': 'Pluscell', 'worldmove': 'Orange / KPN',
@@ -24,9 +27,75 @@ class _OwnedSimInventoryScreenState extends State<OwnedSimInventoryScreen> {
     'tgt': 'Orange Balkans', 'airhub': 'Vodafone', 'flexnet': 'Masmovil',
   };
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); _loadRole(); }
   @override
   void dispose() { _search.dispose(); super.dispose(); }
+
+  Future<void> _loadRole() async {
+    try {
+      final profile = await TokenStorage().readProfile();
+      if (mounted) setState(() => _canTransfer =
+          const ['admin', 'reseller', 'superadmin', 'super_admin'].contains(profile?['role']?.toString().toLowerCase()));
+    } catch (_) {
+      // Server authorization remains mandatory.
+    }
+  }
+
+  Future<void> _transfer() async {
+    if (!_canTransfer || _transferring || _loading || _selected.isEmpty) return;
+    final iccids = _selected.keys.toList(growable: false);
+    setState(() => _transferring = true);
+    try {
+      final response = await _api.get<Map<String, dynamic>>('${_base}transfer-recipients/',
+        parser: (raw) => Map<String, dynamic>.from(raw as Map));
+      if (response['success'] != true || response['recipients'] is! List) {
+        throw const FormatException('Recipients unavailable.');
+      }
+      final recipients = (response['recipients'] as List).whereType<Map>()
+        .where((row) => row['user_id'] is int && (row['user_id'] as int) > 0 &&
+          const ['reseller', 'dealer'].contains(row['role'])).toList();
+      if (!mounted) return;
+      final recipient = await showDialog<Map>(context: context, builder: (ctx) => SimpleDialog(
+        title: const Text('Select stock recipient'),
+        children: [
+          if (recipients.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No eligible recipients')),
+          for (final row in recipients) SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, row),
+            child: Text('${row['name']} · ${row['role']}')),
+        ],
+      ));
+      if (!mounted || recipient == null) return;
+      final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Confirm stock transfer'),
+        content: Text('Transfer ${iccids.length} SIM(s) to ${recipient['name']}? Ownership changes. No payment or supplier operation.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Transfer')),
+        ],
+      ));
+      if (!mounted || confirmed != true) return;
+      final result = await _api.post<Map<String, dynamic>>('${_base}transfer-stock/',
+        data: {'iccids': iccids, 'recipient_user_id': recipient['user_id']},
+        parser: (raw) => Map<String, dynamic>.from(raw as Map));
+      if (result['success'] != true || result['transferred'] != iccids.length ||
+          result['recipient_user_id'] != recipient['user_id'] ||
+          result['supplier_calls'] != 0 || result['wallet_debits'] != 0) {
+        throw const FormatException('Transfer response not verified.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stock transferred.')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Transfer not confirmed. Refresh ownership before attempting another transfer.')));
+    } finally {
+      if (mounted) {
+        _selected.clear();
+        await _load();
+        if (mounted) setState(() => _transferring = false);
+      }
+    }
+  }
 
   Future<void> _load({bool more = false}) async {
     if (more && (_loading || !_hasMore)) return;
@@ -37,7 +106,7 @@ class _OwnedSimInventoryScreenState extends State<OwnedSimInventoryScreen> {
       if (_provider.isNotEmpty) 'provider': _provider,
       if (_status.isNotEmpty) 'status': _status,
     };
-    setState(() { _loading = true; _error = null; if (!more) { _items = []; _hasMore = false; _counts = {}; } });
+    setState(() { _loading = true; _error = null; if (!more) { _items = []; _hasMore = false; _counts = {}; _selected.clear(); } });
     try {
       final result = await _api.get<Map<String, dynamic>>(_base,
         queryParameters: {...query, 'page': page},
@@ -52,7 +121,7 @@ class _OwnedSimInventoryScreenState extends State<OwnedSimInventoryScreen> {
       final rows = (result['results'] as List).whereType<Map>().map((row) {
         // Retain only displayed stock attributes; never expose metadata or secrets.
         return <String, dynamic>{for (final key in ['id','provider','iccid','status','client_name',
-          'batch_code','warehouse','expires_at','activated_at']) key: row[key],
+          'batch_code','warehouse','expires_at','activated_at','assigned_at','client']) key: row[key],
           'sim_type': row['metadata'] is Map ? row['metadata']['sim_type'] : null};
       }).toList();
       if (!mounted || generation != _generation) return;
@@ -75,8 +144,25 @@ class _OwnedSimInventoryScreenState extends State<OwnedSimInventoryScreen> {
     final type = item['sim_type'];
     final provider = (item['provider'] ?? '').toString();
     final expiry = DateTime.tryParse((item['expires_at'] ?? '').toString());
+    final eligible = _canTransfer && type == 'physical' &&
+        item['status'] == 'available' && item['client'] == null &&
+        item['assigned_at'] == null && item['activated_at'] == null && item['expires_at'] == null &&
+        const ['tsim', 'tiekom', 'cxtravel'].contains(provider) &&
+        RegExp(r'^[0-9]{19,20}$').hasMatch(iccid);
     return Card(child: ListTile(
-      leading: Icon(type == 'esim' ? Icons.qr_code : Icons.sim_card_outlined),
+      leading: eligible ? Checkbox(value: _selected.containsKey(iccid),
+        onChanged: _transferring || _loading ? null : (checked) {
+          if (checked == true && (_selected.length >= 1000 ||
+              (_selected.isNotEmpty && _selected.values.first != provider))) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Select up to 1,000 cards from one operator.')));
+            return;
+          }
+          setState(() {
+            if (checked == true) { _selected[iccid] = provider; }
+            else { _selected.remove(iccid); }
+          });
+        }) : Icon(type == 'esim' ? Icons.qr_code : Icons.sim_card_outlined),
       title: Text(_providers[provider] ?? 'SIM inventory'),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SelectableText(iccid.isEmpty ? 'ICCID unavailable' : iccid),

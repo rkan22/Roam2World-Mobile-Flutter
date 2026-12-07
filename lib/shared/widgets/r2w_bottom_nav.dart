@@ -332,6 +332,17 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         Icons.sim_card_outlined,
         'SIM & eSIM inventory',
       ),
+      _WorkspaceItem('Activation Queue', '/activation-queue', Icons.pending_actions, 'Follow up pending and expiring lines'),
+      _WorkspaceItem('Catalog Controls', '/catalog-controls', Icons.tune, 'Manage catalog visibility and recommendations'),
+      _WorkspaceItem('My SIMs Inventory', '/sim-inventory', Icons.inventory_2_outlined,
+        'Owned physical SIM stock'),
+      _WorkspaceItem('SIM Management', '/sim-management', Icons.search,
+        'Owned SIM lookup and physical line status'),
+      _WorkspaceItem('Bulk Top-up', '/esims/tgt-bulk', Icons.playlist_add_check_circle_outlined,
+        'Supported bulk package operations'),
+      _WorkspaceItem('Physical SIM Stock', '/sim-cards', Icons.local_shipping_outlined,
+        'Order physical SIM stock'),
+
       _WorkspaceItem(
         'SIM Converter',
         '/sim-converter',
@@ -343,6 +354,12 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         '/finance',
         Icons.account_balance_wallet_outlined,
         'Balance, requests and wallet movements',
+      ),
+      _WorkspaceItem(
+        'Monthly Statements',
+        '/monthly-statements',
+        Icons.description_outlined,
+        'Reviewed commercial drafts and PDF statements',
       ),
       _WorkspaceItem(
         'Dealer Wallet',
@@ -396,6 +413,17 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         Icons.sim_card_outlined,
         'SIM & eSIM inventory',
       ),
+      _WorkspaceItem('Activation Queue', '/activation-queue', Icons.pending_actions, 'Follow up pending and expiring lines'),
+      _WorkspaceItem('Catalog Controls', '/catalog-controls', Icons.tune, 'Manage catalog visibility and recommendations'),
+      _WorkspaceItem('My SIMs Inventory', '/sim-inventory', Icons.inventory_2_outlined,
+        'Owned physical SIM stock'),
+      _WorkspaceItem('SIM Management', '/sim-management', Icons.search,
+        'Owned SIM lookup and physical line status'),
+      _WorkspaceItem('Bulk Top-up', '/esims/tgt-bulk', Icons.playlist_add_check_circle_outlined,
+        'Supported bulk package operations'),
+      _WorkspaceItem('Physical SIM Stock', '/sim-cards', Icons.local_shipping_outlined,
+        'Order physical SIM stock'),
+
       _WorkspaceItem(
         'SIM Converter',
         '/sim-converter',
@@ -431,6 +459,12 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         '/finance',
         Icons.account_balance_wallet_outlined,
         'Balance, requests and wallet movements',
+      ),
+      _WorkspaceItem(
+        'Monthly Statements',
+        '/monthly-statements',
+        Icons.description_outlined,
+        'Reviewed commercial drafts and PDF statements',
       ),
       _WorkspaceItem(
         'Profile',
@@ -640,10 +674,11 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Transactions' ||
       'Balance Top-ups' ||
       'Statements' ||
+      'Monthly Statements' ||
       'Credit Management' ||
       'Profitability' => 'Finance',
-      'SIM Converter' => 'Physical SIM',
-      'My SIMs & eSIMs' => 'My SIMs & eSIMs',
+      'SIM Converter' || 'SIM Management' || 'Physical SIM Stock' || 'Bulk Top-up' => 'Physical SIM',
+      'My SIMs & eSIMs' || 'My SIMs Inventory' => 'My SIMs & eSIMs',
       'Orders' || 'Reports' => 'Sales',
       'Operations' ||
       'Provider Ops' ||

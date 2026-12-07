@@ -7,8 +7,15 @@ class WalletData {
     required this.secondaryAmount,
     required this.secondaryLabel,
     required this.transactions,
+    this.availableVerified = true,
+    this.currentVerified = true,
+    this.secondaryVerified = true,
   });
 
+  final bool availableVerified;
+  final bool currentVerified;
+  final bool secondaryVerified;
+  bool get currencyVerified => const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency);
   final String role;
   final String currency;
   final double availableAmount;
@@ -19,11 +26,14 @@ class WalletData {
 
   bool get isDealer => role.toLowerCase() == 'dealer';
   bool get isAdmin => role.toLowerCase() == 'admin';
-  bool get canRequestTopUp => isDealer || role.toLowerCase() == 'reseller';
+  bool get canRequestTopUp => currencyVerified && (isDealer || role.toLowerCase() == 'reseller');
 
   WalletData copyWith({List<WalletTransaction>? transactions}) {
     return WalletData(
       role: role,
+      availableVerified: availableVerified,
+      currentVerified: currentVerified,
+      secondaryVerified: secondaryVerified,
       currency: currency,
       availableAmount: availableAmount,
       currentAmount: currentAmount,
@@ -40,15 +50,20 @@ class WalletData {
         : root;
     final role = data['role']?.toString() ?? '';
     final isDealer = role.toLowerCase() == 'dealer';
-    double money(dynamic value) =>
-        double.tryParse(value?.toString() ?? '') ?? 0;
+    double money(dynamic value) => _finiteWalletMoney(value) ?? 0;
+    final available = isDealer ? data['available_balance'] : data['available_credit'];
+    final current = isDealer ? data['current_balance'] : data['current_credit'];
+    final secondary = isDealer ? data['total_spent'] : role.toLowerCase() == 'admin' ? data['pending_wallet_requests'] : data['credit_limit'];
     final rawTransactions = data['recent_transactions'] is List
         ? data['recent_transactions'] as List
         : const [];
 
     return WalletData(
       role: role,
-      currency: data['currency']?.toString() ?? 'USD',
+      currency: data['currency']?.toString().trim().toUpperCase() ?? '',
+      availableVerified: _finiteWalletMoney(available) != null,
+      currentVerified: _finiteWalletMoney(current) != null,
+      secondaryVerified: _finiteWalletMoney(secondary) != null,
       availableAmount: money(
         isDealer ? data['available_balance'] : data['available_credit'],
       ),
@@ -127,6 +142,7 @@ class WalletTransaction {
     required this.createdAt,
     this.balanceBefore,
     this.balanceAfter,
+    this.amountVerified = true,
   });
 
   final String id;
@@ -138,13 +154,17 @@ class WalletTransaction {
   final DateTime? createdAt;
   final double? balanceBefore;
   final double? balanceAfter;
+  final bool amountVerified;
+  bool get hasVerifiedAmount => amountVerified && amount.isFinite && const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency);
+  bool get hasVerifiedDirection => balanceBefore != null && balanceAfter != null && balanceBefore!.isFinite && balanceAfter!.isFinite && balanceBefore != balanceAfter;
 
   factory WalletTransaction.fromJson(Map<String, dynamic> json) {
     return WalletTransaction(
       id: (json['id'] ?? '').toString(),
       type: json['transaction_type']?.toString() ?? 'transaction',
       status: json['status']?.toString() ?? '',
-      amount: double.tryParse(json['amount']?.toString() ?? '') ?? 0,
+      amount: _finiteWalletMoney(json['amount']) ?? 0,
+      amountVerified: _finiteWalletMoney(json['amount']) != null,
       currency: json['currency']?.toString().trim().toUpperCase() ?? '',
       description: json['description']?.toString() ?? '',
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
@@ -172,6 +192,11 @@ class WalletTransaction {
 
   static double? _optionalMoney(dynamic value) {
     if (value == null || value.toString().trim().isEmpty) return null;
-    return double.tryParse(value.toString());
+    return _finiteWalletMoney(value);
   }
+}
+
+double? _finiteWalletMoney(dynamic value) {
+  final parsed = double.tryParse(value?.toString() ?? '');
+  return parsed != null && parsed.isFinite ? parsed : null;
 }
