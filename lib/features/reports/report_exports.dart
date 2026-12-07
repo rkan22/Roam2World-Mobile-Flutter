@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -18,27 +19,19 @@ class ReportExports {
     utf8.encode('\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}'),
   );
 
-  // Standard PDF fonts are available offline. Preserve full Unicode in CSV.
-  static String pdfText(Object? value) {
-    const replacements = {
-      'İ': 'I', 'ı': 'i', 'Ş': 'S', 'ş': 's', 'Ğ': 'G', 'ğ': 'g',
-      'Ç': 'C', 'ç': 'c', 'Ö': 'O', 'ö': 'o', 'Ü': 'U', 'ü': 'u',
-      '–': '-', '—': '-', '’': "'", '‘': "'", '“': '"', '”': '"',
-      '€': 'EUR', '£': 'GBP', '₺': 'TRY',
-    };
-    var text = value?.toString() ?? '';
-    replacements.forEach((key, replacement) {
-      text = text.replaceAll(key, replacement);
-    });
-    return text.replaceAll(RegExp(r'[^\x20-\x7E]'), '?');
-  }
+  // Keep Unicode text intact for the embedded TrueType fonts.
+  static String pdfText(Object? value) => value?.toString() ?? '';
 
   static Future<Uint8List> summaryPdf({
     required String period,
     required List<String> summary,
     required Map<String, List<String>> sections,
   }) async {
-    final document = pw.Document();
+    final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
+    final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
+    final document = pw.Document(
+      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+    );
     final rows = <pw.Widget>[];
     for (final entry in sections.entries) {
       rows.add(pw.Header(level: 1, text: pdfText(entry.key)));
