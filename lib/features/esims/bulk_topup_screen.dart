@@ -28,6 +28,11 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
   bool _busy = false;
   List<String> _validated = [];
   String? _batch;
+  String? _dailyToken;
+  String? _dailyTotal;
+  DateTime? _dailyQuotedAt;
+  bool get _daily => _provider == 'kpn_daily' || _provider == 'turkey_daily';
+  static const _dailyPendingKey = 'worldmove_daily_bulk_unconfirmed_v1';
   bool _submitted = false;
   List<TsimOtaQuote> _otaQuotes = [];
   String _paymentMethod = 'cash';
@@ -60,11 +65,12 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       if (!mounted) return;
       setState(() {
         _packages = catalog.packages.where((p) =>
-          p.provider.toLowerCase() == _provider &&
+          p.provider.toLowerCase() == (_daily ? 'worldmove' : _provider) &&
           p.canPurchase && p.price.isFinite && p.price > 0 &&
-          p.worldmoveDailyDays == null &&
-          !p.id.toUpperCase().contains('10MAX') &&
-          p.id.toUpperCase() != 'WM-EU-B-10GB').toList();
+          (_daily ? _dailySkuMatches(p.id) :
+            p.worldmoveDailyDays == null &&
+            !p.id.toUpperCase().contains('10MAX') &&
+            !p.id.toUpperCase().startsWith('WM-EU-B-10GB'))).toList();
         _package = null;
       });
     } catch (_) {
@@ -74,7 +80,17 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
     }
   }
 
+  bool _dailySkuMatches(String id) {
+    final sku = id.toUpperCase();
+    final prefix = _provider == 'kpn_daily' ? 'WM-EU-B-10GB' : 'WM-TR-10MAX';
+    final days = _provider == 'kpn_daily' ? [7, 10, 15, 20, 30] : [5, 10, 15, 20, 30];
+    return days.any((day) => sku == '$prefix-${day}D');
+  }
+
   void _reset() {
+    _dailyToken = null;
+    _dailyTotal = null;
+    _dailyQuotedAt = null;
     _validated = [];
     _otaQuotes = [];
     _batch = null;
@@ -83,7 +99,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
 
   List<String> _parse() {
     final cards = _rows.text.split(RegExp(r'[\s,;]+')).where((s) => s.isNotEmpty).toList();
-    final pattern = _provider == 'worldmove' ? RegExp(r'^\d{20}$') : RegExp(r'^\d{19,20}$');
+    final pattern = _provider != 'tsim' ? RegExp(r'^\d{20}$') : RegExp(r'^\d{19,20}$');
     if (cards.isEmpty || cards.length > 100 ||
         cards.toSet().length != cards.length ||
         cards.any((s) => !pattern.hasMatch(s))) {
@@ -121,9 +137,13 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
           _message = 'Individual quotes verified: USD ${(cents / 100).toStringAsFixed(2)}. Combined funds are not reserved. Processing is sequential; a partial batch is possible.';
         });
       } else {
+        if (_daily && (await SharedPreferences.getInstance()).getString(_dailyPendingKey) != null) {
+          throw const FormatException('Previous daily batch requires reconciliation. Review the saved reference before continuing.');
+        }
+        final requestedAt = DateTime.now();
         final body = await _api.post<Map<String, dynamic>>(
           '/api/v1/mobile/worldmove/bulk-topup/',
-          data: {'validate_only': true, 'items': cards.map((card) =>
+          data: {'validate_only': true, if (_daily) 'customer_payment_method': _paymentMethod, 'items': cards.map((card) =>
             {'simNum': card, 'wmproductId': package.id}).toList()},
           parser: (value) => Map<String, dynamic>.from(value as Map),
         );
@@ -134,14 +154,24 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
             results.asMap().entries.any((entry) {
               final row = entry.value;
               return row is! Map || row['status'] != 'valid' ||
-                row['simNum'] != cards[entry.key] || row['wmproductId'] != package.id;
+                row['simNum'] != cards[entry.key] || row['wmproductId'] != (_daily ? package.id.toUpperCase() : package.id);
             })) {
           throw const FormatException('One or more SIM/package combinations failed validation.');
         }
+        final token = body['daily_quote_token'];
+        final total = body['quoted_total_usd']?.toString();
+        if (_daily && (token is! String || token.isEmpty || total == null ||
+            !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(total) ||
+            !(double.tryParse(total)?.isFinite ?? false) || double.parse(total) <= 0)) {
+          throw const FormatException('Missing verified daily quote. No payment submitted.');
+        }
         if (mounted) setState(() {
+          _dailyToken = _daily ? token as String : null;
+          _dailyTotal = _daily ? total : null;
+          _dailyQuotedAt = _daily ? requestedAt : null;
           _validated = cards;
           _batch = batch;
-          _message = 'Compatibility verified for ${cards.length} SIMs. Catalog prices are estimates; backend determines the actual debit.';
+          _message = _daily ? 'Verified total: USD $_dailyTotal for ${cards.length} SIMs. Quote expires in 10 minutes. Partial completion is possible.' : 'Compatibility verified for ${cards.length} SIMs. Catalog prices are estimates; backend determines the actual debit.';
         });
       }
     } on FormatException catch (e) {
@@ -160,6 +190,10 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       return;
     }
     if (_batch == null) return;
+    if (_daily && !_dailyQuoteFresh()) {
+      setState(() { _reset(); _message = 'Quote expired. Validate again.'; });
+      return;
+    }
     final package = _package!;
     final cards = List<String>.of(_validated);
     final batch = _batch!;
@@ -168,7 +202,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirm bulk top-up'),
-        content: Text('${cards.length} SIMs · ${package.name}\nEstimated ${package.currency} ${(package.price * cards.length).toStringAsFixed(2)}. Actual debit is calculated by the server.'),
+        content: Text(_daily ? '${cards.length} SIMs · ${package.name}\nVerified total USD $_dailyTotal. Individual charges; partial completion is possible.' : '${cards.length} SIMs · ${package.name}\nEstimated ${package.currency} ${(package.price * cards.length).toStringAsFixed(2)}. Actual debit is calculated by the server.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
@@ -180,11 +214,23 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       setState(() => _busy = false);
       return;
     }
+    if (_daily && !_dailyQuoteFresh()) {
+      setState(() { _busy = false; _reset(); _message = 'Quote expired. Validate again.'; });
+      return;
+    }
     setState(() => _submitted = true);
     try {
+      if (_daily) {
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getString(_dailyPendingKey) != null || !await prefs.setString(_dailyPendingKey, batch)) {
+          throw StateError('Unable to persist daily batch reference.');
+        }
+      }
       final body = await _api.post<Map<String, dynamic>>(
         '/api/v1/mobile/worldmove/bulk-topup/',
         data: {'validate_only': false, 'batch_id': batch,
+          if (_daily) 'daily_quote_token': _dailyToken,
+          if (_daily) 'customer_payment_method': _paymentMethod,
           'items': cards.map((card) => {'simNum': card, 'wmproductId': package.id}).toList()},
         parser: (value) => Map<String, dynamic>.from(value as Map),
       );
@@ -202,6 +248,9 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  bool _dailyQuoteFresh() => _dailyToken != null && _dailyQuotedAt != null &&
+      DateTime.now().difference(_dailyQuotedAt!) < const Duration(minutes: 9, seconds: 30);
 
   Future<void> _submitOta() async {
     if (_otaQuotes.isEmpty) return;
@@ -260,7 +309,8 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
 
   Future<void> _reviewSavedReference() async {
     final prefs = await SharedPreferences.getInstance();
-    final reference = prefs.getString(_pendingKey);
+    final key = _daily ? _dailyPendingKey : _pendingKey;
+    final reference = prefs.getString(key);
     if (!mounted) return;
     if (reference == null) {
       setState(() => _message = 'No unresolved local reference.');
@@ -275,7 +325,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       ],
     ));
     if (!mounted || confirmed != true || _busy) return;
-    if (await prefs.remove(_pendingKey) && mounted) {
+    if (await prefs.remove(key) && mounted) {
       setState(() { _submitted = false; _reset(); _rows.clear(); });
     }
   }
@@ -292,6 +342,8 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
           initialValue: _provider,
           items: const [
             DropdownMenuItem(value: 'worldmove', child: Text('Fixed data SIM')),
+            DropdownMenuItem(value: 'kpn_daily', child: Text('KPN Daily SIM')),
+            DropdownMenuItem(value: 'turkey_daily', child: Text('Turkey Premium Daily SIM')),
             DropdownMenuItem(value: 'tsim', child: Text('Pluscell')),
           ],
           onChanged: _busy || _submitted ? null : (v) {
@@ -321,7 +373,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
           keyboardType: TextInputType.number, enabled: !_busy && !_submitted,
           onChanged: (_) => setState(_reset),
           decoration: const InputDecoration(labelText: 'Registered customer ID')),
-        if (_provider == 'tsim') ...[
+        if (_provider == 'tsim' || _daily) ...[
           DropdownButtonFormField<String>(
             initialValue: _paymentMethod,
             decoration: const InputDecoration(labelText: 'Customer payment method'),
