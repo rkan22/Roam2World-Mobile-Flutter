@@ -314,6 +314,8 @@ class _EsimsScreenState extends State<EsimsScreen> {
     bool busy = false;
     String? error;
     final canTrack = line.capabilities['tracking_workspace_request'] is Map;
+    final canReadLlamaya = line.source == 'activationsim_physical' &&
+        line.capabilities['live_usage_request'] is Map;
     String usage(dynamic value) {
       final number = double.tryParse('$value');
       return number != null && number.isFinite && number >= 0
@@ -329,7 +331,9 @@ class _EsimsScreenState extends State<EsimsScreen> {
             if (busy) return;
             update(() { busy = true; error = null; });
             try {
-              final result = await _repository.fetchPhysicalTracking(line, refresh: refresh);
+              final result = canReadLlamaya
+                  ? await _repository.fetchLlamayaOwnedUsage(line)
+                  : await _repository.fetchPhysicalTracking(line, refresh: refresh);
               if (context.mounted) update(() => tracking = result);
             } catch (_) {
               if (context.mounted) update(() => error = 'Verified tracking is unavailable.');
@@ -355,6 +359,22 @@ class _EsimsScreenState extends State<EsimsScreen> {
                         subtitle: SelectableText(line.mobileNumber.isNotEmpty ? line.mobileNumber : '${tracking?['phone_number']}')),
                     if (line.validityDays != null)
                       ListTile(title: const Text('Validity'), subtitle: Text('${line.validityDays} days')),
+                    if (canReadLlamaya) ...[
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => read(refresh: false),
+                        icon: const Icon(Icons.sync_rounded),
+                        label: const Text('Check operator status'),
+                      ),
+                      if (busy) const LinearProgressIndicator(),
+                      if (error != null) Text(error!),
+                      if (tracking != null) ...[
+                        ListTile(
+                          title: const Text('Verified operator status'),
+                          trailing: Text('${tracking!['line_status'] ?? 'Not available'}'),
+                        ),
+                        const Text('Verified package usage is not available for this record.'),
+                      ],
+                    ],
                     if (canTrack) ...[
                       OutlinedButton.icon(
                         onPressed: busy ? null : () => read(refresh: false),
