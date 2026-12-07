@@ -57,12 +57,14 @@ class WalletRepository {
 
   Future<WalletTransactionPage> fetchTransactions({
     int limit = 50,
+    int offset = 0,
     String? transactionType,
   }) {
     return _apiClient.get<WalletTransactionPage>(
       ApiEndpoints.mobileTransactions,
       queryParameters: {
         'limit': limit.clamp(1, 200),
+        'offset': offset,
         if (transactionType != null && transactionType.isNotEmpty)
           'transaction_type': transactionType,
       },
