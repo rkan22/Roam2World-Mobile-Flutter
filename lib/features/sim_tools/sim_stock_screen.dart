@@ -140,6 +140,159 @@ class _SimStockScreenState extends State<SimStockScreen> {
     ));
   }
 
+  Future<void> _transfer() async {
+    if (_role != 'reseller' || _busy) return;
+    try {
+      final result = await _api.get<Map<String, dynamic>>(
+        '${_base}transfer-recipients/', parser: _map);
+      final raw = result['recipients'];
+      if (raw is! List) throw StateError('Recipients unavailable');
+      final recipients = raw.whereType<Map>().where((row) =>
+        row['role'] == 'dealer' && int.tryParse('${row['user_id']}') != null).toList();
+      if (!mounted) return;
+      if (recipients.isEmpty) {
+        _notice('No eligible dealers.');
+        return;
+      }
+      int? recipient;
+      String input = '';
+      String? error;
+      final confirmed = await showDialog<bool>(context: context, builder: (context) =>
+        StatefulBuilder(builder: (context, update) => AlertDialog(
+          title: const Text('Transfer SIM stock'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButton<int>(isExpanded: true, value: recipient,
+              hint: const Text('Select dealer'),
+              items: recipients.map((row) => DropdownMenuItem<int>(
+                value: int.parse('${row['user_id']}'), child: Text('${row['name']}',
+                  overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (value) => update(() => recipient = value)),
+            TextField(maxLines: 4, decoration: const InputDecoration(labelText: 'ICCIDs (one per line)'),
+              onChanged: (value) => input = value),
+            const Text('Transfer only unassigned stock of one eligible provider. Ownership changes immediately.'),
+            if (error != null) Text(error!),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () {
+              final rows = _iccids(input);
+              if (recipient == null || rows == null) {
+                update(() => error = 'Select dealer and enter 1–1000 unique valid ICCIDs.');
+                return;
+              }
+              Navigator.pop(context, true);
+            }, child: const Text('Confirm transfer')),
+          ],
+        )));
+      if (confirmed != true || !mounted) return;
+      final rows = _iccids(input)!;
+      await _mutate(() async {
+        final result = await _api.post<Map<String, dynamic>>(
+          '${_base}transfer-stock/',
+          data: {'recipient_user_id': recipient, 'iccids': rows}, parser: _map);
+        if (result['success'] != true || result['transferred'] != rows.length) {
+          throw StateError('Transfer not confirmed');
+        }
+      }, '${rows.length} SIMs transferred');
+    } catch (_) {
+      if (mounted) _notice('Eligible transfer recipients unavailable.');
+    }
+  }
+
+  List<String>? _iccids(String input) {
+    final rows = input.trim().split(RegExp(r'[\s,;]+'))
+      .where((value) => value.isNotEmpty).toList();
+    if (rows.isEmpty || rows.length > 1000 || rows.toSet().length != rows.length ||
+        rows.any((value) => !RegExp(r'^[0-9]{19,20}$').hasMatch(value))) {
+      return null;
+    }
+    return rows;
+  }
+
+  Future<void> _importStock() async {
+    if (_busy || !const ['reseller', 'dealer'].contains(_role)) return;
+    String provider = 'tsim';
+    String input = '';
+    String batch = 'MOBILE-${DateTime.now().millisecondsSinceEpoch}';
+    String? error;
+    final confirmed = await showDialog<bool>(context: context, builder: (context) =>
+      StatefulBuilder(builder: (context, update) => AlertDialog(
+        title: const Text('Register SIM stock'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButton<String>(isExpanded: true, value: provider,
+            items: const [
+              DropdownMenuItem(value: 'tsim', child: Text('Pluscell')),
+              DropdownMenuItem(value: 'tiekom', child: Text('MasOrange physical')),
+              DropdownMenuItem(value: 'worldmove', child: Text('KPN / Turkcell')),
+            ], onChanged: (value) => update(() => provider = value ?? 'tsim')),
+          TextFormField(initialValue: batch, decoration: const InputDecoration(labelText: 'Batch code'),
+            onChanged: (value) => batch = value),
+          TextField(maxLines: 5, decoration: const InputDecoration(labelText: 'One ICCID or multiple ICCIDs'),
+            onChanged: (value) => input = value),
+          const Text('Registration does not activate a SIM or enable checkout.'),
+          if (error != null) Text(error!),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            final rows = _iccids(input);
+            if (rows == null || batch.trim().isEmpty ||
+                (provider == 'tiekom' && rows.any((row) => row.length != 19))) {
+              update(() => error = 'Enter valid unique ICCIDs and a batch code.');
+              return;
+            }
+            Navigator.pop(context, true);
+          }, child: const Text('Validate')),
+        ],
+      )));
+    if (confirmed != true || !mounted) return;
+    final rows = _iccids(input)!;
+    final data = <String, dynamic>{
+      'provider': provider, 'batch_code': batch.trim(),
+      'items': rows.map((iccid) => {
+        'iccid': iccid,
+        'metadata': {
+          'sim_type': 'physical', 'checkout_enabled': false,
+          if (provider == 'tsim') 'ota_verification': 'pending',
+        },
+      }).toList(),
+    };
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final preview = await _api.post<Map<String, dynamic>>(
+        '${_base}bulk-import/', data: {...data, 'validate_only': true}, parser: _map);
+      if (preview['errors'] is! List || (preview['errors'] as List).isNotEmpty) {
+        throw StateError('Validation rejected');
+      }
+      if (!mounted) return;
+      final save = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Confirm stock registration'),
+        content: Text('Server validation returned no errors. Register ${rows.length} SIMs in batch ${batch.trim()}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Register')),
+        ],
+      ));
+      if (save != true || !mounted) return;
+      final result = await _api.post<Map<String, dynamic>>(
+        '${_base}bulk-import/', data: {...data, 'validate_only': false}, parser: _map);
+      final summary = result['summary'];
+      if (result['errors'] is! List || (result['errors'] as List).isNotEmpty ||
+          summary is! Map || summary['created'] != rows.length) {
+        throw StateError('Registration not fully confirmed');
+      }
+      if (mounted) _notice('${rows.length} SIMs registered');
+    } catch (_) {
+      if (mounted) _notice('Registration not confirmed. Review stock before retrying.');
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        await _load();
+      }
+    }
+  }
+
   void _notice(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -199,7 +352,14 @@ class _SimStockScreenState extends State<SimStockScreen> {
                 DropdownMenuItem(value: 'activated', child: Text('Activated')),
               ], onChanged: _busy ? null : (v) { setState(() => _status = v ?? ''); _load(); })),
           ]),
-          if (_role == 'reseller') const Text('Your dealer stock transfers are subject to server eligibility.'),
+          Wrap(spacing: 8, children: [
+            if (const ['reseller', 'dealer'].contains(_role))
+              OutlinedButton.icon(onPressed: _busy ? null : _importStock,
+                icon: const Icon(Icons.add), label: const Text('Register SIMs')),
+            if (_role == 'reseller')
+              OutlinedButton.icon(onPressed: _busy ? null : _transfer,
+                icon: const Icon(Icons.swap_horiz), label: const Text('Transfer stock')),
+          ]),
           if (_busy) const LinearProgressIndicator(),
           if (_error != null) Text(_error!),
         ])),
