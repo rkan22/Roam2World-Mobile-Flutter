@@ -108,6 +108,7 @@ class MobileEsim {
     this.usedMb,
     this.lineType = '',
     this.recordId = '',
+    this.reference = '',
     this.source = '',
     this.dataGb,
     this.validityDays,
@@ -132,6 +133,7 @@ class MobileEsim {
   final double? usedMb;
   final String lineType;
   final String recordId;
+  final String reference;
   final String source;
   final double? dataGb;
   final int? validityDays;
@@ -170,6 +172,7 @@ class MobileEsim {
       remainingMb: counter(json['data_remaining']),
       usedMb: counter(json['data_used']),
       recordId: firstText([json['id']]),
+      reference: firstText([json['reference']]),
       source: firstText([json['source']]),
       dataGb: counter(json['data_gb']),
       validityDays: int.tryParse('${json['validity_days']}'),
