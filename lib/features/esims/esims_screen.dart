@@ -36,6 +36,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
   int _requestId = 0;
   List<MobileEsim> _summaryEsims = const [];
   bool _summaryLoaded = false;
+  int? _stockTotal;
   int selectedTab = 0;
   int _page = 0;
   static const _pageSize = 10;
@@ -81,7 +82,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
       _error = null;
     });
     try {
-      final result = await _repository.fetchEsims();
+      final result = await _repository.fetchOwnedInventory();
       if (!mounted || requestId != _requestId) return;
       final term = _searchController.text.trim().toLowerCase();
       final visible = result.esims.where((e) {
@@ -98,6 +99,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
       }).toList();
       setState(() {
         _summaryEsims = result.esims;
+        _stockTotal = result.stockTotal;
         _summaryLoaded = true;
         _esims = visible;
         _page = 0;
@@ -107,7 +109,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
       setState(() => _error = error.message);
     } catch (_) {
       if (!mounted || requestId != _requestId) return;
-      setState(() => _error = 'eSIMs could not be loaded.');
+      setState(() => _error = 'Inventory could not be loaded.');
     } finally {
       if (mounted && requestId == _requestId) setState(() => _loading = false);
     }
@@ -121,7 +123,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
   int get _readyCount => _summaryEsims.where((e) => e.hasQr).length;
 
   String _publicOperator(MobileEsim esim) {
-    final name = esim.packageName.toLowerCase();
+    final name = '${esim.packageName} ${esim.provider}'.toLowerCase();
     for (final entry in const [
       ('masorange', 'MasOrange'), ('llamaya', 'Llamaya'),
       ('ctexcel', 'CTExcel'), ('movistar', 'Movistar'),
@@ -167,6 +169,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
                 child: Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final item in [
                     ('Loaded', _summaryEsims.length, AppColors.primary),
+                    if (_stockTotal != null) ('SIM stock', _stockTotal!, AppColors.primary),
                     ('In use', _activeCount, AppColors.success),
                     ('QR Ready', _readyCount, AppColors.sky),
                     ('Expired', _summaryEsims.where((e) => e.status.toLowerCase() == 'expired').length, AppColors.warning),
@@ -255,13 +258,13 @@ class _EsimsScreenState extends State<EsimsScreen> {
                   Divider(height: 1, color: scheme.outlineVariant),
                   if (_loading)
                     const Padding(padding: EdgeInsets.all(16),
-                      child: ContentLoadingState(label: 'Loading eSIMs...'))
+                      child: ContentLoadingState(label: 'Loading inventory...'))
                   else if (_error != null)
                     Padding(padding: const EdgeInsets.all(12),
                       child: ContentErrorState(message: _error!, onRetry: _load))
                   else if (_esims.isEmpty)
                     Padding(padding: const EdgeInsets.all(12), child: ContentEmptyState(
-                      icon: Icons.sim_card_outlined, title: 'No eSIMs found',
+                      icon: Icons.sim_card_outlined, title: 'No SIMs found',
                       message: _kind.isEmpty ? 'Try another search or status filter.' : 'No records with this verified line type in the loaded inventory.',
                       actionLabel: 'Clear filters', onAction: () {
                         _searchController.clear();
@@ -272,7 +275,12 @@ class _EsimsScreenState extends State<EsimsScreen> {
                     for (var index = 0; index < pageRows.length; index++) ...[
                       _EsimCard(esim: pageRows[index], onTap: () {
                         FocusScope.of(context).unfocus();
-                        context.push('/esims/detail', extra: pageRows[index]);
+                        final line = pageRows[index];
+                        if (line.isSupplemental) {
+                          _showPhysicalDetails(line);
+                        } else {
+                          context.push('/esims/detail', extra: line);
+                        }
                       }),
                       Divider(height: 1, indent: 10, endIndent: 10, color: scheme.outlineVariant),
                     ],
@@ -301,6 +309,37 @@ class _EsimsScreenState extends State<EsimsScreen> {
       ),
     );
   }
+  Future<void> _showPhysicalDetails(MobileEsim line) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Physical SIM', style: Theme.of(context).textTheme.titleLarge),
+                ListTile(title: Text(esimDisplayPackageName(line.packageName)),
+                  subtitle: Text(esimDisplayStatus(line.status))),
+                ListTile(title: const Text('ICCID'), subtitle: SelectableText(line.iccid)),
+                ListTile(title: const Text('Customer'), subtitle: Text(line.customerName.isEmpty ? 'Not reported' : line.customerName)),
+                if (line.mobileNumber.isNotEmpty)
+                  ListTile(title: const Text('Mobile number'), subtitle: SelectableText(line.mobileNumber)),
+                if (line.validityDays != null)
+                  ListTile(title: const Text('Validity'), subtitle: Text('${line.validityDays} days')),
+                const Text('Only verified line actions are available. No purchase is submitted from this screen.'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _inventoryFilter<T>({required T value, required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?> onChanged}) {
     final theme = Theme.of(context);
@@ -395,9 +434,11 @@ class _EsimCard extends StatelessWidget {
         ? 'ready_to_install' : status);
     final color = active ? AppColors.success : expired ? AppColors.warning : AppColors.primary;
     final name = esimDisplayPackageName(esim.packageName);
-    final data = RegExp(r'\b\d+(?:\.\d+)?\s*(?:GB|MB|TB)\b', caseSensitive: false).firstMatch(name)?.group(0);
-    final duration = RegExp(r'\b\d+\s*(?:days?|d)\b', caseSensitive: false).firstMatch(name)?.group(0);
-    final firstMetric = [if (data != null) name.indexOf(data), if (duration != null) name.indexOf(duration)]
+    final nameData = RegExp(r'\b\d+(?:\.\d+)?\s*(?:GB|MB|TB)\b', caseSensitive: false).firstMatch(name)?.group(0);
+    final nameDuration = RegExp(r'\b\d+\s*(?:days?|d)\b', caseSensitive: false).firstMatch(name)?.group(0);
+    final data = esim.dataGb != null ? '${esim.dataGb!.toStringAsFixed(esim.dataGb! % 1 == 0 ? 0 : 2)} GB' : nameData;
+    final duration = esim.validityDays != null ? '${esim.validityDays} days' : nameDuration;
+    final firstMetric = [if (nameData != null) name.indexOf(nameData), if (nameDuration != null) name.indexOf(nameDuration)]
         .fold<int>(name.length, (a, b) => a < b ? a : b);
     final prefix = name.substring(0, firstMetric).replaceFirst(RegExp(r'[\s,·|:/–—-]+$'), '').trim();
     final title = prefix.isNotEmpty ? prefix : esimDisplayPackageName(esim.provider);
