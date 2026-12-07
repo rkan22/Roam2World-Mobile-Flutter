@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -135,18 +136,13 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            B2BSpacing.lg,
-            B2BSpacing.xs,
-            B2BSpacing.lg,
-            B2BSpacing.xxl,
-          ),
+          padding: WorkspaceLayout.pagePadding(context, top: 8, maxWidth: 820),
           children: [
-            FilledButton.icon(
+            WorkspaceSection(title: 'Remote SIM programming', icon: Icons.sim_card_download_outlined, subtitle: 'Select an authorized desktop agent to process physical SIM jobs.', child: FilledButton.icon(
               onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteSimAgentScreen())),
-              icon: const Icon(Icons.sim_card_download_outlined),
+              icon: const Icon(Icons.arrow_forward_rounded),
               label: const Text('Remote physical SIM provisioning'),
-            ),
+            )),
             const SizedBox(height: B2BSpacing.lg),
             Text(
               'Profile inspection',
