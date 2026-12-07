@@ -20,6 +20,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
   final _searchController = TextEditingController();
 
   bool _loading = true;
+  int _page = 1;
+  int _request = 0;
   String? _error;
   CustomerDirectory? _directory;
   _CustomerFilter _filter = _CustomerFilter.all;
@@ -41,23 +43,27 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   void _refreshSearch() => setState(() {});
 
-  Future<void> _load() async {
+  Future<void> _load({int page = 1}) async {
+    final request = ++_request;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final directory = await _repository.fetchCustomers();
-      if (!mounted) return;
-      setState(() => _directory = directory);
+      final directory = await _repository.fetchCustomers(page: page);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _directory = directory;
+        _page = page;
+      });
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() => _error = error.message);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() => _error = 'Customers could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
@@ -103,6 +109,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final visible = _visibleCustomers;
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _loading ? null : () => _editCustomer(),
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('New customer'),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -112,7 +123,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
               B2BSpacing.lg,
               B2BSpacing.md,
               B2BSpacing.lg,
-              B2BSpacing.xxl,
+              96,
             ),
             children: [
               _Header(onBack: _handleBack, onRefresh: _load),
@@ -183,11 +194,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   const SizedBox(height: B2BSpacing.sm),
                 ],
               ],
+              if (!_loading && _error == null && (_page > 1 || _directory?.hasNext == true))
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(onPressed: _page > 1 ? () => _load(page: _page - 1) : null, child: const Text('Previous')),
+                    Text('Page $_page'),
+                    TextButton(onPressed: _directory?.hasNext == true ? () => _load(page: _page + 1) : null, child: const Text('Next')),
+                  ],
+                ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _editCustomer([CustomerDirectoryItem? customer]) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _CustomerEditor(repository: _repository, customer: customer),
+    );
+    if (mounted && saved == true) await _load(page: customer == null ? 1 : _page);
   }
 
   Future<void> _showCustomer(CustomerDirectoryItem customer) async {
@@ -229,6 +258,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     '${customer.activeEsims} active · ${customer.totalEsims} total',
               ),
               const SizedBox(height: 18),
+              if (customer.id != null)
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _editCustomer(customer);
+                  },
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit customer'),
+                ),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -612,3 +650,76 @@ String _initials(String name) {
 String _money(double value) => 'USD ${value.toStringAsFixed(2)}';
 String _orDash(String value) =>
     value.trim().isEmpty ? 'Not provided' : value.trim();
+
+
+class _CustomerEditor extends StatefulWidget {
+  const _CustomerEditor({required this.repository, this.customer});
+  final CustomersRepository repository;
+  final CustomerDirectoryItem? customer;
+
+  @override
+  State<_CustomerEditor> createState() => _CustomerEditorState();
+}
+
+class _CustomerEditorState extends State<_CustomerEditor> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.customer?.name);
+  late final _email = TextEditingController(text: widget.customer?.email);
+  late final _phone = TextEditingController(text: widget.customer?.phoneNumber);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    setState(() { _saving = true; _error = null; });
+    try {
+      await widget.repository.saveCustomer(
+        id: widget.customer?.id,
+        name: _name.text,
+        email: _email.text,
+        phone: _phone.text,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Save could not be confirmed. Refresh the customer list before retrying.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
+      title: Text(widget.customer == null ? 'New customer' : 'Edit customer'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(controller: _name, enabled: !_saving, decoration: const InputDecoration(labelText: 'Full name'), validator: (v) => (v ?? '').trim().isEmpty ? 'Enter full name' : null),
+              TextFormField(controller: _email, enabled: !_saving, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email'), validator: (v) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((v ?? '').trim()) ? null : 'Enter a valid email'),
+              TextFormField(controller: _phone, enabled: !_saving, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (+ country code)'), validator: (v) => RegExp(r'^\+\d{9,15}$').hasMatch((v ?? '').trim()) ? null : 'Enter international phone number'),
+              if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving...' : 'Save')),
+      ],
+    ),
+  );
+}
