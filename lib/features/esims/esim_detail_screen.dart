@@ -188,14 +188,19 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       final line = _esim;
       final options = await _repository.fetchOwnedPlanQuotes(line);
       if (!mounted) return;
-      final scope = 'worldmove_daily_${line.id}';
+      final isPluscell = line.isExplicitEsim && line.providerKey.toLowerCase() == 'tsim';
+      final scope = isPluscell ? 'pluscell_renewal_${line.id}' : 'worldmove_daily_${line.id}';
       final storage = TokenStorage();
-      final canCheckout = line.isPhysical && line.providerKey.toLowerCase() == 'worldmove';
+      final canCheckout = isPluscell || (line.isPhysical && line.providerKey.toLowerCase() == 'worldmove');
       if (canCheckout) {
         final pending = await storage.readPendingActivation(scope);
         if (!mounted) return;
         if (pending != null && pending.isNotEmpty) {
-          await _checkPendingTopup(storage, scope, pending);
+          if (isPluscell) {
+            await _showPendingRenewal(pending);
+          } else {
+            await _checkPendingTopup(storage, scope, pending);
+          }
           return;
         }
       }
@@ -236,19 +241,41 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       if (selected == null || !mounted) return;
       final payment = await _confirmTopup(line, selected);
       if (payment == null || !mounted) return;
-      final reference = 'wm_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 30)}';
+      final prefix = isPluscell ? 'tsim' : 'wm';
+      final reference = '${prefix}_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 30)}';
       if (await storage.readPendingActivation(scope) != null) {
         throw StateError('A prior top-up is pending.');
       }
       await storage.savePendingActivation(scope, reference);
       if (!mounted) return;
       try {
-        await _repository.submitOwnedWorldmoveTopup(line, selected, reference: reference, payment: payment);
+        if (isPluscell) {
+          final result = await _repository.submitOwnedPluscellRenewal(
+            line, selected, reference: reference, payment: payment);
+          if (result['success'] == true && result['status'] == 'completed' &&
+              result['reconciliation_required'] != true &&
+              int.tryParse('${result['financial_order_id']}') != null) {
+            await storage.clearPendingActivation(scope);
+            if (mounted) {
+              R2WToast.success(context, 'Renewal completed.');
+              await _load();
+            }
+            return;
+          }
+        } else {
+          await _repository.submitOwnedWorldmoveTopup(line, selected, reference: reference, payment: payment);
+        }
       } catch (_) {
         // A transport or supplier error does not prove the order was unsent.
         // Keep the reference and check only the authoritative status endpoint.
       }
-      if (mounted) await _checkPendingTopup(storage, scope, reference);
+      if (mounted) {
+        if (isPluscell) {
+          await _showPendingRenewal(reference);
+        } else {
+          await _checkPendingTopup(storage, scope, reference);
+        }
+      }
     } on ApiException catch (error) {
       if (mounted) R2WToast.error(context, error.message);
     } catch (_) {
@@ -264,7 +291,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: const Text('Confirm SIM top-up'),
+          title: Text(line.isPhysical ? 'Confirm SIM top-up' : 'Confirm eSIM renewal'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -287,7 +314,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     if (value != null) update(() => payment = value);
                   },
                 ),
-                const Text('This submits one paid top-up. A pending result must be reconciled before another purchase.'),
+                const Text('This submits one paid order. A pending result must be reconciled before another purchase.'),
               ],
             ),
           ),
@@ -296,6 +323,18 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
             FilledButton(onPressed: () => Navigator.pop(context, payment), child: const Text('Confirm and pay')),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showPendingRenewal(String reference) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Renewal status pending'),
+        content: Text('Do not submit another renewal. Check Orders or contact support with reference: $reference. This device retains the reference until the transaction can be reconciled.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
       ),
     );
   }
