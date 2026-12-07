@@ -78,7 +78,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final orderNumber = order.orderNumber.trim().isEmpty
         ? 'Order #${order.id}'
         : order.orderNumber.trim();
-    final hasLinkedSim = order.esimId != null;
+    final hasLinkedSim = !order.isPhysical && order.esimId != null;
 
     return Scaffold(
       body: SafeArea(
@@ -206,6 +206,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   _DetailRow(label: 'Order', value: orderNumber),
                   _DetailRow(label: 'Customer', value: customer),
                   _DetailRow(label: 'Package', value: order.packageName),
+                  _DetailRow(label: 'Type', value: order.isPhysical ? 'Physical SIM' : order.orderType == 'esim' ? 'eSIM' : 'Not available'),
+                  if (order.paymentMethod.isNotEmpty) _DetailRow(label: 'Payment', value: order.paymentMethod.replaceAll('_', ' ')),
                   _DetailRow(label: 'Amount', value: order.formattedAmount),
                   _DetailRow(
                     label: 'Status',
@@ -221,6 +223,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ),
             const SizedBox(height: B2BSpacing.xl),
+            if (order.isPhysical)
+              const Text('Physical SIM order. The order status above reflects the financial order; no eSIM installation is required.')
+            else ...[
             Text('Provisioning', style: theme.textTheme.titleLarge),
             const SizedBox(height: B2BSpacing.sm),
             B2BSurface(
@@ -318,6 +323,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
               ),
             ),
+            ],
           ],
         ),
       ),
