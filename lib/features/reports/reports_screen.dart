@@ -32,6 +32,40 @@ class _ReportsScreenState extends State<ReportsScreen> {
   List<MobileOrderSummary> _orders = const [];
   bool _loading = true;
   String? _error;
+  int _request = 0;
+  int _period = 30;
+  DateTimeRange? _customRange;
+
+  bool _inPeriod(MobileOrderSummary order) {
+    final date = order.createdAt?.toLocal();
+    if (date == null) return false;
+    final now = DateTime.now();
+    if (_period == 0) return !date.isAfter(now);
+    final range = _customRange;
+    final start = _period == -1 && range != null ? range.start : DateTime(now.year, now.month, now.day - _period + 1);
+    final end = _period == -1 && range != null ? DateTime(range.end.year, range.end.month, range.end.day + 1) : now;
+    return !date.isBefore(start) && date.isBefore(end);
+  }
+
+  Future<List<MobileOrderSummary>> _fetchCompleteOrders() async {
+    final orders = <MobileOrderSummary>[];
+    final seen = <int>{};
+    for (var page = 0; page < 100; page++) {
+      final result = await _ordersRepository.fetchOrders(offset: orders.length, limit: 100);
+      if (result.totalCount == null) throw StateError('Complete order reporting is unavailable.');
+      for (final order in result.orders) {
+        if (order.id <= 0 || !seen.add(order.id)) throw StateError('Order history changed; refresh the report.');
+        orders.add(order);
+      }
+      if (!result.hasMore) {
+        if (orders.length != result.totalCount) throw StateError('Incomplete order history.');
+        return orders;
+      }
+      if (result.orders.isEmpty) throw StateError('Incomplete order history.');
+    }
+    throw StateError('Report exceeds the supported 10,000 orders.');
+  }
+
 
   @override
   void initState() {
@@ -52,26 +86,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
+    final request = ++_request;
     setState(() {
-      _loading = _dashboard == null;
+      _loading = true;
       _error = null;
     });
     try {
       final results = await Future.wait<dynamic>([
         _dashboardRepository.fetchDashboard(forceRefresh: forceRefresh),
-        _ordersRepository.fetchOrders(),
+        _fetchCompleteOrders(),
       ]);
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _dashboard = results[0] as DashboardData;
-        _orders = (results[1] as OrderHistory).orders;
+        _orders = results[1] as List<MobileOrderSummary>;
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted && request == _request) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Reports could not be loaded.');
+      if (mounted && request == _request) setState(() => _error = 'Reports could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
@@ -95,17 +130,43 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 onRefresh: () => _load(forceRefresh: true),
               ),
               const SizedBox(height: B2BSpacing.lg),
-              if (_loading && _dashboard == null)
+              if (_loading)
                 const ContentLoadingState(
                   label: 'Preparing business reports...',
                 )
-              else if (_error != null && _dashboard == null)
+              else if (_error != null)
                 ContentErrorState(
                   message: _error!,
                   onRetry: () => _load(forceRefresh: true),
                 )
-              else if (_dashboard != null)
+              else if (_dashboard != null) ...[
+                DropdownButtonFormField<int>(
+                  initialValue: _period,
+                  decoration: const InputDecoration(labelText: 'Reporting period'),
+                  items: const [
+                    DropdownMenuItem(value: 7, child: Text('Last 7 days')),
+                    DropdownMenuItem(value: 30, child: Text('Last 30 days')),
+                    DropdownMenuItem(value: 90, child: Text('Last 90 days')),
+                    DropdownMenuItem(value: 0, child: Text('All time')),
+                    DropdownMenuItem(value: -1, child: Text('Custom dates')),
+                  ],
+                  onChanged: (value) async {
+                    if (value == null) return;
+                    if (value == -1) {
+                      final now = DateTime.now();
+                      final range = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: now, initialDateRange: _customRange);
+                      if (!mounted || range == null) return;
+                      setState(() { _customRange = range; _period = value; });
+                    } else {
+                      setState(() => _period = value);
+                    }
+                  },
+                ),
+                if (_period == -1 && _customRange != null)
+                  Text('${_customRange!.start.toIso8601String().substring(0, 10)} – ${_customRange!.end.toIso8601String().substring(0, 10)}'),
+                const SizedBox(height: B2BSpacing.md),
                 ..._content(_dashboard!),
+              ],
             ],
           ),
         ),
@@ -115,7 +176,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   List<Widget> _content(DashboardData data) {
     final completed = _orders
-        .where((order) => _isCompleted(order.status))
+        .where((order) => _inPeriod(order) && _isCompleted(order.status))
         .toList(growable: false);
     final fx = CurrencyController.instance;
     final converted = <double>[];
@@ -129,6 +190,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
     final averageOrder = completed.isEmpty ? 0.0 :
         converted.fold<double>(0, (sum, amount) => sum + amount) / completed.length;
+    final periodTotal = converted.fold<double>(0, (sum, amount) => sum + amount);
+    final periodLabel = completeCoverage ? fx.format(periodTotal, fromCurrency: fx.selectedCurrency) : '—';
     final averageLabel = completeCoverage
         ? fx.format(averageOrder, fromCurrency: fx.selectedCurrency)
         : '—';
@@ -150,12 +213,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ReportsKpiLayout(
         children: [
           B2BMetricCard(
-            label: 'Monthly sales',
-            value: fx.format(data.monthlySales, fromCurrency: data.currency),
+            label: 'Period completed sales',
+            value: approximate && completeCoverage ? '≈$periodLabel' : periodLabel,
             icon: Icons.show_chart_rounded,
           ),
           B2BMetricCard(
-            label: 'Today sales',
+            label: 'Today sales (live)',
             value: fx.format(data.todaySales, fromCurrency: data.currency),
             icon: Icons.today_rounded,
           ),
@@ -377,7 +440,7 @@ class _RevenuePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle(title: 'Revenue trend', caption: 'Last 7 days'),
+        const _SectionTitle(title: 'Revenue trend', caption: 'Recent 7 days within period'),
         const SizedBox(height: B2BSpacing.md),
         B2BSurface(
           child: SizedBox(
