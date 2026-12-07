@@ -336,7 +336,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Packages',
+                      'Packages (${visible.length})',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
                       ),
@@ -413,10 +413,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
         final columns = constraints.maxWidth < 620 ||
                 MediaQuery.textScalerOf(context).scale(12) > 16
             ? 1 : constraints.maxWidth >= 1050 ? 3 : 2;
-        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+        final width = (constraints.maxWidth - (columns - 1) * 14) / columns;
         return Wrap(
-          spacing: 10,
-          runSpacing: 10,
+          spacing: 14,
+          runSpacing: 14,
           children: [
             for (final package in visible)
               SizedBox(
@@ -677,62 +677,89 @@ class _OperatorPlanCard extends StatelessWidget {
     final daily = _PackagesScreenState._isDaily(package);
     final premium = package.id.toUpperCase().contains('10MAX');
     final title = premium ? '${package.destination} Premium (Daily)' : package.destination;
-    const accent = Color(0xFF03A9F4);
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
+    final publicOperator = package.provider.toLowerCase() == 'worldmove' &&
+        physical && package.id.toUpperCase().startsWith('WM-TR-')
+        ? 'Turkcell' : operator;
+    final quota = premium ? '1 GB / Day' : daily &&
+        !RegExp(r'day|daily', caseSensitive: false).hasMatch(data)
+        ? '$data / Day' : data;
     return Material(
       color: scheme.surface,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(11),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            _CatalogFlag(code: code, region: region, size: 44),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
-              Text('${premium ? '10 Mbps · 1 GB / Day' : daily ? '$data / Day' : data} · ${package.validityLabel}',
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall),
-              const SizedBox(height: 5),
-              Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _CatalogOperatorLogo(operator: package.provider.toLowerCase() == 'worldmove' &&
-                    physical && package.id.toUpperCase().startsWith('WM-TR-')
-                    ? 'Turkcell' : operator),
-                if (operator.toLowerCase() == 'pluscell lite')
-                  Text('Lite', style: theme.textTheme.labelSmall),
-                if (daily) _tag(context, premium ? 'Daily Unlimited' : 'Daily'),
-              ]),
-            ])),
-            const SizedBox(width: 7),
-            SizedBox(width: 100, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        child: Container(
+          constraints: BoxConstraints(minHeight: largeText ? 0 : 238),
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              _CatalogFlag(code: code, region: region, size: 40),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                _CatalogOperatorLogo(operator: publicOperator),
+              ])),
+              const SizedBox(width: 8),
               _tag(context, physical ? 'SIM' : 'eSIM',
                   icon: physical ? Icons.sim_card_outlined : Icons.memory_rounded),
-              const SizedBox(height: 4),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(price,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-              const SizedBox(height: 4),
-              SizedBox(width: double.infinity, child: FilledButton(
+            ]),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: .07),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(quota, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: scheme.primary, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 5),
+                Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  _fact(context, Icons.calendar_today_outlined, package.validityLabel),
+                  if (premium) _fact(context, Icons.speed_rounded, '10 Mbps · Unlimited')
+                  else if (daily) _fact(context, Icons.repeat_rounded, 'Daily'),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Partner price', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(price, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+              ])),
+              const SizedBox(width: 8),
+              FilledButton(
                 onPressed: onTap,
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent, foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  minimumSize: const Size(92, 44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: Text(package.canPurchase ? 'Order' : 'Details',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-              )),
-            ])),
+                child: Text(package.canPurchase ? 'Order' : 'Details'),
+              ),
+            ]),
           ]),
         ),
       ),
     );
+  }
+
+  Widget _fact(BuildContext context, IconData icon, String value) {
+    final theme = Theme.of(context);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 15, color: theme.colorScheme.onSurfaceVariant),
+      const SizedBox(width: 5),
+      Flexible(child: Text(value, style: theme.textTheme.bodySmall)),
+    ]);
   }
 
   Widget _tag(BuildContext context, String text, {IconData? icon}) {
