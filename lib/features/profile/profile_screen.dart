@@ -8,15 +8,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/currency/currency_controller.dart';
 
 import '../../core/auth/biometric_auth_service.dart';
-import '../../core/routing/app_role.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_session.dart';
-import '../dashboard/dashboard_data.dart';
-import '../dashboard/dashboard_repository.dart';
 import 'profile_repository.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -35,7 +32,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   AuthSession? _session;
   MobileUserProfile? _profile;
-  DashboardData? _dashboard;
   String _version = '';
   bool _loading = true;
   bool _savingPassword = false;
@@ -105,21 +101,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() => _loading = true);
     final session = await _authRepository.readStoredProfile();
     MobileUserProfile? profile;
-    DashboardData? dashboard;
     try {
       profile = await _profileRepository.fetchProfile();
     } catch (_) {}
-    final role = parseAppRole(profile?.role ?? session?.role);
-    if (role == AppRole.dealer) {
-      try {
-        dashboard = await DashboardRepository(role: role).fetchDashboard();
-      } catch (_) {}
-    }
     if (!mounted) return;
     setState(() {
       _session = session;
       _profile = profile;
-      _dashboard = dashboard;
       _loading = false;
     });
   }
@@ -346,8 +334,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDealer =
-        parseAppRole(_profile?.role ?? _session?.role) == AppRole.dealer;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: dark ? const Color(0xFF0B1220) : null,
@@ -357,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: WorkspaceLayout.pagePadding(context, top: 14, bottom: 30, maxWidth: 840),
+            padding: WorkspaceLayout.pagePadding(context, top: 14, bottom: 40, maxWidth: 840),
             children: [
               Text('My Profile', style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: 4),
@@ -385,15 +371,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _navigationTile(Icons.language_rounded, 'Language & Preferences', () => context.push('/settings')),
                 const Divider(height: 1),
                 _navigationTile(Icons.help_outline_rounded, 'Help & Support', () => context.push('/support')),
-                if (isDealer && _dashboard != null) ...[
-                  const Divider(height: 1),
-                  _profileTile(Icons.bar_chart_rounded, 'Quick Stats', _quickStats()),
-                ],
               ])),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               _logoutCard(),
               if (_version.isNotEmpty) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Text(_version, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
               ],
             ],
@@ -455,7 +437,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Icons.currency_exchange_rounded => 'currency',
       Icons.language_rounded => 'language',
       Icons.help_outline_rounded => 'support',
-      Icons.bar_chart_rounded => 'revenue',
       Icons.person_rounded => 'profile',
       _ => 'settings',
     };
@@ -482,8 +463,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       minTileHeight: 48,
       childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       leading: _profileIcon(icon, size: 28),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: value == null ? null : Text(value, style: Theme.of(context).textTheme.bodySmall),
+      title: Row(children: [Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))), if (value != null) ...[const SizedBox(width: 8), Text(value, style: Theme.of(context).textTheme.bodySmall)] ]),
       children: [
         child,
         if (action != null) ...[
@@ -548,48 +528,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             DateFormat('MMM d, yyyy, HH:mm').format(login.toLocal()),
             last: true,
           ),
-      ],
-    );
-  }
-
-  Widget _quickStats() {
-    final data = _dashboard!;
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.55,
-      children: [
-        _stat(
-          'Total eSIMs',
-          '${data.totalEsimCount}',
-          Icons.sim_card_outlined,
-          const Color(0xFF334155),
-          const Color(0xFFF1F5F9),
-        ),
-        _stat(
-          'Active eSIMs',
-          '${data.activeEsimCount}',
-          Icons.check_circle_outline_rounded,
-          AppColors.success,
-          AppColors.successSoft,
-        ),
-        _stat(
-          'Total Orders',
-          '${data.totalOrders}',
-          Icons.receipt_long_outlined,
-          AppColors.violet,
-          const Color(0xFFF3EEFF),
-        ),
-        _stat(
-          'Sales (${data.period})',
-          _money(data.monthlySales, data.currency),
-          Icons.payments_outlined,
-          AppColors.orange,
-          const Color(0xFFFFF2E8),
-        ),
       ],
     );
   }
@@ -749,57 +687,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  Widget _stat(
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-    Color soft,
-  ) => B2BSurface(
-    padding: const EdgeInsets.all(13),
-    child: Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: soft,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+
 }
 
 String _roleLabel(String? value) {
@@ -811,14 +699,3 @@ String _roleLabel(String? value) {
   return role.isEmpty ? 'Account' : role;
 }
 
-String _money(double value, String currency) {
-  final normalized = currency.trim().toUpperCase();
-  final symbol = switch (normalized) {
-    'USD' => r'$',
-    'EUR' => '€',
-    'GBP' => '£',
-    'TRY' => '₺',
-    _ => '$normalized ',
-  };
-  return '$symbol${NumberFormat('#,##0.00', 'en_US').format(value)}';
-}
