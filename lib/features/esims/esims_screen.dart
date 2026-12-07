@@ -310,32 +310,85 @@ class _EsimsScreenState extends State<EsimsScreen> {
     );
   }
   Future<void> _showPhysicalDetails(MobileEsim line) async {
+    Map<String, dynamic>? tracking;
+    bool busy = false;
+    String? error;
+    final canTrack = line.capabilities['tracking_workspace_request'] is Map;
+    String usage(dynamic value) {
+      final number = double.tryParse('$value');
+      return number != null && number.isFinite && number >= 0
+          ? '${number.toStringAsFixed(2)} GB' : 'Not available';
+    }
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Physical SIM', style: Theme.of(context).textTheme.titleLarge),
-                ListTile(title: Text(esimDisplayPackageName(line.packageName)),
-                  subtitle: Text(esimDisplayStatus(line.status))),
-                ListTile(title: const Text('ICCID'), subtitle: SelectableText(line.iccid)),
-                ListTile(title: const Text('Customer'), subtitle: Text(line.customerName.isEmpty ? 'Not reported' : line.customerName)),
-                if (line.mobileNumber.isNotEmpty)
-                  ListTile(title: const Text('Mobile number'), subtitle: SelectableText(line.mobileNumber)),
-                if (line.validityDays != null)
-                  ListTile(title: const Text('Validity'), subtitle: Text('${line.validityDays} days')),
-                const Text('Only verified line actions are available. No purchase is submitted from this screen.'),
-              ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          Future<void> read({required bool refresh}) async {
+            if (busy) return;
+            update(() { busy = true; error = null; });
+            try {
+              final result = await _repository.fetchPhysicalTracking(line, refresh: refresh);
+              if (context.mounted) update(() => tracking = result);
+            } catch (_) {
+              if (context.mounted) update(() => error = 'Verified tracking is unavailable.');
+            } finally {
+              if (context.mounted) update(() => busy = false);
+            }
+          }
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Physical SIM', style: Theme.of(context).textTheme.titleLarge),
+                    ListTile(title: Text(esimDisplayPackageName(line.packageName)),
+                      subtitle: Text(esimDisplayStatus(line.status))),
+                    ListTile(title: const Text('ICCID'), subtitle: SelectableText(line.iccid)),
+                    ListTile(title: const Text('Customer'), subtitle: Text(line.customerName.isEmpty ? 'Not reported' : line.customerName)),
+                    if (line.mobileNumber.isNotEmpty || tracking?['phone_number'] != null)
+                      ListTile(title: const Text('Mobile number'),
+                        subtitle: SelectableText(line.mobileNumber.isNotEmpty ? line.mobileNumber : '${tracking?['phone_number']}')),
+                    if (line.validityDays != null)
+                      ListTile(title: const Text('Validity'), subtitle: Text('${line.validityDays} days')),
+                    if (canTrack) ...[
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => read(refresh: false),
+                        icon: const Icon(Icons.history_rounded),
+                        label: const Text('Check tracking status'),
+                      ),
+                      if (tracking?['usage_query_enabled'] == true)
+                        FilledButton.icon(
+                          onPressed: busy ? null : () => read(refresh: true),
+                          icon: const Icon(Icons.sync_rounded),
+                          label: const Text('Refresh verified usage'),
+                        ),
+                      if (busy) const LinearProgressIndicator(),
+                      if (error != null) Text(error!),
+                      if (tracking != null) ...[
+                        if (tracking!['usage_verified'] == true) ...[
+                          for (final entry in const [('Total', 'total_gb'), ('Used', 'used_gb'), ('Remaining', 'remaining_gb')])
+                            ListTile(title: Text(entry.$1), trailing: Text(usage(tracking![entry.$2]))),
+                          Text(tracking!['usage_source'] == 'live' ? 'Live verified reading' : 'Stored verified reading'),
+                          if (tracking!['usage_checked_at'] != null)
+                            Text('Checked: ${tracking!['usage_checked_at']}'),
+                        ] else
+                          const Text('No verified usage measurement available.'),
+                        if (tracking!['usage_query_enabled'] != true)
+                          const Text('Live tracking is not approved for this line.'),
+                      ],
+                    ],
+                    const Text('No purchase is submitted from this screen.'),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
