@@ -346,57 +346,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: WorkspaceLayout.pagePadding(context, top: 14, bottom: 30, maxWidth: 840),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Profile Settings',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          isDealer
-                              ? 'Manage your dealer account and preferences.'
-                              : 'Manage your account and preferences.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _loading ? null : _editProfile,
-                    icon: const Icon(Icons.edit_outlined, size: 17),
-                    label: const Text('Edit Profile'),
-                  ),
+              Text('My Profile', style: Theme.of(context).textTheme.headlineLarge),
+              const SizedBox(height: 4),
+              Text('Account and application settings', style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 20),
+              _profileHero(),
+              const SizedBox(height: 16),
+              if (_loading) const LinearProgressIndicator(),
+              B2BSurface(padding: EdgeInsets.zero, radius: 18, showShadow: false, child: Column(children: [
+                _profileTile(Icons.manage_accounts_outlined, 'Account Settings', _personalInformation(), action: _loading ? null : _editProfile, actionLabel: 'Edit profile'),
+                const Divider(height: 1),
+                _profileTile(Icons.verified_user_outlined, 'Account Status', _accountStatus()),
+                const Divider(height: 1),
+                _profileTile(Icons.lock_outline_rounded, 'Security', Column(children: [
+                  _passwordForm(),
+                  if (_biometricAvailable) ...[const SizedBox(height: 16), _securitySettings()],
+                ])),
+                const Divider(height: 1),
+                _navigationTile(Icons.notifications_none_rounded, 'Notifications', () => context.push('/notifications')),
+                const Divider(height: 1),
+                _profileTile(Icons.palette_outlined, 'Appearance', _themeSettings()),
+                const Divider(height: 1),
+                _navigationTile(Icons.tune_rounded, 'Workspace Preferences', () => context.push('/settings')),
+                const Divider(height: 1),
+                _navigationTile(Icons.help_outline_rounded, 'Help & Support', () => context.push('/support')),
+                if (isDealer && _dashboard != null) ...[
+                  const Divider(height: 1),
+                  _profileTile(Icons.bar_chart_rounded, 'Quick Stats', _quickStats()),
                 ],
-              ),
-              const SizedBox(height: 18),
-              _section('Personal Information', _personalInformation()),
-              const SizedBox(height: 18),
-              _section('Account Status', _accountStatus()),
-              if (isDealer && _dashboard != null) ...[
-                const SizedBox(height: 18),
-                Text(
-                  'Quick Stats',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 10),
-                _quickStats(),
-              ],
-              const SizedBox(height: 18),
-              _section('Change Password', _passwordForm()),
-              if (_biometricAvailable) ...[
-                const SizedBox(height: 18),
-                _section('Security', _securitySettings()),
-              ],
-              const SizedBox(height: 18),
-              _section('Theme Settings', _themeSettings()),
+              ])),
               const SizedBox(height: 18),
               _logoutCard(),
             ],
@@ -406,19 +384,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _section(String title, Widget child) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        title,
-        style: Theme.of(
-          context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+  Widget _profileHero() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return B2BSurface(
+      backgroundColor: dark ? const Color(0xFF102C49) : const Color(0xFFEAF6FF),
+      borderColor: dark ? const Color(0xFF23547B) : const Color(0xFFB8DFF5),
+      radius: 18, showShadow: false,
+      child: InkWell(
+        onTap: _loading ? null : _editProfile,
+        child: Row(children: [
+          Container(width: 60, height: 60,
+            decoration: const BoxDecoration(shape: BoxShape.circle,
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF54CFFF), Color(0xFF0862AC)])),
+            child: const Icon(Icons.person_rounded, color: Colors.white, size: 36)),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_loading ? 'Loading account…' : _fullName,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(_roleLabel(_profile?.role ?? _session?.role), style: Theme.of(context).textTheme.bodyMedium),
+          ])),
+          const Icon(Icons.chevron_right_rounded),
+        ]),
       ),
-      const SizedBox(height: 10),
-      B2BSurface(padding: const EdgeInsets.all(16), child: child),
-    ],
+    );
+  }
+
+  Widget _navigationTile(IconData icon, String title, VoidCallback action) => ListTile(
+    minTileHeight: 58, leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    trailing: const Icon(Icons.chevron_right_rounded), onTap: action,
   );
+
+  Widget _profileTile(IconData icon, String title, Widget child, {VoidCallback? action, String? actionLabel}) =>
+    ExpansionTile(
+      maintainState: true,
+      shape: const Border(), collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      children: [
+        child,
+        if (action != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, child: OutlinedButton(onPressed: action, child: Text(actionLabel ?? 'Edit'))),
+        ],
+      ],
+    );
 
   Widget _personalInformation() => Column(
     children: [
@@ -458,8 +472,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         _info(
           'Status',
-          _profile?.isActive == false ? 'Inactive' : 'Active',
-          valueColor: _profile?.isActive == false
+          _profile == null ? 'Unavailable' : _profile!.isActive == false ? 'Inactive' : 'Active',
+          valueColor: _profile == null ? Theme.of(context).colorScheme.onSurfaceVariant : _profile?.isActive == false
               ? AppColors.danger
               : AppColors.success,
         ),
@@ -637,41 +651,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _logoutCard() => B2BSurface(
-    padding: const EdgeInsets.all(16),
-    child: Row(
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.danger.withValues(alpha: .08),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: const Icon(Icons.logout_rounded, color: AppColors.danger),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Log out', style: TextStyle(fontWeight: FontWeight.w900)),
-              SizedBox(height: 2),
-              Text(
-                'End this session on this device',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
-        TextButton(
-          onPressed: _logout,
-          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: const Text('Log out'),
-        ),
-      ],
-    ),
-  );
+  Widget _logoutCard() => SizedBox(width: double.infinity, child: OutlinedButton.icon(
+    onPressed: _logout,
+    style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger,
+      side: const BorderSide(color: AppColors.danger), minimumSize: const Size(0, 50)),
+    icon: const Icon(Icons.logout_rounded), label: const Text('Log out'),
+  ));
 
   Widget _info(
     String label,
