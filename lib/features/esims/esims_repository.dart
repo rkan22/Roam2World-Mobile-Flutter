@@ -180,6 +180,242 @@ class EsimsRepository {
     return const [];
   }
 
+  Future<Map<String, dynamic>> submitOwnedWorldmoveTopup(
+    MobileEsim line, OwnedPlanQuote quote, {
+    required String reference,
+    required String payment,
+  }) async {
+    final request = line.capabilities['topup_checkout_request'];
+    final options = line.capabilities['topup_options_request'];
+    if (line.id <= 0 || !line.isPhysical ||
+        line.providerKey.toLowerCase() != 'worldmove' ||
+        line.capabilities['topup'] != true || !quote.valid || !quote.released ||
+        request is! Map || request['method'] != 'POST' ||
+        request['path'] != '/api/v1/mobile/worldmove/topup/' ||
+        request['body'] is! Map || options is! Map ||
+        !RegExp(r'^[0-9]{20}(int id) {
+    return _apiClient.get<MobileEsim>(
+      ApiEndpoints.mobileEsimDetail(id),
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        final data = root['data'] is Map
+            ? Map<String, dynamic>.from(root['data'] as Map)
+            : root;
+        final item = data['esim'] is Map
+            ? Map<String, dynamic>.from(data['esim'] as Map)
+            : data;
+        return MobileEsim.fromJson(item);
+      },
+    );
+  }
+
+  Future<List<MobileRenewalOption>> fetchRenewalOptions(MobileEsim esim) async {
+    final provider = esim.providerKey.toLowerCase();
+    final path = provider.contains('tgt') || provider.contains('balkan')
+        ? ApiEndpoints.mobileTgtRenewalOptions(esim.id)
+        : provider.contains('vodafone') || provider.contains('airhub')
+        ? ApiEndpoints.mobileVodafoneRenewalOptions(esim.id)
+        : null;
+    if (path == null) return const [];
+
+    return _apiClient.get<List<MobileRenewalOption>>(
+      path,
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        final data = root['data'] is Map
+            ? Map<String, dynamic>.from(root['data'] as Map)
+            : root;
+        final rows = data['renewal_options'];
+        if (rows is! List) return const [];
+        return rows
+            .whereType<Map>()
+            .map(
+              (item) =>
+                  MobileRenewalOption.fromJson(Map<String, dynamic>.from(item)),
+            )
+            .toList(growable: false);
+      },
+    );
+  }
+
+  Future<String> renewTgtEsim(
+    int id, {
+    String? productCode,
+    int? dataGb,
+    double? finalPrice,
+  }) {
+    return _apiClient.post<String>(
+      ApiEndpoints.mobileTgtRenew,
+      data: {
+        'esim_id': id,
+        'source': 'mobile',
+        'product_code': productCode,
+        'renewal_data_gb': dataGb,
+        'final_price': finalPrice,
+      },
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        return '${root['message'] ?? root['data']?['message'] ?? 'Renewal submitted.'}';
+      },
+    );
+  }
+
+  Future<String> renewVodafoneEsim(int id, int dataGb, {double? finalPrice}) {
+    return _apiClient.post<String>(
+      ApiEndpoints.mobileVodafoneRenew,
+      data: {
+        'esim_id': id,
+        'renewal_data_gb': dataGb,
+        'source': 'mobile',
+        'final_price': finalPrice,
+      },
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        return '${root['message'] ?? 'Vodafone renewal submitted.'}';
+      },
+    );
+  }
+}
+
+
+class OwnedPlanQuote {
+  const OwnedPlanQuote({required this.id, required this.name, required this.days,
+    required this.usdPrice, required this.released});
+  final String id;
+  final String name;
+  final int? days;
+  final double? usdPrice;
+  final bool released;
+  bool get valid => id.isNotEmpty && usdPrice != null &&
+      usdPrice!.isFinite && usdPrice! > 0;
+}
+).hasMatch(line.iccid) ||
+        !const ['cash', 'bank_transfer', 'credit_card'].contains(payment) ||
+        !RegExp(r'^[a-zA-Z0-9_-]{8,80}(int id) {
+    return _apiClient.get<MobileEsim>(
+      ApiEndpoints.mobileEsimDetail(id),
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        final data = root['data'] is Map
+            ? Map<String, dynamic>.from(root['data'] as Map)
+            : root;
+        final item = data['esim'] is Map
+            ? Map<String, dynamic>.from(data['esim'] as Map)
+            : data;
+        return MobileEsim.fromJson(item);
+      },
+    );
+  }
+
+  Future<List<MobileRenewalOption>> fetchRenewalOptions(MobileEsim esim) async {
+    final provider = esim.providerKey.toLowerCase();
+    final path = provider.contains('tgt') || provider.contains('balkan')
+        ? ApiEndpoints.mobileTgtRenewalOptions(esim.id)
+        : provider.contains('vodafone') || provider.contains('airhub')
+        ? ApiEndpoints.mobileVodafoneRenewalOptions(esim.id)
+        : null;
+    if (path == null) return const [];
+
+    return _apiClient.get<List<MobileRenewalOption>>(
+      path,
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        final data = root['data'] is Map
+            ? Map<String, dynamic>.from(root['data'] as Map)
+            : root;
+        final rows = data['renewal_options'];
+        if (rows is! List) return const [];
+        return rows
+            .whereType<Map>()
+            .map(
+              (item) =>
+                  MobileRenewalOption.fromJson(Map<String, dynamic>.from(item)),
+            )
+            .toList(growable: false);
+      },
+    );
+  }
+
+  Future<String> renewTgtEsim(
+    int id, {
+    String? productCode,
+    int? dataGb,
+    double? finalPrice,
+  }) {
+    return _apiClient.post<String>(
+      ApiEndpoints.mobileTgtRenew,
+      data: {
+        'esim_id': id,
+        'source': 'mobile',
+        'product_code': productCode,
+        'renewal_data_gb': dataGb,
+        'final_price': finalPrice,
+      },
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        return '${root['message'] ?? root['data']?['message'] ?? 'Renewal submitted.'}';
+      },
+    );
+  }
+
+  Future<String> renewVodafoneEsim(int id, int dataGb, {double? finalPrice}) {
+    return _apiClient.post<String>(
+      ApiEndpoints.mobileVodafoneRenew,
+      data: {
+        'esim_id': id,
+        'renewal_data_gb': dataGb,
+        'source': 'mobile',
+        'final_price': finalPrice,
+      },
+      parser: (response) {
+        final root = Map<String, dynamic>.from(response as Map);
+        return '${root['message'] ?? 'Vodafone renewal submitted.'}';
+      },
+    );
+  }
+}
+
+
+class OwnedPlanQuote {
+  const OwnedPlanQuote({required this.id, required this.name, required this.days,
+    required this.usdPrice, required this.released});
+  final String id;
+  final String name;
+  final int? days;
+  final double? usdPrice;
+  final bool released;
+  bool get valid => id.isNotEmpty && usdPrice != null &&
+      usdPrice!.isFinite && usdPrice! > 0;
+}
+).hasMatch(reference)) {
+      throw StateError('Top-up checkout is unavailable.');
+    }
+    final body = request['body'] as Map;
+    final customer = int.tryParse('${body['client_id']}');
+    final sku = options['supplier_sku'];
+    if (body['simNum'] != line.iccid || customer == null || customer <= 0 ||
+        quote.days == null || quote.id != '$sku-${quote.days}D') {
+      throw StateError('Top-up identity mismatch.');
+    }
+    final current = await fetchOwnedPlanQuotes(line);
+    if (!current.any((p) => p.id == quote.id && p.released &&
+        p.usdPrice == quote.usdPrice)) {
+      throw StateError('Quote changed. Refresh packages before ordering.');
+    }
+    return _apiClient.post<Map<String, dynamic>>(
+      '/api/v1/mobile/worldmove/topup/',
+      data: {
+        'simNum': line.iccid,
+        'client_id': customer,
+        'wmproductId': quote.id,
+        'client_order_id': reference,
+        'customer_payment_method': payment,
+        'quoted_charge_usd': quote.usdPrice!.toStringAsFixed(2),
+      },
+      parser: (value) => Map<String, dynamic>.from(value as Map),
+    );
+  }
+
   Future<MobileEsim> fetchEsimDetail(int id) {
     return _apiClient.get<MobileEsim>(
       ApiEndpoints.mobileEsimDetail(id),
