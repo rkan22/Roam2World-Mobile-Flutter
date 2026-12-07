@@ -68,6 +68,7 @@ flutter:
   assets:
     - assets/catalog/europe.png
     - assets/branding/
+    - assets/fonts/
     - assets/onboarding/
     - assets/images/lpa/
     - assets/images/products/
