@@ -4,10 +4,11 @@ import '../../core/routing/app_role.dart';
 import '../../core/storage/token_storage.dart';
 
 class CustomerDirectory {
-  const CustomerDirectory({required this.customers, required this.count});
+  const CustomerDirectory({required this.customers, required this.count, this.hasNext = false});
 
   final List<CustomerDirectoryItem> customers;
   final int count;
+  final bool hasNext;
 
   /// Backwards-compatible name list used by existing callers/tests.
   List<String> get names =>
@@ -20,7 +21,7 @@ class CustomerDirectory {
     final data = root['data'] is Map
         ? Map<String, dynamic>.from(root['data'] as Map)
         : root;
-    final raw = data['clients'] ?? data['results'] ?? data['items'] ?? const [];
+    final raw = response is List ? response : data['clients'] ?? data['results'] ?? data['items'] ?? const [];
     final customers = raw is List
         ? raw
               .whereType<Map>()
@@ -34,6 +35,7 @@ class CustomerDirectory {
         : const <CustomerDirectoryItem>[];
     return CustomerDirectory(
       customers: customers,
+      hasNext: data['next'] != null && data['next'] != false && data['next'] != '',
       count:
           int.tryParse(
             '${data['count'] ?? data['total'] ?? customers.length}',
@@ -113,15 +115,44 @@ class CustomersRepository {
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
 
-  Future<CustomerDirectory> fetchCustomers() async {
+  Future<String> _endpoint() async {
     final profile = await _tokenStorage.readProfile();
     final role = parseAppRole(profile?['role']?.toString());
+    if (role == AppRole.dealer) return ApiEndpoints.dealerClients;
+    if (role == AppRole.reseller) return ApiEndpoints.resellerClients;
+    throw StateError('Customer management requires a reseller or dealer account.');
+  }
+
+  Future<CustomerDirectory> fetchCustomers({int page = 1}) async {
     return _apiClient.get<CustomerDirectory>(
-      role == AppRole.dealer
-          ? ApiEndpoints.dealerClients
-          : ApiEndpoints.resellerClients,
+      await _endpoint(),
+      queryParameters: {'page': page, 'page_size': 20},
       parser: CustomerDirectory.fromResponse,
     );
+  }
+
+  Future<void> saveCustomer({
+    int? id,
+    required String name,
+    required String email,
+    required String phone,
+  }) async {
+    final endpoint = await _endpoint();
+    final payload = {
+      'full_name': name.trim(),
+      'email': email.trim(),
+      'phone_number': phone.trim(),
+    };
+    if (id == null) {
+      await _apiClient.post<void>(endpoint, data: payload, parser: (_) {});
+    } else {
+      if (id <= 0) throw ArgumentError.value(id, 'id');
+      await _apiClient.patch<void>(
+        '$endpoint$id/',
+        data: payload,
+        parser: (_) {},
+      );
+    }
   }
 }
 
