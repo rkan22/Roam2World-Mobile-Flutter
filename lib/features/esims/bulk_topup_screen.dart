@@ -130,10 +130,12 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
           throw const FormatException('Duplicate inventory identity.');
         }
         final cents = quotes.fold<int>(0, (sum, q) => sum + TsimOtaRepository.cents(q));
-        if (mounted) setState(() {
+        if (mounted) {
+          setState(() {
           _otaQuotes = quotes;
           _message = 'Individual quotes verified: USD ${(cents / 100).toStringAsFixed(2)}. Combined funds are not reserved. Processing is sequential; a partial batch is possible.';
         });
+        }
       } else {
         if (_daily && (await SharedPreferences.getInstance()).getString(_dailyPendingKey) != null) {
           throw const FormatException('Previous daily batch requires reconciliation. Review the saved reference before continuing.');
@@ -159,12 +161,14 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
         final quote = _daily ? DailyBulkQuote.fromResponse(
           body, cards: cards, sku: package.id, requestedAt: requestedAt,
         ) : null;
-        if (mounted) setState(() {
+        if (mounted) {
+          setState(() {
           _dailyQuote = quote;
           _validated = cards;
           _batch = batch;
           _message = _daily ? 'Verified total: USD $_dailyTotal for ${cards.length} SIMs. Quote expires in 10 minutes. Partial completion is possible.' : 'Compatibility verified for ${cards.length} SIMs. Catalog prices are estimates; backend determines the actual debit.';
         });
+        }
       }
     } on FormatException catch (e) {
       if (mounted) setState(() => _message = e.message);
@@ -227,13 +231,15 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
         parser: (value) => Map<String, dynamic>.from(value as Map),
       );
       final rows = body['results'];
-      if (mounted) setState(() => _message = rows is List
-        ? rows.whereType<Map>().map((row) {
+      if (mounted) {
+        setState(() => _message = rows is List
+        ? '${rows.whereType<Map>().map((row) {
           final sim = '${row['simNum'] ?? ''}';
           final masked = sim.length > 6 ? sim.substring(sim.length - 6) : sim;
           return 'SIM …$masked: ${row['status'] ?? 'unknown'} · Order ${row['local_order_id'] ?? row['order_id'] ?? '—'}';
-        }).join('\n') + '\nCheck Orders for final reconciliation. Do not resubmit.'
+        }).join('\n')}\nCheck Orders for final reconciliation. Do not resubmit.'
         : 'Outcome unconfirmed. Check Orders before any new request.');
+      }
     } catch (_) {
       if (mounted) setState(() => _message = 'Outcome unconfirmed. Check Orders. Do not resubmit.');
     } finally {

@@ -15,7 +15,9 @@ class VerifiedUsage {
   static VerifiedUsage? normalize(String provider, Map data) {
     if (provider == 'cxtravel') {
       if (data['read_only'] != true ||
-          !const ['orange', 'llamaya', 'vodafone'].contains(data['operator'])) return null;
+          !const ['orange', 'llamaya', 'vodafone'].contains(data['operator'])) {
+        return null;
+      }
       final remaining = data['usage_verified'] == true &&
           data['operator'] != 'vodafone' && data['usage_error'] == null
           ? number(data['remaining_gb']) : null;
@@ -36,7 +38,9 @@ class VerifiedUsage {
         total != null && total > 0 && used != null && remaining != null &&
         (total - used - remaining).abs() <= .002;
       if (!complete && (v['partial_measurements_available'] != true ||
-          (used == null && speed == null))) return null;
+          (used == null && speed == null))) {
+        return null;
+      }
       return VerifiedUsage(total: complete ? total : null, used: used,
         remaining: complete ? remaining : null, highSpeed: speed,
         stale: v['usage_stale'] == true,
@@ -57,7 +61,9 @@ class VerifiedUsage {
     if (provider == 'tiekom') {
       if (data['provider'] != 'tiekom' || data['usage_verified'] != true ||
           !const ['esim', 'physical'].contains(data['record_type']) ||
-          data['used_unit'] != 'GB' || data['remaining_gb'] != null) return null;
+          data['used_unit'] != 'GB' || data['remaining_gb'] != null) {
+        return null;
+      }
       final used = number(data['used_gb']);
       if (used == null) return null;
       final stale = data['usage_stale'] == true;
@@ -98,7 +104,9 @@ class VerifiedUsage {
         final e = entries.single;
         final t = number(e['totalAmount']), r = number(e['remainingAmount']), u = number(e['consumedAmount']);
         if (t == null || t <= 0 || r == null || r > t ||
-            (u != null && (u > t || (t-u-r).abs() > 1048576))) return null;
+            (u != null && (u > t || (t-u-r).abs() > 1048576))) {
+          return null;
+        }
         final expiry = DateTime.tryParse((plan['expirationDate'] ?? '').toString());
         final activation = DateTime.tryParse((plan['activationDate'] ?? '').toString());
         if (plans.length > 1 && (expiry == null || activation == null)) return null;

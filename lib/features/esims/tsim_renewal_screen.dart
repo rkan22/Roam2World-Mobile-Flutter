@@ -48,7 +48,9 @@ class _TsimRenewalScreenState extends State<TsimRenewalScreen> {
     setState(() { _loading = true; _released = false; _error = null; _sku = null; _plans = []; });
     try {
       if (widget.esim.providerKey.toLowerCase() != 'tsim' || widget.esim.id <= 0 ||
-          !RegExp(r'^89[0-9]{17,20}$').hasMatch(widget.esim.iccid)) throw const FormatException('Invalid line');
+          !RegExp(r'^89[0-9]{17,20}$').hasMatch(widget.esim.iccid)) {
+        throw const FormatException('Invalid line');
+      }
       final profile = await _storage.readProfile();
       final owner = profile?['id'] ?? profile?['user_id'];
       if (owner == null || owner.toString().isEmpty) throw const FormatException('Account unavailable');
@@ -69,7 +71,9 @@ class _TsimRenewalScreenState extends State<TsimRenewalScreen> {
 
   Future<void> _submit() async {
     if (_loading || _attempted || !_released || _scope == null ||
-        _sku == null || _payment == null) return;
+        _sku == null || _payment == null) {
+      return;
+    }
     final chosen = _plans.firstWhere((p) => p['channel_dataplan_id'].toString() == _sku);
     final price = double.parse(chosen['selling_price'].toString());
     setState(() { _loading = true; _error = null; });
@@ -92,7 +96,7 @@ class _TsimRenewalScreenState extends State<TsimRenewalScreen> {
       ));
       if (confirmed != true || !mounted) return;
       final random = Random.secure();
-      _reference = 'renew-' + List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+      _reference = 'renew-${List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join()}';
       _attempted = true;
       await _storage.savePendingActivation(_scope!, _reference!);
       final result = await _api.post<Map<String, dynamic>>('${_base}esim-renewal-checkout/',

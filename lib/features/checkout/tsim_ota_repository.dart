@@ -76,7 +76,7 @@ class TsimOtaRepository {
   static String newReference() {
     final random = Random.secure();
     final bytes = List.generate(16, (_) => random.nextInt(256));
-    return 'R2W-MOBILE-OTA-' + bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return 'R2W-MOBILE-OTA-${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
   }
 
   static int cents(TsimOtaQuote quote) {

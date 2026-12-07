@@ -11,7 +11,9 @@ PackageCatalog parseAirhubCatalog(dynamic response) {
     final id = (row['package_id'] ?? '').toString();
     if (row['provider'] != 'airhub' || row['category'] != 'vodafone_europe' ||
         !RegExp(r'^[0-9]+$').hasMatch(id) || row['is_hidden'] == true ||
-        row['sales_status'] == 'hidden' || !seen.add(id)) continue;
+        row['sales_status'] == 'hidden' || !seen.add(id)) {
+      continue;
+    }
     final amount = double.tryParse('${row['price']}');
     final visible = row['is_price_visible'] == true && amount != null &&
         amount.isFinite && amount > 0 && row['currency'] == 'USD';
@@ -28,7 +30,7 @@ PackageCatalog parseAirhubCatalog(dynamic response) {
       'name': row['name'], 'destination_key': 'europe', 'destination': 'Europe',
       'package_type': 'esim', 'data_unlimited': unlimited,
       if (data != null) 'data_gb': data.group(1),
-      if (duration != null) 'validity_days': duration,
+      'validity_days': ?duration,
       'supported_countries': row['supported_countries'] ?? const [],
       'currency': 'USD', 'price': visible ? amount : 0,
       'is_price_visible': visible, 'purchase_enabled': released,

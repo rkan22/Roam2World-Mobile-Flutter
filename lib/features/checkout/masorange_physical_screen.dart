@@ -93,7 +93,7 @@ class _MasOrangePhysicalScreenState extends State<MasOrangePhysicalScreen> {
           return;
         }
         final random = Random.secure();
-        _reference = 'TIE-C-' + List.generate(24, (_) => random.nextInt(16).toRadixString(16)).join();
+        _reference = 'TIE-C-${List.generate(24, (_) => random.nextInt(16).toRadixString(16)).join()}';
         _stage = 'unknown';
         await _storage.savePendingActivation(_scope!, _reference!);
         final result = await _post('draft/', {

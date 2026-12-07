@@ -70,7 +70,7 @@ class _MasOrangeCheckoutScreenState extends State<MasOrangeCheckoutScreen> {
         _eur = eur; _usd = usd; _stage = 'quoted';
       } else if (_stage == 'quoted') {
         final rng = Random.secure();
-        _reference = 'TIE-E-ORDER-' + List.generate(24, (_) => rng.nextInt(16).toRadixString(16)).join();
+        _reference = 'TIE-E-ORDER-${List.generate(24, (_) => rng.nextInt(16).toRadixString(16)).join()}';
         _stage = 'unknown';
         await _storage.savePendingActivation(_scope!, _reference!);
         final draft = await _post('esim/draft/', {
@@ -78,7 +78,9 @@ class _MasOrangeCheckoutScreenState extends State<MasOrangeCheckoutScreen> {
         });
         final draftId = _id(draft['draft_id']);
         if (draft['success'] != true || _id(draft['client_id']) != client ||
-            draft['supplier_code'] != sku || draftId <= 0) throw StateError('Draft unverified.');
+            draft['supplier_code'] != sku || draftId <= 0) {
+          throw StateError('Draft unverified.');
+        }
         final order = await _post('esim/draft/$draftId/stage-checkout/', {});
         final id = _id(order['order_id']);
         if (order['success'] != true || _id(order['draft_id']) != draftId ||

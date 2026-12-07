@@ -36,7 +36,9 @@ class _LlamayaRepeatScreenState extends State<LlamayaRepeatScreen> {
   String? _price(Map<String,dynamic>? q) {
     final v = q?['partner_price_usd'];
     if (q?['partner_price_available'] != true || v is! String ||
-        !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(v)) return null;
+        !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(v)) {
+      return null;
+    }
     final n = double.tryParse(v);
     return n != null && n.isFinite && n > 0 ? v : null;
   }
@@ -95,7 +97,9 @@ class _LlamayaRepeatScreenState extends State<LlamayaRepeatScreen> {
 
   Future<void> _prepare() async {
     if (_busy || !_ready || _pending != null || _quote == null ||
-        _drafts.any((d) => d['status'] == 'draft_unfunded')) return;
+        _drafts.any((d) => d['status'] == 'draft_unfunded')) {
+      return;
+    }
     setState(() { _busy = true; _error = null; });
     try {
       final latest = _list(await _get('esim-repeat-drafts/'), 'drafts');
@@ -104,10 +108,10 @@ class _LlamayaRepeatScreenState extends State<LlamayaRepeatScreen> {
       if (_price(fresh) != _price(_quote) || !mounted) throw const FormatException('Quote changed');
       if (!await _confirm('Prepare unpaid draft', 'Add $_gb GB to this existing eSIM. No wallet debit or supplier submission.')) return;
       final rand = Random.secure();
-      final key = 'llamaya-repeat-' + List.generate(32, (_) => rand.nextInt(16).toRadixString(16)).join();
+      final key = 'llamaya-repeat-${List.generate(32, (_) => rand.nextInt(16).toRadixString(16)).join()}';
       _pending = 'draft:$key';
       await _storage.savePendingActivation(_scope!, _pending!);
-      await _api.post(_base + 'esim-repeat-drafts/', data: {
+      await _api.post('${_base}esim-repeat-drafts/', data: {
         'client_key': key, 'confirm_unfunded_draft': true, 'gb': _gb,
       }, parser: _parse);
       _drafts = _list(await _get('esim-repeat-drafts/'), 'drafts');
@@ -127,7 +131,9 @@ class _LlamayaRepeatScreenState extends State<LlamayaRepeatScreen> {
     try {
       final s = await _get('esim-repeat-drafts/$id/status/');
       if (s['draft_id'] != id || s['payment_recorded'] is! bool ||
-          s['supplier_fulfillment_confirmed'] != false) throw const FormatException('Unverified status');
+          s['supplier_fulfillment_confirmed'] != false) {
+        throw const FormatException('Unverified status');
+      }
       _statuses[id] = s;
       _drafts = _list(await _get('esim-repeat-drafts/'), 'drafts');
       if (_pending == 'pay:$id' && s['payment_recorded'] == true && s['wallet_debit_verified'] == true) {
@@ -156,11 +162,13 @@ class _LlamayaRepeatScreenState extends State<LlamayaRepeatScreen> {
       final q = await _freshQuote();
       final s = await _get('esim-repeat-drafts/$id/status/');
       if (s['draft_id'] != id || s['payment_recorded'] != false ||
-          !_mayPay(d,q) || _price(q) != _price(_quote) || !mounted) throw const FormatException('Authorization changed');
+          !_mayPay(d,q) || _price(q) != _price(_quote) || !mounted) {
+        throw const FormatException('Authorization changed');
+      }
       if (!await _confirm('Confirm one-time payment', 'Pay ${_price(q)} USD for $_gb GB. Supplier delivery requires separate verification.')) return;
       _pending = 'pay:$id';
       await _storage.savePendingActivation(_scope!, _pending!);
-      final result = await _api.post(_base + 'esim-repeat-drafts/$id/pilot-checkout/',
+      final result = await _api.post('${_base}esim-repeat-drafts/$id/pilot-checkout/',
         data: {'confirm_payment': true, 'confirmed_amount_usd': _price(q)}, parser: _parse);
       _message = result['status'] == 'funded_pending_supplier' && result['payment_id'] is int
         ? 'Payment recorded. Supplier delivery pending.' : 'Payment response needs review. Do not retry.';

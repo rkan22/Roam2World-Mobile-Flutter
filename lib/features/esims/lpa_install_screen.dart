@@ -233,7 +233,7 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
                     alignment: Alignment.topCenter,
                     children: [
                       ...previousChildren,
-                      if (currentChild != null) currentChild,
+                      ?currentChild,
                     ],
                   );
                 },

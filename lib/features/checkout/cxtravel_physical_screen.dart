@@ -120,7 +120,9 @@ class _CxtravelPhysicalScreenState extends State<CxtravelPhysicalScreen> {
       });
       final order = result['order_id'];
       if (order is! int || order <= 0 || result['activation_confirmed'] != false ||
-          result['automatic_retry_allowed'] != false) throw StateError('Receipt unverified');
+          result['automatic_retry_allowed'] != false) {
+        throw StateError('Receipt unverified');
+      }
       _order = order;
       // Supplier completion is not confirmed; keep reference for reconciliation.
     } catch (_) {

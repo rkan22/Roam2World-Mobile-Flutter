@@ -232,8 +232,9 @@ class _PartnerBusinessDashboardScreenState
             badgeCount: unreadCount,
             onTap: () async {
               await context.push('/notifications');
-              if (mounted)
+              if (mounted) {
                 PushNotificationService.instance.refreshUnreadCount();
+              }
             },
           ),
         ),
@@ -554,7 +555,7 @@ class _PartnerBusinessDashboardScreenState
         .where(
           (entry) => entry.value.any(
             (word) => RegExp(
-              '(^|[^a-z])' + RegExp.escape(word) + r'([^a-z]|$)',
+              '(^|[^a-z])${RegExp.escape(word)}' r'([^a-z]|$)',
             ).hasMatch(label),
           ),
         )
