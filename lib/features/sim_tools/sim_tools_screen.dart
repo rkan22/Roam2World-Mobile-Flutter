@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'sim_stock_screen.dart';
+import 'bulk_topup_screen.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
@@ -85,6 +86,19 @@ class SimToolsScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SimStockScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.playlist_add_check_circle_outlined),
+              title: const Text('Bulk Top-up', style: TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: const Text('Validate SIM batches and approved daily quotes'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BulkTopupScreen()),
               ),
             ),
           ),
