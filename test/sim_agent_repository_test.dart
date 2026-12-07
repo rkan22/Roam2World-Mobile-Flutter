@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/features/sim_converter/sim_agent_repository.dart';
 
 void main() {
+  test('credit transfer cannot spend reserved funds or invalid amounts', () {
+    final credit = <String, dynamic>{'currency': 'EUR', 'available_balance': '10.00', 'reserved_balance': '20.00'};
+    expect(SimAgentRepository.canTransfer(credit, '10.00'), isTrue);
+    for (final amount in ['10.01', '0', '-1', 'NaN', '1.001', '1e0']) {
+      expect(SimAgentRepository.canTransfer(credit, amount), isFalse);
+    }
+    expect(SimAgentRepository.canTransfer({...credit, 'currency': 'USD'}, '1'), isFalse);
+  });
   test('SIM Agent credit gate requires a verified EUR fee and balance', () {
     final credit = <String, dynamic>{'currency': 'EUR', 'provisioning_fee': '1.00', 'available_balance': '2.00'};
     expect(SimAgentRepository.canQueue(credit), isTrue);
