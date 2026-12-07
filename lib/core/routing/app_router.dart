@@ -51,7 +51,6 @@ import '../../features/sim_converter/sim_converter_screen.dart';
 import '../../features/sim_tools/sim_tools_screen.dart';
 import '../../features/sim_tools/owned_sim_inventory_screen.dart';
 import '../../features/sim_tools/cxtravel_sim_management_screen.dart';
-import '../../features/packages/catalog_controls_screen.dart';
 import '../../features/esims/activation_queue_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/wallet/role_finance_ledger_screen.dart';
@@ -331,7 +330,7 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppRoutes.catalogControls,
-      builder: (_, _) => B2BWorkspace(child: const CatalogControlsScreen()),
+      redirect: (_, _) => AppRoutes.adminGovernance,
     ),
     GoRoute(
       path: AppRoutes.cxtravelSimManagement,
