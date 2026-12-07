@@ -232,6 +232,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   }
 
   void _clearFilters() {
+    FocusScope.of(context).unfocus();
     _searchController.clear();
     setState(() {
       _filters = const CatalogFilterSelection();
@@ -268,6 +269,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   }
 
   Future<void> _showCatalogFilters() async {
+    FocusScope.of(context).unfocus();
     final selected = await showCatalogFilterSheet(
       context,
       initialSelection: _filters,
@@ -418,7 +420,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   package: package,
                   operator: _operators.where((item) => item.$2 == package.operatorKey)
                       .firstOrNull?.$1 ?? _publicOperator(package),
-                  onTap: () => context.push('/packages/detail', extra: package),
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    context.push('/packages/detail', extra: package);
+                  },
                 ),
               ),
           ],
@@ -512,6 +517,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
     return Row(children: [
       Expanded(child: TextField(
         controller: _searchController,
+        contextMenuBuilder: (context, editableTextState) =>
+            AdaptiveTextSelectionToolbar.buttonItems(
+              anchors: editableTextState.contextMenuAnchors,
+              buttonItems: editableTextState.contextMenuButtonItems,
+            ),
+        onTapOutside: (_) => FocusScope.of(context).unfocus(),
         onChanged: _onSearchChanged,
         style: const TextStyle(fontSize: 13),
         decoration: InputDecoration(
