@@ -58,23 +58,7 @@ class SimAgentRepository {
       _client.post('$base/credits/transfer/', data: {'dealer_id': dealerId, 'amount': amount}, parser: object);
 
   static bool canTransfer(Map<String, dynamic> credit, String amount) {
-    if (!RegExp(r'^\d+(?:\.\d{1,2})?
-    final amount = double.tryParse('$value');
-    return amount != null && amount.isFinite && amount >= 0 ? amount : null;
-  }
-
-  static bool canQueue(Map<String, dynamic> credit) {
-    final fee = euro(credit['provisioning_fee']);
-    final available = euro(credit['available_balance']);
-    return credit['currency'] == 'EUR' && fee != null && fee > 0 &&
-        available != null && available >= fee;
-  }
-
-  static bool pendingForEsim(List<Map<String, dynamic>> jobs, int esimId) =>
-      jobs.any((job) => '${job['esim_id']}' == '$esimId' &&
-          const ['queued', 'claimed'].contains(job['status']));
-}
-).hasMatch(amount)) return false;
+    if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(amount)) return false;
     final value = euro(amount);
     final available = euro(credit['available_balance']);
     return credit['currency'] == 'EUR' && value != null && value > 0 &&
