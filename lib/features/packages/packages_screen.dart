@@ -830,9 +830,8 @@ class _CatalogFlag extends StatelessWidget {
 }
 
 class _CatalogOperatorLogo extends StatelessWidget {
-  const _CatalogOperatorLogo({required this.operator, this.onHeader = false});
+  const _CatalogOperatorLogo({required this.operator});
   final String operator;
-  final bool onHeader;
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
@@ -863,7 +862,7 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name == 'ee' || name == 'e.e' ? 'ee' : null;
     if (asset == null) return Text(operator, maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: onHeader ? Colors.white : null));
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
     return Container(
       height: 22,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
