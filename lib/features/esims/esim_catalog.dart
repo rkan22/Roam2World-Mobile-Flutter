@@ -27,8 +27,8 @@ class EsimCatalog {
     return EsimCatalog(
       esims: esims,
       hasMore: data['has_more'] == true || data['sales_has_more'] == true,
-      totalCount: int.tryParse('${data[\'total_count\'] ?? \'\'}'),
-      stockTotal: data['stock'] is Map ? int.tryParse('${data[\'stock\'][\'total\']}') : null,
+      totalCount: int.tryParse('${data['total_count'] ?? ''}'),
+      stockTotal: data['stock'] is Map ? int.tryParse('${data['stock']['total']}') : null,
       count:
           int.tryParse((data['count'] ?? esims.length).toString()) ??
           esims.length,
