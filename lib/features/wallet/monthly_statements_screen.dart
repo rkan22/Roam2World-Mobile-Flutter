@@ -6,14 +6,18 @@ import '../../core/storage/token_storage.dart';
 import '../../design_system/components/b2b_workspace_layout.dart';
 
 class MonthlyStatementsScreen extends StatefulWidget {
-  const MonthlyStatementsScreen({super.key});
+  const MonthlyStatementsScreen({super.key, this.api, this.tokenStorage});
+
+  final ApiClient? api;
+  final TokenStorage? tokenStorage;
 
   @override
   State<MonthlyStatementsScreen> createState() => _MonthlyStatementsScreenState();
 }
 
 class _MonthlyStatementsScreenState extends State<MonthlyStatementsScreen> {
-  final _api = ApiClient();
+  late final _api = widget.api ?? ApiClient();
+  late final _storage = widget.tokenStorage ?? TokenStorage();
   static const _path = '/api/v1/payments/my-monthly-statements/';
   List<Map<String, dynamic>> _rows = [];
   Map<String, dynamic>? _readiness;
@@ -42,8 +46,8 @@ class _MonthlyStatementsScreenState extends State<MonthlyStatementsScreen> {
       _readiness = null;
     });
     try {
-      final profile = await TokenStorage().readProfile();
-      if (!const ['reseller', 'dealer'].contains(profile?['role'])) {
+      final profile = await _storage.readProfile();
+      if (!const ['reseller', 'dealer'].contains(profile?['role']?.toString().toLowerCase())) {
         throw StateError('Partner account required.');
       }
       final result = await _api.get<Map<String, dynamic>>(_path,
