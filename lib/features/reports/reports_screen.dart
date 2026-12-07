@@ -15,6 +15,11 @@ import '../dashboard/dashboard_data.dart';
 import '../dashboard/dashboard_repository.dart';
 import '../orders/order_history.dart';
 import '../orders/orders_repository.dart';
+import '../wallet/wallet_data.dart';
+import '../wallet/wallet_repository.dart';
+import 'package:share_plus/share_plus.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'widgets/reports_adaptive_sections.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -27,6 +32,8 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   final _dashboardRepository = DashboardRepository();
   final _ordersRepository = OrdersRepository();
+  final _walletRepository = WalletRepository();
+  List<WalletTransaction>? _transactions;
 
   DashboardData? _dashboard;
   List<MobileOrderSummary> _orders = const [];
@@ -37,7 +44,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
   DateTimeRange? _customRange;
 
   bool _inPeriod(MobileOrderSummary order) {
-    final date = order.createdAt?.toLocal();
+    return _inDate(order.createdAt);
+  }
+
+  bool _inDate(DateTime? value) {
+    final date = value?.toLocal();
     if (date == null) return false;
     final now = DateTime.now();
     if (_period == 0) return !date.isAfter(now);
@@ -67,6 +78,124 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
 
+  Future<List<WalletTransaction>?> _fetchCompleteWallet() async {
+    try {
+      final rows = <WalletTransaction>[];
+      final seen = <String>{};
+      for (var page = 0; page < 100; page++) {
+        final result = await _walletRepository.fetchTransactions(offset: rows.length, limit: 100);
+        if (result.totalCount == null) return null;
+        for (final txn in result.transactions) {
+          if (txn.id.isEmpty || !seen.add(txn.id)) return null;
+          rows.add(txn);
+        }
+        if (!result.hasMore) return rows.length == result.totalCount ? rows : null;
+        if (result.transactions.isEmpty) return null;
+      }
+    } catch (_) {
+      // A failed or incomplete ledger must never look like zero movement.
+    }
+    return null;
+  }
+
+  String _operator(MobileOrderSummary order) {
+    final name = order.packageName.toLowerCase();
+    if (name.contains('llamaya')) return 'Llamaya';
+    if (name.contains('movistar')) return 'Movistar';
+    if (name.contains('masmovil') || name.contains('masorange')) return 'MasOrange';
+    if (name.contains('vodafone')) return 'Vodafone';
+    if (name.contains('turkcell')) return 'Turkcell';
+    if (name.contains('kpn')) return 'KPN';
+    if (name.contains('ctexcel')) return 'CTExcel';
+    if (name.contains('pluscell')) return 'Pluscell';
+    if (name.contains('orange')) return 'Orange';
+    return switch (order.provider.toLowerCase()) {
+      'tsim' => 'Pluscell',
+      'airhub' => 'Vodafone',
+      'flexnet' => 'Orange Big Data',
+      'tgt' => 'Orange Balkans',
+      _ => 'Unclassified',
+    };
+  }
+
+  String _payment(MobileOrderSummary order) => switch (order.paymentMethod) {
+    'cash' => 'Cash',
+    'bank_transfer' => 'Bank transfer',
+    'credit_card' => 'Credit card',
+    _ => 'Not captured',
+  };
+
+  String _csvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    if (RegExp(r'^[=+@\-\t\r\n]').hasMatch(text)) text = "'$text";
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  Future<void> _exportCsv() async {
+    final orders = _orders.where(_inPeriod);
+    final lines = <List<Object?>>[
+      ['Order', 'Date', 'Package', 'Operator', 'Payment method', 'Status', 'Amount', 'Currency'],
+      for (final order in orders)
+        [order.orderNumber, order.createdAt?.toIso8601String(), order.packageName, _operator(order), _payment(order), order.status, order.amount, order.currency],
+    ];
+    final bytes = Uint8List.fromList(utf8.encode(lines.map((row) => row.map(_csvCell).join(',')).join('\r\n')));
+    try {
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'text/csv')],
+        fileNameOverrides: ['roam2world-order-report.csv'],
+        sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
+      ));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export unavailable on this device.')));
+    }
+  }
+
+  Widget _breakdown(String title, List<MobileOrderSummary> orders, String Function(MobileOrderSummary) key) {
+    final counts = <String, int>{};
+    for (final order in orders) {
+      final label = key(order);
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    final entries = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Theme.of(context).textTheme.titleLarge),
+      for (final entry in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(entry.key), trailing: Text('${entry.value}')),
+      if (entries.isEmpty) const Text('No completed orders in this period.'),
+    ]));
+  }
+
+  Widget _walletReport() {
+    final transactions = _transactions;
+    if (transactions == null) return const Text('Complete wallet history unavailable; wallet totals hidden.');
+    final rows = transactions.where((txn) => _inDate(txn.createdAt) && txn.status == 'completed').toList();
+    final credits = <String, double>{};
+    final debits = <String, double>{};
+    for (final txn in rows) {
+      if (txn.balanceBefore == null || txn.balanceAfter == null ||
+          !txn.balanceBefore!.isFinite || !txn.balanceAfter!.isFinite ||
+          txn.currency.trim().isEmpty) {
+        return const Text('Wallet movement direction unavailable; wallet totals hidden.');
+      }
+      final delta = txn.balanceAfter! - txn.balanceBefore!;
+      final map = delta >= 0 ? credits : debits;
+      map.update(txn.currency, (sum) => sum + delta.abs(), ifAbsent: () => delta.abs());
+    }
+    final currencies = {...credits.keys, ...debits.keys};
+    return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Wallet movements · completed', style: Theme.of(context).textTheme.titleLarge),
+      for (final currency in currencies) ...[
+        Text('Credits: $currency ${(credits[currency] ?? 0).toStringAsFixed(2)}'),
+        Text('Debits: $currency ${(debits[currency] ?? 0).toStringAsFixed(2)}'),
+        Text('Net: $currency ${((credits[currency] ?? 0) - (debits[currency] ?? 0)).toStringAsFixed(2)}'),
+      ],
+      if (rows.isEmpty) const Text('No completed wallet movements.'),
+      for (final txn in rows.take(20))
+        ListTile(dense: true, contentPadding: EdgeInsets.zero,
+          title: Text(txn.type), subtitle: Text(txn.createdAt?.toLocal().toString() ?? ''),
+          trailing: Text('${txn.currency} ${txn.amount.toStringAsFixed(2)}')),
+    ]));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -95,11 +224,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final results = await Future.wait<dynamic>([
         _dashboardRepository.fetchDashboard(forceRefresh: forceRefresh),
         _fetchCompleteOrders(),
+        _fetchCompleteWallet(),
       ]);
       if (!mounted || request != _request) return;
       setState(() {
         _dashboard = results[0] as DashboardData;
         _orders = results[1] as List<MobileOrderSummary>;
+        _transactions = results[2] as List<WalletTransaction>?;
       });
     } on ApiException catch (error) {
       if (mounted && request == _request) setState(() => _error = error.message);
@@ -168,6 +299,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 if (_period == -1 && _customRange != null)
                   Text('${_customRange!.start.toIso8601String().substring(0, 10)} – ${_customRange!.end.toIso8601String().substring(0, 10)}'),
                 const SizedBox(height: B2BSpacing.md),
+                OutlinedButton.icon(onPressed: _exportCsv, icon: const Icon(Icons.share_outlined), label: const Text('Export orders CSV')),
                 ..._content(_dashboard!),
               ],
             ],
@@ -250,6 +382,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       ),
       const SizedBox(height: B2BSpacing.xl),
+      _breakdown('Completed orders by operator', completed, _operator),
+      const SizedBox(height: B2BSpacing.md),
+      _breakdown('Customer payment methods', completed, _payment),
+      const SizedBox(height: B2BSpacing.md),
+      _walletReport(),
+      const SizedBox(height: B2BSpacing.md),
       _PortfolioCard(
         active: data.activeEsimCount,
         expired: data.expiredEsimCount,
