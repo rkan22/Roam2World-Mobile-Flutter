@@ -8,15 +8,53 @@ class EsimsRepository {
 
   final ApiClient _apiClient;
 
-  Future<EsimCatalog> fetchEsims({String? search, String? status}) {
+  Future<EsimCatalog> fetchEsims({String? search, String? status, int? limit, int? offset}) {
     return _apiClient.get<EsimCatalog>(
       ApiEndpoints.mobileEsims,
       queryParameters: {
+        if (limit != null) 'limit': limit,
+        if (offset != null) 'offset': offset,
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         if (status != null && status.isNotEmpty) 'status': status,
       },
       parser: EsimCatalog.fromResponse,
     );
+  }
+
+  Future<EsimCatalog> fetchPhysicalInventory({int offset = 0}) =>
+      _apiClient.get<EsimCatalog>(
+        '/api/v1/mobile/physical-inventory/',
+        queryParameters: {'offset': offset},
+        parser: EsimCatalog.fromResponse,
+      );
+
+  Future<EsimCatalog> fetchOwnedInventory() async {
+    final rows = <String, MobileEsim>{};
+    int? stock;
+    var offset = 0;
+    while (true) {
+      final page = await fetchEsims(limit: 100, offset: offset);
+      for (final row in page.esims) {
+        if (row.id > 0) rows[row.inventoryKey] = row;
+      }
+      if (!page.hasMore) break;
+      if (page.count <= 0) throw StateError('Invalid inventory pagination.');
+      offset += page.count;
+    }
+    offset = 0;
+    while (true) {
+      final page = await fetchPhysicalInventory(offset: offset);
+      stock ??= page.stockTotal;
+      for (final row in page.esims) {
+        if (row.isSupplemental && row.isPhysical) {
+          rows.putIfAbsent(row.inventoryKey, () => row);
+        }
+      }
+      if (!page.hasMore) break;
+      offset += 100;
+    }
+    return EsimCatalog(esims: rows.values.toList(), count: rows.length,
+        stockTotal: stock, totalCount: rows.length);
   }
 
   Future<MobileEsim> fetchEsimDetail(int id) {
