@@ -6,14 +6,14 @@ bool canAccessMobileRoute(AppRole role, String path) {
       path == '/settings' || path == '/support') return true;
   if (role == AppRole.unknown) return false;
   if (path == '/admin' || path.startsWith('/admin/') ||
-      path == '/pricing/rules' || path == '/notifications/rules') {
+      path == '/pricing/rules' || path == '/notifications/rules' || path == '/catalog-controls') {
     return role == AppRole.admin;
   }
   if (path == '/dealers' || path.startsWith('/dealers/')) {
     return role == AppRole.reseller || role == AppRole.admin;
   }
   if (path == '/pricing/customer') return role.isPartner;
-  if (path == '/catalog-controls' || path == '/monthly-statements') {
+  if (path == '/monthly-statements') {
     return role.isPartner;
   }
   if (const {
