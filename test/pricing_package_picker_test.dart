@@ -16,6 +16,7 @@ class _FakePackagesRepository extends PackagesRepository {
     String? packageType,
     int limit = 250,
     bool forceRefresh = false,
+    bool forCatalogControls = false,
   }) async {
     return catalog;
   }
