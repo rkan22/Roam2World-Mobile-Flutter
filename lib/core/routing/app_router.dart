@@ -50,6 +50,7 @@ import '../../features/sim_tools/owned_sim_inventory_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/wallet/role_finance_ledger_screen.dart';
 import '../../features/wallet/wallet_screen.dart';
+import '../../features/wallet/monthly_statements_screen.dart';
 
 abstract final class AppRoutes {
   static const onboarding = '/onboarding';
@@ -78,6 +79,7 @@ abstract final class AppRoutes {
   static const customerPricing = '/pricing/customer';
   static const dealerPricing = '/dealers/pricing';
   static const finance = '/finance';
+  static const monthlyStatements = '/monthly-statements';
   static const esims = '/esims';
   static const esimDetail = '/esims/detail';
   static const esimHistory = '/esims/history';
@@ -231,6 +233,10 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.finance,
       builder: (_, _) => B2BWorkspace(child: const RoleFinanceLedgerScreen()),
+    ),
+    GoRoute(
+      path: AppRoutes.monthlyStatements,
+      builder: (_, _) => B2BWorkspace(child: const MonthlyStatementsScreen()),
     ),
     GoRoute(path: AppRoutes.esims, builder: (_, _) => B2BWorkspace(child: const EsimsScreen())),
     GoRoute(
