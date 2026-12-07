@@ -52,6 +52,7 @@ class MobileOrderSummary {
     this.provider = '',
     this.paymentMethod = '',
     this.orderType = '',
+    this.currencyStatus = 'verified',
   });
 
   final int id;
@@ -66,6 +67,9 @@ class MobileOrderSummary {
   final String provider;
   final String paymentMethod;
   final String orderType;
+  final String currencyStatus;
+  bool get hasVerifiedAmount => currencyStatus == 'verified' &&
+      const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency) && amount.isFinite && amount >= 0;
   bool get isPhysical => orderType == 'sim';
 
   factory MobileOrderSummary.fromJson(Map<String, dynamic> json) {
@@ -86,7 +90,8 @@ class MobileOrderSummary {
           '',
       status: json['status']?.toString() ?? 'pending',
       amount: double.tryParse(rawAmount.toString()) ?? 0,
-      currency: json['currency']?.toString() ?? 'USD',
+      currency: json['currency_status'] == 'verified' ? (json['currency']?.toString().trim().toUpperCase() ?? '') : '',
+      currencyStatus: json['currency_status']?.toString() ?? 'unverified',
       createdAt: rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
       esimId: int.tryParse((json['esim_id'] ?? '').toString()),
       provider: json['provider']?.toString() ?? '',
@@ -108,7 +113,8 @@ class MobileOrderSummary {
     provider: provider,
     paymentMethod: paymentMethod,
     orderType: orderType,
+    currencyStatus: currencyStatus,
   );
 
-  String get formattedAmount => '$currency ${amount.toStringAsFixed(2)}';
+  String get formattedAmount => hasVerifiedAmount ? '$currency ${amount.toStringAsFixed(2)}' : 'Unverified amount';
 }
