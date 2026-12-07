@@ -135,7 +135,13 @@ void main() {
         'period': '30d',
         'currency': 'USD',
         'kpis': {
-          'revenue': '432.67',
+          'revenue': {
+            'total_sales': '432.67',
+            'currency': 'USD',
+            'sales_by_currency': {'USD': '432.67'},
+            'complete': true,
+            'unverified_orders': 0,
+          },
           'gross_profit': '94.29',
           'gross_margin_percent': '21.79',
           'completed_orders': 21,
@@ -180,6 +186,8 @@ void main() {
 
     expect(data.currency, 'USD');
     expect(data.monthlySales, 432.67);
+    expect(data.adminRevenue!.complete, isTrue);
+    expect(data.adminRevenue!.totals, {'USD': 432.67});
     expect(data.grossProfit, 94.29);
     expect(data.totalOrders, 40);
     expect(data.pendingOrders, 2);
