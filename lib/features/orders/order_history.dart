@@ -49,6 +49,8 @@ class MobileOrderSummary {
     required this.currency,
     required this.createdAt,
     required this.esimId,
+    this.provider = '',
+    this.paymentMethod = '',
   });
 
   final int id;
@@ -60,6 +62,8 @@ class MobileOrderSummary {
   final String currency;
   final DateTime? createdAt;
   final int? esimId;
+  final String provider;
+  final String paymentMethod;
 
   factory MobileOrderSummary.fromJson(Map<String, dynamic> json) {
     final rawAmount =
@@ -82,6 +86,8 @@ class MobileOrderSummary {
       currency: json['currency']?.toString() ?? 'USD',
       createdAt: rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
       esimId: int.tryParse((json['esim_id'] ?? '').toString()),
+      provider: json['provider']?.toString() ?? '',
+      paymentMethod: json['customer_payment_method']?.toString() ?? '',
     );
   }
 
@@ -95,6 +101,8 @@ class MobileOrderSummary {
     currency: currency,
     createdAt: createdAt,
     esimId: esimId,
+    provider: provider,
+    paymentMethod: paymentMethod,
   );
 
   String get formattedAmount => '$currency ${amount.toStringAsFixed(2)}';

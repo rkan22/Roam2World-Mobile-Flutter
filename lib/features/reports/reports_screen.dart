@@ -15,6 +15,11 @@ import '../dashboard/dashboard_data.dart';
 import '../dashboard/dashboard_repository.dart';
 import '../orders/order_history.dart';
 import '../orders/orders_repository.dart';
+import '../wallet/wallet_data.dart';
+import '../wallet/wallet_repository.dart';
+import 'package:share_plus/share_plus.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'widgets/reports_adaptive_sections.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -27,11 +32,169 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   final _dashboardRepository = DashboardRepository();
   final _ordersRepository = OrdersRepository();
+  final _walletRepository = WalletRepository();
+  List<WalletTransaction>? _transactions;
 
   DashboardData? _dashboard;
   List<MobileOrderSummary> _orders = const [];
   bool _loading = true;
   String? _error;
+  int _request = 0;
+  int _period = 30;
+  DateTimeRange? _customRange;
+
+  bool _inPeriod(MobileOrderSummary order) {
+    return _inDate(order.createdAt);
+  }
+
+  bool _inDate(DateTime? value) {
+    final date = value?.toLocal();
+    if (date == null) return false;
+    final now = DateTime.now();
+    if (_period == 0) return !date.isAfter(now);
+    final range = _customRange;
+    final start = _period == -1 && range != null ? range.start : DateTime(now.year, now.month, now.day - _period + 1);
+    final end = _period == -1 && range != null ? DateTime(range.end.year, range.end.month, range.end.day + 1) : now;
+    return !date.isBefore(start) && date.isBefore(end);
+  }
+
+  Future<List<MobileOrderSummary>> _fetchCompleteOrders() async {
+    final orders = <MobileOrderSummary>[];
+    final seen = <int>{};
+    for (var page = 0; page < 100; page++) {
+      final result = await _ordersRepository.fetchOrders(offset: orders.length, limit: 100);
+      if (result.totalCount == null) throw StateError('Complete order reporting is unavailable.');
+      for (final order in result.orders) {
+        if (order.id <= 0 || !seen.add(order.id)) throw StateError('Order history changed; refresh the report.');
+        orders.add(order);
+      }
+      if (!result.hasMore) {
+        if (orders.length != result.totalCount) throw StateError('Incomplete order history.');
+        return orders;
+      }
+      if (result.orders.isEmpty) throw StateError('Incomplete order history.');
+    }
+    throw StateError('Report exceeds the supported 10,000 orders.');
+  }
+
+
+  Future<List<WalletTransaction>?> _fetchCompleteWallet() async {
+    try {
+      final rows = <WalletTransaction>[];
+      final seen = <String>{};
+      for (var page = 0; page < 100; page++) {
+        final result = await _walletRepository.fetchTransactions(offset: rows.length, limit: 100);
+        if (result.totalCount == null) return null;
+        for (final txn in result.transactions) {
+          if (txn.id.isEmpty || !seen.add(txn.id)) return null;
+          rows.add(txn);
+        }
+        if (!result.hasMore) return rows.length == result.totalCount ? rows : null;
+        if (result.transactions.isEmpty) return null;
+      }
+    } catch (_) {
+      // A failed or incomplete ledger must never look like zero movement.
+    }
+    return null;
+  }
+
+  String _operator(MobileOrderSummary order) {
+    final name = order.packageName.toLowerCase();
+    if (name.contains('llamaya')) return 'Llamaya';
+    if (name.contains('movistar')) return 'Movistar';
+    if (name.contains('masmovil') || name.contains('masorange')) return 'MasOrange';
+    if (name.contains('vodafone')) return 'Vodafone';
+    if (name.contains('turkcell')) return 'Turkcell';
+    if (name.contains('kpn')) return 'KPN';
+    if (name.contains('ctexcel')) return 'CTExcel';
+    if (name.contains('pluscell')) return 'Pluscell';
+    if (name.contains('orange')) return 'Orange';
+    return switch (order.provider.toLowerCase()) {
+      'tsim' => 'Pluscell',
+      'airhub' => 'Vodafone',
+      'flexnet' => 'Orange Big Data',
+      'tgt' => 'Orange Balkans',
+      _ => 'Unclassified',
+    };
+  }
+
+  String _payment(MobileOrderSummary order) => switch (order.paymentMethod) {
+    'cash' => 'Cash',
+    'bank_transfer' => 'Bank transfer',
+    'credit_card' => 'Credit card',
+    _ => 'Not captured',
+  };
+
+  String _csvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    if (RegExp(r'^[=+@\-\t\r\n]').hasMatch(text)) text = "'$text";
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  Future<void> _exportCsv() async {
+    final orders = _orders.where(_inPeriod);
+    final lines = <List<Object?>>[
+      ['Order', 'Date', 'Package', 'Operator', 'Payment method', 'Status', 'Amount', 'Currency'],
+      for (final order in orders)
+        [order.orderNumber, order.createdAt?.toIso8601String(), order.packageName, _operator(order), _payment(order), order.status, order.amount, order.currency],
+    ];
+    final bytes = Uint8List.fromList(utf8.encode(lines.map((row) => row.map(_csvCell).join(',')).join('\r\n')));
+    try {
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'text/csv')],
+        fileNameOverrides: ['roam2world-order-report.csv'],
+        sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
+      ));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export unavailable on this device.')));
+    }
+  }
+
+  Widget _breakdown(String title, List<MobileOrderSummary> orders, String Function(MobileOrderSummary) key) {
+    final counts = <String, int>{};
+    for (final order in orders) {
+      final label = key(order);
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    final entries = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Theme.of(context).textTheme.titleLarge),
+      for (final entry in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(entry.key), trailing: Text('${entry.value}')),
+      if (entries.isEmpty) const Text('No completed orders in this period.'),
+    ]));
+  }
+
+  Widget _walletReport() {
+    final transactions = _transactions;
+    if (transactions == null) return const Text('Complete wallet history unavailable; wallet totals hidden.');
+    final rows = transactions.where((txn) => _inDate(txn.createdAt) && txn.status == 'completed').toList();
+    final credits = <String, double>{};
+    final debits = <String, double>{};
+    for (final txn in rows) {
+      if (txn.balanceBefore == null || txn.balanceAfter == null ||
+          !txn.balanceBefore!.isFinite || !txn.balanceAfter!.isFinite ||
+          txn.currency.trim().isEmpty) {
+        return const Text('Wallet movement direction unavailable; wallet totals hidden.');
+      }
+      final delta = txn.balanceAfter! - txn.balanceBefore!;
+      final map = delta >= 0 ? credits : debits;
+      map.update(txn.currency, (sum) => sum + delta.abs(), ifAbsent: () => delta.abs());
+    }
+    final currencies = {...credits.keys, ...debits.keys};
+    return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Wallet movements · completed', style: Theme.of(context).textTheme.titleLarge),
+      for (final currency in currencies) ...[
+        Text('Credits: $currency ${(credits[currency] ?? 0).toStringAsFixed(2)}'),
+        Text('Debits: $currency ${(debits[currency] ?? 0).toStringAsFixed(2)}'),
+        Text('Net: $currency ${((credits[currency] ?? 0) - (debits[currency] ?? 0)).toStringAsFixed(2)}'),
+      ],
+      if (rows.isEmpty) const Text('No completed wallet movements.'),
+      for (final txn in rows.take(20))
+        ListTile(dense: true, contentPadding: EdgeInsets.zero,
+          title: Text(txn.type), subtitle: Text(txn.createdAt?.toLocal().toString() ?? ''),
+          trailing: Text('${txn.currency} ${txn.amount.toStringAsFixed(2)}')),
+    ]));
+  }
 
   @override
   void initState() {
@@ -52,26 +215,31 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
+    final request = ++_request;
     setState(() {
-      _loading = _dashboard == null;
+      _loading = true;
       _error = null;
     });
     try {
       final results = await Future.wait<dynamic>([
         _dashboardRepository.fetchDashboard(forceRefresh: forceRefresh),
-        _ordersRepository.fetchOrders(),
+        _fetchCompleteOrders(),
+        _fetchCompleteWallet(),
       ]);
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _dashboard = results[0] as DashboardData;
-        _orders = (results[1] as OrderHistory).orders;
+        _orders = results[1] as List<MobileOrderSummary>;
+        _transactions = results[2] as List<WalletTransaction>?;
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted && request == _request) setState(() => _error = error.message);
+    } on StateError catch (error) {
+      if (mounted && request == _request) setState(() => _error = error.message.toString());
     } catch (_) {
-      if (mounted) setState(() => _error = 'Reports could not be loaded.');
+      if (mounted && request == _request) setState(() => _error = 'Reports could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
@@ -95,17 +263,45 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 onRefresh: () => _load(forceRefresh: true),
               ),
               const SizedBox(height: B2BSpacing.lg),
-              if (_loading && _dashboard == null)
+              if (_loading)
                 const ContentLoadingState(
                   label: 'Preparing business reports...',
                 )
-              else if (_error != null && _dashboard == null)
+              else if (_error != null)
                 ContentErrorState(
                   message: _error!,
                   onRetry: () => _load(forceRefresh: true),
                 )
-              else if (_dashboard != null)
+              else if (_dashboard != null) ...[
+                DropdownButtonFormField<int>(
+                  key: ValueKey(_period),
+                  initialValue: _period,
+                  decoration: const InputDecoration(labelText: 'Reporting period'),
+                  items: const [
+                    DropdownMenuItem(value: 7, child: Text('Last 7 days')),
+                    DropdownMenuItem(value: 30, child: Text('Last 30 days')),
+                    DropdownMenuItem(value: 90, child: Text('Last 90 days')),
+                    DropdownMenuItem(value: 0, child: Text('All time')),
+                    DropdownMenuItem(value: -1, child: Text('Custom dates')),
+                  ],
+                  onChanged: (value) async {
+                    if (value == null) return;
+                    if (value == -1) {
+                      final now = DateTime.now();
+                      final range = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: now, initialDateRange: _customRange);
+                      if (!mounted || range == null) return;
+                      setState(() { _customRange = range; _period = value; });
+                    } else {
+                      setState(() => _period = value);
+                    }
+                  },
+                ),
+                if (_period == -1 && _customRange != null)
+                  Text('${_customRange!.start.toIso8601String().substring(0, 10)} – ${_customRange!.end.toIso8601String().substring(0, 10)}'),
+                const SizedBox(height: B2BSpacing.md),
+                OutlinedButton.icon(onPressed: _exportCsv, icon: const Icon(Icons.share_outlined), label: const Text('Export orders CSV')),
                 ..._content(_dashboard!),
+              ],
             ],
           ),
         ),
@@ -115,7 +311,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   List<Widget> _content(DashboardData data) {
     final completed = _orders
-        .where((order) => _isCompleted(order.status))
+        .where((order) => _inPeriod(order) && _isCompleted(order.status))
         .toList(growable: false);
     final fx = CurrencyController.instance;
     final converted = <double>[];
@@ -129,6 +325,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
     final averageOrder = completed.isEmpty ? 0.0 :
         converted.fold<double>(0, (sum, amount) => sum + amount) / completed.length;
+    final periodTotal = converted.fold<double>(0, (sum, amount) => sum + amount);
+    final periodLabel = completeCoverage ? fx.format(periodTotal, fromCurrency: fx.selectedCurrency) : '—';
     final averageLabel = completeCoverage
         ? fx.format(averageOrder, fromCurrency: fx.selectedCurrency)
         : '—';
@@ -136,7 +334,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // aggregate homogeneous source-currency records.
     final homogeneous = completed.every((order) =>
         order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
-    final daily = homogeneous ? _dailyRevenue(completed) : <_DailyRevenue>[];
+    final trendEnd = _period == -1 ? _customRange!.end : DateTime.now();
+    final daily = homogeneous ? _dailyRevenue(completed, trendEnd) : <_DailyRevenue>[];
     final packages = homogeneous ? _topPackages(completed) : <_PackagePerformance>[];
 
     return [
@@ -150,12 +349,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ReportsKpiLayout(
         children: [
           B2BMetricCard(
-            label: 'Monthly sales',
-            value: fx.format(data.monthlySales, fromCurrency: data.currency),
+            label: 'Period completed sales',
+            value: approximate && completeCoverage ? '≈$periodLabel' : periodLabel,
             icon: Icons.show_chart_rounded,
           ),
           B2BMetricCard(
-            label: 'Today sales',
+            label: 'Today sales (live)',
             value: fx.format(data.todaySales, fromCurrency: data.currency),
             icon: Icons.today_rounded,
           ),
@@ -183,6 +382,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       ),
       const SizedBox(height: B2BSpacing.xl),
+      _breakdown('Completed orders by operator', completed, _operator),
+      const SizedBox(height: B2BSpacing.md),
+      _breakdown('Customer payment methods', completed, _payment),
+      const SizedBox(height: B2BSpacing.md),
+      _walletReport(),
+      const SizedBox(height: B2BSpacing.md),
       _PortfolioCard(
         active: data.activeEsimCount,
         expired: data.expiredEsimCount,
@@ -377,7 +582,7 @@ class _RevenuePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle(title: 'Revenue trend', caption: 'Last 7 days'),
+        const _SectionTitle(title: 'Revenue trend', caption: 'Last 7 days of period'),
         const SizedBox(height: B2BSpacing.md),
         B2BSurface(
           child: SizedBox(
@@ -516,8 +721,7 @@ bool _isCompleted(String status) {
   return value == 'completed' || value == 'success';
 }
 
-List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders) {
-  final now = DateTime.now();
+List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders, DateTime now) {
   return List.generate(7, (index) {
     final day = DateTime(
       now.year,

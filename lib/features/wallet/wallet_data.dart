@@ -83,10 +83,14 @@ class WalletTransactionPage {
     required this.transactions,
     required this.balance,
     required this.currency,
+    this.totalCount,
+    this.hasMore = false,
   });
 
   final List<WalletTransaction> transactions;
   final double balance;
+  final int? totalCount;
+  final bool hasMore;
   final String currency;
 
   factory WalletTransactionPage.fromResponse(dynamic response) {
@@ -105,6 +109,8 @@ class WalletTransactionPage {
           )
           .toList(),
       balance: double.tryParse(root['balance']?.toString() ?? '') ?? 0,
+      totalCount: int.tryParse('${root['total_count'] ?? ''}'),
+      hasMore: root['has_more'] == true,
       currency: root['currency']?.toString() ?? 'USD',
     );
   }
