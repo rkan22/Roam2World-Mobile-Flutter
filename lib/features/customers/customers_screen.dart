@@ -20,6 +20,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   final _searchController = TextEditingController();
 
   bool _loading = true;
+  bool _saving = false;
   String? _error;
   CustomerDirectory? _directory;
   _CustomerFilter _filter = _CustomerFilter.all;
@@ -116,6 +117,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             ),
             children: [
               _Header(onBack: _handleBack, onRefresh: _load),
+              FilledButton.icon(onPressed: _loading || _saving ? null : () => _editCustomer(), icon: const Icon(Icons.person_add_alt_1), label: const Text('New customer')),
               const SizedBox(height: B2BSpacing.lg),
               if (!_loading && _error == null) ...[
                 _KpiGrid(
@@ -190,6 +192,52 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
+  Future<void> _editCustomer([CustomerDirectoryItem? customer]) async {
+    if (_saving || _loading || (customer != null && customer.id == null)) return;
+    var name = customer?.name ?? '';
+    var email = customer?.email ?? '';
+    var phone = customer?.phoneNumber ?? '';
+    final form = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(customer == null ? 'New customer' : 'Edit customer'),
+        content: SingleChildScrollView(child: Form(key: form, child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(initialValue: name, decoration: const InputDecoration(labelText: 'Full name'),
+              onChanged: (v) => name = v, validator: (v) => (v ?? '').trim().length < 2 ? 'Enter full name' : null),
+            TextFormField(initialValue: email, decoration: const InputDecoration(labelText: 'Email'),
+              keyboardType: TextInputType.emailAddress, onChanged: (v) => email = v,
+              validator: (v) => !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((v ?? '').trim()) ? 'Enter valid email' : null),
+            TextFormField(initialValue: phone, decoration: const InputDecoration(labelText: 'International phone'),
+              keyboardType: TextInputType.phone, onChanged: (v) => phone = v,
+              validator: (v) => !RegExp(r'^\+[1-9][0-9]{8,14}$').hasMatch((v ?? '').trim().replaceAll(RegExp(r'[\s()\-]'), '')) ? 'Enter international phone with +' : null),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (form.currentState?.validate() == true) Navigator.pop(dialogContext, true);
+          }, child: const Text('Save')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final saved = await _repository.saveCustomer(id: customer?.id, name: name, email: email, phone: phone);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Customer saved: ${saved.name}')));
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Save not confirmed. Refresh before retrying.')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _showCustomer(CustomerDirectoryItem customer) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -229,6 +277,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     '${customer.activeEsims} active · ${customer.totalEsims} total',
               ),
               const SizedBox(height: 18),
+              if (customer.id != null) OutlinedButton.icon(onPressed: () { Navigator.pop(sheetContext); _editCustomer(customer); }, icon: const Icon(Icons.edit_outlined), label: const Text('Edit customer')),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
