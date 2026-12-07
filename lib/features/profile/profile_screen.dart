@@ -348,7 +348,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final isDealer =
         parseAppRole(_profile?.role ?? _session?.role) == AppRole.dealer;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: dark ? const Color(0xFF0B1220) : null,
       bottomNavigationBar: const R2WBottomNav(selectedIndex: 4),
       body: SafeArea(
         child: RefreshIndicator(
@@ -360,14 +362,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text('My Profile', style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: 4),
               Text('Account and application settings', style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               _profileHero(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               if (_loading) const LinearProgressIndicator(),
-              B2BSurface(padding: EdgeInsets.zero, radius: 18, showShadow: false, child: Column(children: [
+              B2BSurface(padding: EdgeInsets.zero, radius: 16, showShadow: false, backgroundColor: dark ? const Color(0xFF091525) : null, borderColor: dark ? const Color(0xFF293749) : null, child: Column(children: [
                 _profileTile(Icons.manage_accounts_outlined, 'Account Settings', _personalInformation(), action: _loading ? null : _editProfile, actionLabel: 'Edit profile'),
                 const Divider(height: 1),
-                _profileTile(Icons.verified_user_outlined, 'Account Status', _accountStatus()),
+                _profileTile(Icons.verified_user_outlined, 'Account Status', _accountStatus(), value: _profile == null ? 'Unavailable' : _profile!.isActive ? 'Active' : 'Inactive'),
                 const Divider(height: 1),
                 _profileTile(Icons.lock_outline_rounded, 'Security', Column(children: [
                   _passwordForm(),
@@ -376,9 +378,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Divider(height: 1),
                 _navigationTile(Icons.notifications_none_rounded, 'Notifications', () => context.push('/notifications')),
                 const Divider(height: 1),
-                _profileTile(Icons.palette_outlined, 'Appearance', _themeSettings()),
+                ValueListenableBuilder<ThemeMode>(valueListenable: ThemeController.mode, builder: (context, mode, _) => _profileTile(Icons.palette_outlined, 'Appearance', _themeSettings(), value: ThemeController.label(mode))),
                 const Divider(height: 1),
-                _profileTile(Icons.currency_exchange_rounded, 'Display Currency', _currencySettings()),
+                ListenableBuilder(listenable: CurrencyController.instance, builder: (context, _) => _navigationTile(Icons.currency_exchange_rounded, 'Display Currency', _showCurrencyPicker, value: CurrencyController.instance.selectedCurrency)),
                 const Divider(height: 1),
                 _navigationTile(Icons.language_rounded, 'Language & Preferences', () => context.push('/settings')),
                 const Divider(height: 1),
@@ -406,16 +408,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return B2BSurface(
       backgroundColor: dark ? const Color(0xFF102C49) : const Color(0xFFEAF6FF),
       borderColor: dark ? const Color(0xFF23547B) : const Color(0xFFB8DFF5),
-      radius: 18, showShadow: false,
+      radius: 16, showShadow: false, padding: const EdgeInsets.all(12),
       child: InkWell(
         onTap: _loading ? null : _editProfile,
         child: Row(children: [
-          Container(width: 60, height: 60,
-            decoration: const BoxDecoration(shape: BoxShape.circle,
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [Color(0xFF54CFFF), Color(0xFF0862AC)])),
-            child: _profileIcon(Icons.person_rounded, size: 54)),
-          const SizedBox(width: 14),
+          _profileIcon(Icons.person_rounded, size: 52),
+          const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_loading ? 'Loading account…' : _fullName,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
@@ -428,24 +426,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _currencySettings() => ListenableBuilder(
-    listenable: CurrencyController.instance,
-    builder: (context, _) => DropdownButtonFormField<String>(
-      key: ValueKey(CurrencyController.instance.selectedCurrency),
-      initialValue: CurrencyController.instance.selectedCurrency,
-      decoration: const InputDecoration(labelText: 'Display currency'),
-      items: CurrencyController.supportedCurrencies.map((code) =>
-        DropdownMenuItem(value: code, child: Text(code))).toList(),
-      onChanged: (value) async {
-        if (value != null) await CurrencyController.instance.selectCurrency(value);
-      },
-    ),
-  );
+  Future<void> _showCurrencyPicker() async {
+    final controller = CurrencyController.instance;
+    final selected = await showModalBottomSheet<String>(
+      context: context, showDragHandle: true,
+      builder: (sheetContext) => SafeArea(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Display Currency', style: Theme.of(sheetContext).textTheme.titleLarge),
+          for (final code in CurrencyController.supportedCurrencies)
+            ListTile(title: Text(code),
+              trailing: controller.selectedCurrency == code ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(sheetContext, code)),
+          const SizedBox(height: 12),
+        ],
+      )),
+    );
+    if (selected != null && mounted) await controller.selectCurrency(selected);
+  }
 
   Widget _profileIcon(IconData icon, {double size = 32}) {
     final asset = switch (icon) {
       Icons.manage_accounts_outlined => 'profile',
-      Icons.verified_user_outlined => 'security',
+      Icons.verified_user_outlined => 'settings',
       Icons.lock_outline_rounded => 'security',
       Icons.notifications_none_rounded => 'notifications',
       Icons.palette_outlined => 'appearance',
@@ -463,20 +466,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _navigationTile(IconData icon, String title, VoidCallback action) => ListTile(
-    minTileHeight: 58, leading: _profileIcon(icon),
+  Widget _navigationTile(IconData icon, String title, VoidCallback action, {String? value}) => ListTile(
+    minTileHeight: 48, dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 14), visualDensity: const VisualDensity(vertical: -2), leading: _profileIcon(icon, size: 28),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-    trailing: const Icon(Icons.chevron_right_rounded), onTap: action,
+    trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (value != null) Text(value, style: Theme.of(context).textTheme.bodySmall), const SizedBox(width: 4), const Icon(Icons.chevron_right_rounded)]), onTap: action,
   );
 
-  Widget _profileTile(IconData icon, String title, Widget child, {VoidCallback? action, String? actionLabel}) =>
+  Widget _profileTile(IconData icon, String title, Widget child, {VoidCallback? action, String? actionLabel, String? value}) =>
     ExpansionTile(
       maintainState: true,
       shape: const Border(), collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -2),
+      minTileHeight: 48,
       childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      leading: _profileIcon(icon),
+      leading: _profileIcon(icon, size: 28),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: value == null ? null : Text(value, style: Theme.of(context).textTheme.bodySmall),
       children: [
         child,
         if (action != null) ...[
