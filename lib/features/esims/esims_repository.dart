@@ -180,6 +180,12 @@ class EsimsRepository {
     return const [];
   }
 
+  Future<Map<String, dynamic>> fetchWorldmoveTopupStatus(String reference) {
+    return _apiClient.get<Map<String, dynamic>>(
+      '/api/v1/mobile/worldmove/daily-status/',
+      queryParameters: {'client_order_id': reference}, parser: _responseMap);
+  }
+
   Future<Map<String, dynamic>> submitOwnedWorldmoveTopup(
     MobileEsim line, OwnedPlanQuote quote, {
     required String reference,
