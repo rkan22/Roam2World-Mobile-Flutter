@@ -1,10 +1,13 @@
 import '../../core/currency/display_currency_controller.dart';
 
 class EsimCatalog {
-  const EsimCatalog({required this.esims, required this.count});
+  const EsimCatalog({required this.esims, required this.count, this.hasMore = false, this.stockTotal, this.totalCount});
 
   final List<MobileEsim> esims;
   final int count;
+  final bool hasMore;
+  final int? stockTotal;
+  final int? totalCount;
 
   factory EsimCatalog.fromResponse(dynamic response) {
     final root = Map<String, dynamic>.from(response as Map);
@@ -12,7 +15,7 @@ class EsimCatalog {
     final data = nested is Map ? Map<String, dynamic>.from(nested) : root;
     final raw = nested is List
         ? nested
-        : data['esims'] ?? data['results'] ?? data['items'] ?? const [];
+        : data['esims'] ?? data['lines'] ?? data['results'] ?? data['items'] ?? const [];
     final esims = raw is List
         ? raw
               .whereType<Map>()
@@ -23,6 +26,9 @@ class EsimCatalog {
         : <MobileEsim>[];
     return EsimCatalog(
       esims: esims,
+      hasMore: data['has_more'] == true || data['sales_has_more'] == true,
+      totalCount: int.tryParse('${data[\'total_count\'] ?? \'\'}'),
+      stockTotal: data['stock'] is Map ? int.tryParse('${data[\'stock\'][\'total\']}') : null,
       count:
           int.tryParse((data['count'] ?? esims.length).toString()) ??
           esims.length,
@@ -101,6 +107,12 @@ class MobileEsim {
     this.remainingMb,
     this.usedMb,
     this.lineType = '',
+    this.recordId = '',
+    this.source = '',
+    this.dataGb,
+    this.validityDays,
+    this.mobileNumber = '',
+    this.capabilities = const {},
   });
 
   final int id;
@@ -119,6 +131,14 @@ class MobileEsim {
   final double? remainingMb;
   final double? usedMb;
   final String lineType;
+  final String recordId;
+  final String source;
+  final double? dataGb;
+  final int? validityDays;
+  final String mobileNumber;
+  final Map<String, dynamic> capabilities;
+  bool get isSupplemental => id <= 0 && recordId.isNotEmpty;
+  String get inventoryKey => isSupplemental ? recordId : 'esim:$id';
   bool get isPhysical => const ['sim', 'physical_sim', 'physical'].contains(lineType);
   bool get isExplicitEsim => lineType == 'esim';
 
@@ -145,10 +165,16 @@ class MobileEsim {
     final customerParts = [json['customer_first_name'], json['customer_last_name']]
         .map((v) => v?.toString().trim() ?? '').where((v) => v.isNotEmpty).join(' ');
     final bundle = json['bundle_details'] is Map ? json['bundle_details'] as Map : const {};
-    final type = firstText([json['product_type'], json['sim_type'], bundle['product_type']]).toLowerCase();
+    final type = firstText([json['line_type'], json['product_type'], json['sim_type'], bundle['product_type']]).toLowerCase();
     return MobileEsim(
       remainingMb: counter(json['data_remaining']),
       usedMb: counter(json['data_used']),
+      recordId: firstText([json['id']]),
+      source: firstText([json['source']]),
+      dataGb: counter(json['data_gb']),
+      validityDays: int.tryParse('${json['validity_days']}'),
+      mobileNumber: firstText([json['mobile_number'], json['phone_number']]),
+      capabilities: json['capabilities'] is Map ? Map<String, dynamic>.from(json['capabilities'] as Map) : const {},
       id: int.tryParse((json['id'] ?? 0).toString()) ?? 0,
       iccid: json['iccid']?.toString() ?? '',
       provider:
@@ -184,6 +210,6 @@ class MobileEsim {
   }
 
   bool get isInstalled => installStatus.toLowerCase().contains('install');
-  bool get hasQr => !isPhysical && (qrCode.isNotEmpty || activationCode.isNotEmpty);
+  bool get hasQr => !isPhysical && lineType != 'unknown' && capabilities['qr'] != false && (qrCode.isNotEmpty || activationCode.isNotEmpty);
   String get providerKey => actualProvider.isEmpty ? provider : actualProvider;
 }
