@@ -302,10 +302,12 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
         reference: _esim.activationSimReference, refresh: refresh,
       );
       final snapshot = VerifiedUsage.normalize(_usageProvider, result);
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         if (snapshot != null) _liveUsage = snapshot;
         _usageFailed = snapshot == null;
       });
+      }
     } catch (_) {
       if (mounted) setState(() => _usageFailed = true);
     } finally {

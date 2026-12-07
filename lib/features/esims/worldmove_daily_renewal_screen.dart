@@ -34,7 +34,9 @@ class _WorldmoveDailyRenewalScreenState extends State<WorldmoveDailyRenewalScree
     final duplicate = <String>{};
     for (final p in result.packages) {
       if (p.provider.toLowerCase() != 'worldmove' || !p.id.startsWith(_prefix) ||
-          p.worldmoveDailyDays == null || !p.canPurchase) continue;
+          p.worldmoveDailyDays == null || !p.canPurchase) {
+        continue;
+      }
       if (byId.containsKey(p.id)) duplicate.add(p.id);
       byId[p.id] = p;
     }
@@ -103,7 +105,7 @@ class _WorldmoveDailyRenewalScreenState extends State<WorldmoveDailyRenewalScree
         ]));
       if (ok != true || !mounted) return;
       final random = Random.secure();
-      _reference = 'daily-' + List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+      _reference = 'daily-${List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join()}';
       await _storage.savePendingActivation(_scope!, _reference!);
       final result = await _api.post<Map<String,dynamic>>('/api/v1/mobile/worldmove/topup/',
         data: {'wmproductId': selected.id, 'simNum': widget.esim.iccid,

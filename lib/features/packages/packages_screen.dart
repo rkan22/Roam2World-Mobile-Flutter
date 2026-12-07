@@ -376,7 +376,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                     '${_loading}_${_filters.operatorKey}_'
                     '${_filters.packageType}_${_filters.countryCode}_'
                     '${_filters.validityRange}_${_filters.dataRange}_'
-                    '${_searchController.text}_${visible.length}_${_planKind}_${_sort}',
+                    '${_searchController.text}_${visible.length}_${_planKind}_$_sort',
                   ),
                   child: _buildCatalogContent(visible),
                 ),
@@ -614,8 +614,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
             child: Text(item.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
           )).toList(),
           onChanged: (value) {
-            if (value != null) setState(() =>
+            if (value != null) {
+              setState(() =>
                 _filters = _filters.copyWith(operatorKey: value));
+            }
           },
         ),
       ),
@@ -860,9 +862,11 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name.contains('masorange') ? 'masorange'
         : name.contains('telekom') || name == 't.t turkey' ? 'turktelekom'
         : name == 'ee' || name == 'e.e' ? 'ee' : null;
-    if (asset == null) return Text(operator, maxLines: 1,
+    if (asset == null) {
+      return Text(operator, maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
+    }
     return Container(
       height: 22,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),

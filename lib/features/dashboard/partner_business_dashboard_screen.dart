@@ -232,8 +232,9 @@ class _PartnerBusinessDashboardScreenState
             badgeCount: unreadCount,
             onTap: () async {
               await context.push('/notifications');
-              if (mounted)
+              if (mounted) {
                 PushNotificationService.instance.refreshUnreadCount();
+              }
             },
           ),
         ),

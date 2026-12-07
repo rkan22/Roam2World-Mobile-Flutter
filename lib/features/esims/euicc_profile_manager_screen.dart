@@ -141,8 +141,7 @@ class _ManagerState extends State<EuiccProfileManagerScreen> {
         icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
         title: const Text('Profil silinsin mi?'),
         content: Text(
-          profile.displayName +
-              ' karttan kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+          '${profile.displayName} karttan kalıcı olarak silinecek. Bu işlem geri alınamaz.',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -584,7 +583,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 _DetailRow(label: 'Profil adı', value: profile.name ?? '-'),
                 _DetailRow(
                   label: 'MCC / MNC',
-                  value: (profile.mcc ?? '-') + ' / ' + (profile.mnc ?? '-'),
+                  value: '${profile.mcc ?? '-'} / ${profile.mnc ?? '-'}',
                 ),
                 _DetailRow(
                   label: 'Profil sınıfı',
@@ -968,9 +967,7 @@ class _EmptyState extends StatelessWidget {
 
 String _masked(String value) {
   if (value.length <= 8) return value;
-  return value.substring(0, 4) +
-      ' •••• ' +
-      value.substring(value.length - 4);
+  return '${value.substring(0, 4)} •••• ${value.substring(value.length - 4)}';
 }
 
 String _className(int value) => switch (value) {

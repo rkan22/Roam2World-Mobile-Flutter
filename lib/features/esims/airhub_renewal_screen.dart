@@ -70,7 +70,7 @@ class _AirhubRenewalScreenState extends State<AirhubRenewalScreen> {
         ]));
       if (ok != true || !mounted) return;
       final random = Random.secure();
-      _reference = 'renew-' + List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+      _reference = 'renew-${List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join()}';
       _attempted = true;
       await _storage.savePendingActivation(_scope!, _reference!);
       final result = await _api.post<Map<String, dynamic>>('/api/v1/mobile/airhub/vodafone/renew/',
@@ -86,7 +86,9 @@ class _AirhubRenewalScreenState extends State<AirhubRenewalScreen> {
           result['provider_order_id'].toString() != widget.esim.providerOrderId ||
           result['plan_code'].toString() != quote.id || price == null ||
           !price.isFinite || (price - quote.price).abs() >= .005 ||
-          provider is! Map || provider['isSuccess'] != true) throw const FormatException('Unverified renewal');
+          provider is! Map || provider['isSuccess'] != true) {
+        throw const FormatException('Unverified renewal');
+      }
       _order = order;
       await _storage.clearPendingActivation(_scope!);
     } catch (_) {

@@ -144,9 +144,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           }
           _otaQuote = quote;
         } catch (_) {
-          if (mounted) setState(() {
+          if (mounted) {
+            setState(() {
             _error = 'SIM verification or financial quote failed. Check inventory, price and balances, then try again.';
           });
+          }
           return;
         } finally {
           if (mounted) setState(() => _submitting = false);
@@ -217,12 +219,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         context.go('/checkout/success', extra: result);
       }
     } on ApiException catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _outcomeUncertain = _registeredCheckout;
         _error = _registeredCheckout
             ? '${error.message} Check Orders before starting another purchase.'
             : error.message;
       });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

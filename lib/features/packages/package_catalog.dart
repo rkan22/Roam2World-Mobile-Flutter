@@ -114,7 +114,9 @@ class PackageCatalog {
       final visible = amount != null && amount.isFinite && amount > 0 &&
           (cxtravel || row['is_price_visible'] == true);
       if (cxtravel && (!visible || row['kind'] != 'esim' ||
-          row['catalog_visible'] != false || row['checkout_enabled'] != false)) continue;
+          row['catalog_visible'] != false || row['checkout_enabled'] != false)) {
+        continue;
+      }
       packages.add(MobilePackage.fromJson({
         ...row,
         'id': id,

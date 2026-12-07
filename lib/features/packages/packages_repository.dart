@@ -345,7 +345,9 @@ class PackagesRepository {
           for (final row in rows.whereType<Map>()) {
             final id = row['package_id'];
             if (!skus.containsKey(id) || row['allowance_gb'] != skus[id] ||
-                row['duration_days'] != 27) continue;
+                row['duration_days'] != 27) {
+              continue;
+            }
             final price = double.tryParse('${row['price_eur']}');
             final visible = row['pricing_configured'] == true &&
                 price != null && price.isFinite && price > 0;

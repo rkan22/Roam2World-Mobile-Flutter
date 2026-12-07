@@ -175,7 +175,7 @@ class OrdersRepository {
         package.currency != 'USD' || (otaQuote.amount - package.price).abs() >= .005)) {
       throw StateError('A matching server financial quote is required. Refresh the catalog if the price changed.');
     }
-    final key = _checkoutKey(
+    final key = '${_checkoutKey(
       package: package,
       firstName: firstName,
       lastName: lastName,
@@ -183,7 +183,7 @@ class OrdersRepository {
       email: email,
       imei: imei,
       simNumber: normalizedSim,
-    ) + '|$clientId|$customerPaymentMethod';
+    )}|$clientId|$customerPaymentMethod';
     final clientOrderId = _checkoutClientOrderIds.putIfAbsent(
       key,
       _newClientOrderId,
