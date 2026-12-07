@@ -8,7 +8,7 @@ class WalletRepository {
   WalletRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient();
 
-  static final TimedCache<WalletData> _cache = TimedCache<WalletData>(
+  final TimedCache<WalletData> _cache = TimedCache<WalletData>(
     ttl: const Duration(seconds: 45),
   );
 
@@ -175,11 +175,15 @@ class WalletRepository {
     required String currency,
     String? note,
   }) async {
+    if (!amount.isFinite || amount <= 0 || amount.toStringAsFixed(2) == '0.00' ||
+        !const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency.trim().toUpperCase())) {
+      throw ArgumentError('Valid amount and currency required.');
+    }
     final request = await _apiClient.post<WalletRequest>(
       ApiEndpoints.mobileWalletRequests,
       data: {
         'amount': amount.toStringAsFixed(2),
-        'currency': currency.toUpperCase(),
+        'currency': currency.trim().toUpperCase(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
       parser: WalletRequest.fromResponse,
