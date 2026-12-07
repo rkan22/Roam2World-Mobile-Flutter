@@ -363,7 +363,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
                       OutlinedButton.icon(
                         onPressed: busy ? null : () => read(refresh: false),
                         icon: const Icon(Icons.sync_rounded),
-                        label: const Text('Check operator status'),
+                        label: const Text('Check live usage'),
                       ),
                       if (busy) const LinearProgressIndicator(),
                       if (error != null) Text(error!),
@@ -372,7 +372,14 @@ class _EsimsScreenState extends State<EsimsScreen> {
                           title: const Text('Verified operator status'),
                           trailing: Text('${tracking!['line_status'] ?? 'Not available'}'),
                         ),
-                        const Text('Verified package usage is not available for this record.'),
+                        if (tracking!['usage_verified'] == true) ...[
+                          for (final entry in const [('Total', 'total_gb'), ('Used', 'used_gb'), ('Remaining', 'remaining_gb')])
+                            ListTile(title: Text(entry.$1), trailing: Text(usage(tracking![entry.$2]))),
+                          const Text('Live verified reading'),
+                          if (tracking!['usage_checked_at'] != null)
+                            Text('Checked: ${tracking!['usage_checked_at']}'),
+                        ] else
+                          const Text('Verified package usage is not available for this record.'),
                       ],
                     ],
                     if (canTrack) ...[
