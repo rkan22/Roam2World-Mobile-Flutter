@@ -113,15 +113,72 @@ class CustomersRepository {
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
 
-  Future<CustomerDirectory> fetchCustomers() async {
+  Future<String> _partnerPath() async {
     final profile = await _tokenStorage.readProfile();
     final role = parseAppRole(profile?['role']?.toString());
-    return _apiClient.get<CustomerDirectory>(
-      role == AppRole.dealer
-          ? ApiEndpoints.dealerClients
-          : ApiEndpoints.resellerClients,
-      parser: CustomerDirectory.fromResponse,
-    );
+    if (role == AppRole.dealer) return ApiEndpoints.dealerClients;
+    if (role == AppRole.reseller) return ApiEndpoints.resellerClients;
+    throw StateError('Partner customer workspace unavailable.');
+  }
+
+  Future<CustomerDirectory> fetchCustomers() async {
+    final path = await _partnerPath();
+    final items = <CustomerDirectoryItem>[];
+    final seen = <int>{};
+    int? total;
+    for (var page = 1; page <= 100; page++) {
+      final response = await _apiClient.get<dynamic>(path,
+        queryParameters: {'page': page, 'page_size': 100}, parser: (v) => v);
+      final normalized = response is List ? {'results': response} : response;
+      if (normalized is! Map) throw StateError('Invalid customer directory.');
+      final data = normalized['data'] is Map ? normalized['data'] as Map : normalized;
+      final directory = CustomerDirectory.fromResponse(data);
+      total ??= directory.count;
+      final before = items.length;
+      for (final customer in directory.customers) {
+        final id = customer.id;
+        if (id == null || id <= 0) continue;
+        if (seen.add(id)) items.add(customer);
+      }
+      if (data['next'] == null && normalized['next'] == null) break;
+      if (items.length == before || page == 100) {
+        throw StateError('Customer directory pagination is incomplete.');
+      }
+    }
+    return CustomerDirectory(customers: items, count: total ?? items.length);
+  }
+
+  Future<CustomerDirectoryItem> saveCustomer({
+    int? id, required String name, required String email, required String phone,
+  }) async {
+    final path = await _partnerPath();
+    final cleanName = name.trim();
+    final cleanEmail = email.trim();
+    final cleanPhone = phone.trim().replaceAll(RegExp(r'[\s()\-]'), '');
+    if (cleanName.length < 2 ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(cleanEmail) ||
+        !RegExp(r'^\+[1-9][0-9]{8,14}$').hasMatch(cleanPhone) ||
+        (id != null && id <= 0)) {
+      throw ArgumentError('Enter a valid name, email and international phone.');
+    }
+    final payload = {'full_name': cleanName, 'email': cleanEmail, 'phone_number': cleanPhone};
+    CustomerDirectoryItem parse(dynamic response) {
+      if (response is! Map || response['success'] == false) {
+        throw StateError('Customer save not confirmed.');
+      }
+      final root = response['data'] is Map ? response['data'] as Map : response;
+      final item = CustomerDirectoryItem.fromJson(Map<String, dynamic>.from(root));
+      if (item.id == null || item.id! <= 0 || (id != null && item.id != id)) {
+        throw StateError('Customer identity not confirmed.');
+      }
+      return item;
+    }
+    if (id == null) {
+      return _apiClient.post<CustomerDirectoryItem>(path, data: {
+        ...payload, 'country_of_travel': 'Unknown',
+      }, parser: parse);
+    }
+    return _apiClient.patch<CustomerDirectoryItem>('$path$id/', data: payload, parser: parse);
   }
 }
 
