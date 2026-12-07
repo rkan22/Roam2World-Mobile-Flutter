@@ -332,6 +332,15 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         Icons.sim_card_outlined,
         'SIM & eSIM inventory',
       ),
+      _WorkspaceItem('My SIMs Inventory', '/sim-inventory', Icons.inventory_2_outlined,
+        'Owned physical SIM stock'),
+      _WorkspaceItem('SIM Management', '/sim-management', Icons.search,
+        'Owned SIM lookup and physical line status'),
+      _WorkspaceItem('Bulk Top-up', '/esims/tgt-bulk', Icons.playlist_add_check_circle_outlined,
+        'Supported bulk package operations'),
+      _WorkspaceItem('Physical SIM Stock', '/sim-cards', Icons.local_shipping_outlined,
+        'Order physical SIM stock'),
+
       _WorkspaceItem(
         'SIM Converter',
         '/sim-converter',
@@ -402,6 +411,15 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         Icons.sim_card_outlined,
         'SIM & eSIM inventory',
       ),
+      _WorkspaceItem('My SIMs Inventory', '/sim-inventory', Icons.inventory_2_outlined,
+        'Owned physical SIM stock'),
+      _WorkspaceItem('SIM Management', '/sim-management', Icons.search,
+        'Owned SIM lookup and physical line status'),
+      _WorkspaceItem('Bulk Top-up', '/esims/tgt-bulk', Icons.playlist_add_check_circle_outlined,
+        'Supported bulk package operations'),
+      _WorkspaceItem('Physical SIM Stock', '/sim-cards', Icons.local_shipping_outlined,
+        'Order physical SIM stock'),
+
       _WorkspaceItem(
         'SIM Converter',
         '/sim-converter',
@@ -655,8 +673,8 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Monthly Statements' ||
       'Credit Management' ||
       'Profitability' => 'Finance',
-      'SIM Converter' => 'Physical SIM',
-      'My SIMs & eSIMs' => 'My SIMs & eSIMs',
+      'SIM Converter' || 'SIM Management' || 'Physical SIM Stock' || 'Bulk Top-up' => 'Physical SIM',
+      'My SIMs & eSIMs' || 'My SIMs Inventory' => 'My SIMs & eSIMs',
       'Orders' || 'Reports' => 'Sales',
       'Operations' ||
       'Provider Ops' ||
