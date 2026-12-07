@@ -116,6 +116,70 @@ class EsimsRepository {
     return updated['data'] is Map ? Map<String, dynamic>.from(updated['data'] as Map) : updated;
   }
 
+  Future<List<OwnedPlanQuote>> fetchOwnedPlanQuotes(MobileEsim line) async {
+    final renewal = line.capabilities['renewal_options_request'];
+    final topup = line.capabilities['topup_options_request'];
+    if (line.id <= 0) return const [];
+    if (line.providerKey.toLowerCase() == 'tsim' && line.isExplicitEsim &&
+        renewal is Map && renewal['method'] == 'GET' &&
+        renewal['path'] == '/api/v1/tsim/esim-renewal-packages/' &&
+        renewal['query'] is Map && renewal['query']['iccid'] == line.iccid) {
+      final root = await _apiClient.get<Map<String, dynamic>>(
+        '/api/v1/tsim/esim-renewal-packages/',
+        queryParameters: {'iccid': line.iccid}, parser: _responseMap);
+      if ('${root['esim_id']}' != '${line.id}' || root['iccid'] != line.iccid) {
+        throw StateError('Renewal quote ownership mismatch.');
+      }
+      final rows = root['packages'];
+      if (rows is! List) return const [];
+      return rows.whereType<Map>().where((row) =>
+        row['price_status'] == 'server_pricing_quote' &&
+        row['selling_currency'] == 'USD').map((row) =>
+          OwnedPlanQuote(
+            id: '${row['channel_dataplan_id'] ?? ''}',
+            name: '${row['name'] ?? 'Data package'}',
+            days: int.tryParse('${row['days']}'),
+            usdPrice: double.tryParse('${row['selling_price']}'),
+            released: root['paid_checkout_enabled'] == true && line.capabilities['renew'] == true,
+          )).where((row) => row.valid).toList();
+    }
+    if (line.providerKey.toLowerCase() == 'worldmove' && line.isPhysical &&
+        topup is Map && topup['method'] == 'GET' &&
+        topup['path'] == '/api/v1/mobile/worldmove/packages/' &&
+        topup['query'] is Map) {
+      final query = topup['query'] as Map;
+      final sku = '${topup['supplier_sku'] ?? ''}';
+      final turkey = query['turkey_premium_preview'] == '1' && sku == 'WM-TR-10MAX';
+      final kpn = query['daily_topup_preview'] == '1' && sku.isNotEmpty && sku != 'WM-TR-10MAX';
+      if (!turkey && !kpn) return const [];
+      final root = await _apiClient.get<Map<String, dynamic>>(
+        '/api/v1/mobile/worldmove/packages/',
+        queryParameters: {'scope': 'physical',
+          if (turkey) 'turkey_premium_preview': '1',
+          if (kpn) 'daily_topup_preview': '1',
+        }, parser: _responseMap);
+      final rows = root['packages'];
+      if (rows is! List) return const [];
+      return rows.whereType<Map>().where((row) =>
+        row['is_esim'] == false &&
+        (row['supplier_sku'] ?? row['supplier_product_code']) == sku &&
+        row['preview_pricing'] is Map &&
+        row['preview_pricing']['is_price_visible'] == true &&
+        row['preview_pricing']['currency'] == 'USD').map((row) =>
+          OwnedPlanQuote(
+            id: '${row['id'] ?? ''}',
+            name: '${row['name'] ?? 'Data package'}',
+            days: int.tryParse('${row['package_validity']}'),
+            usdPrice: double.tryParse('${row['preview_pricing']['charge_amount']}'),
+            released: row['checkout_enabled'] == true &&
+                row['purchase_enabled'] == true &&
+                line.capabilities['topup'] == true,
+          )).where((row) => row.valid &&
+              row.id == '$sku-${row.days}D').toList();
+    }
+    return const [];
+  }
+
   Future<MobileEsim> fetchEsimDetail(int id) {
     return _apiClient.get<MobileEsim>(
       ApiEndpoints.mobileEsimDetail(id),
@@ -198,4 +262,17 @@ class EsimsRepository {
       },
     );
   }
+}
+
+
+class OwnedPlanQuote {
+  const OwnedPlanQuote({required this.id, required this.name, required this.days,
+    required this.usdPrice, required this.released});
+  final String id;
+  final String name;
+  final int? days;
+  final double? usdPrice;
+  final bool released;
+  bool get valid => id.isNotEmpty && usdPrice != null &&
+      usdPrice!.isFinite && usdPrice! > 0;
 }
