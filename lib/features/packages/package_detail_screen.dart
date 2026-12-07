@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -20,14 +21,7 @@ class PackageDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Plan Details'),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            onPressed: () {},
-            tooltip: 'More',
-            icon: const Icon(Icons.more_horiz_rounded),
-          ),
-        ],
+        centerTitle: false,
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
@@ -50,7 +44,7 @@ class PackageDetailScreen extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+        padding: WorkspaceLayout.pagePadding(context, top: 12, bottom: 30, maxWidth: 740),
         children: [
           _ProductCard(package: package, typeLabel: typeLabel),
           const SizedBox(height: 14),

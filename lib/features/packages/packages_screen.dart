@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/routing/app_role.dart';
 import '../auth/auth_repository.dart';
@@ -303,7 +304,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           onRefresh: () => _load(forceRefresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+            padding: WorkspaceLayout.pagePadding(context, top: 12, bottom: 20),
             children: [
               if (_catalogIncomplete) ...[
                 const Text('Some catalog sources are temporarily unavailable. Pull to refresh.'),

@@ -96,6 +96,7 @@ class CurrencyController extends ChangeNotifier {
   }) {
     final target = (toCurrency ?? _selectedCurrency).trim().toUpperCase();
     final source = fromCurrency.trim().toUpperCase();
+    if (!amount.isFinite || !supportedCurrencies.contains(source) || !supportedCurrencies.contains(target)) return null;
     if (source == target) return amount.toDouble();
     final fromRate = _usdRate(source);
     final toRate = _usdRate(target);

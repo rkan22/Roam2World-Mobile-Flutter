@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 
 import '../../shared/widgets/r2w_toast.dart';
 import 'package:go_router/go_router.dart';
@@ -343,7 +344,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
+            padding: WorkspaceLayout.pagePadding(context, top: 14, bottom: 30, maxWidth: 840),
             children: [
               Row(
                 children: [

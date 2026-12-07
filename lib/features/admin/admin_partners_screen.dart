@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 import '../../design_system/components/b2b_metric_card.dart';
 import '../../design_system/components/b2b_surface.dart';
@@ -47,11 +48,9 @@ class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(B2BSpacing.lg, B2BSpacing.sm, B2BSpacing.lg, B2BSpacing.xxl),
+          padding: WorkspaceLayout.pagePadding(context, top: 12),
           children: [
-            Text('$_title workspace', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: B2BSpacing.xs),
-            const Text('Live account directory from the backend.'),
+            WorkspaceSection(title: '$_title workspace', icon: Icons.admin_panel_settings_outlined, subtitle: 'Live account directory from the backend.'),
             const SizedBox(height: B2BSpacing.lg),
             if (_loading && data == null) ContentLoadingState(label: 'Loading $_title...')
             else if (_error != null && data == null) ContentErrorState(message: _error!, onRetry: _load)

@@ -26,9 +26,9 @@ class OrdersRepository {
     final role = parseAppRole(profile?['role']?.toString());
     final isAdmin = role == AppRole.admin;
 
-    final query = <String, dynamic>{if (!isAdmin) 'offset': offset, if (!isAdmin) 'limit': limit};
+    final query = <String, dynamic>{'offset': offset, 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
-    if (!isAdmin && orderType != null && orderType.isNotEmpty) query['order_type'] = orderType;
+    if (orderType != null && orderType.isNotEmpty) query['order_type'] = orderType;
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
     }
@@ -39,26 +39,14 @@ class OrdersRepository {
       parser: OrderHistory.fromResponse,
     );
 
-    final enrichedHistory = await _enrichCustomerNames(history);
-    if (!isAdmin) return enrichedHistory;
-
-    final normalizedStatus = status?.trim().toLowerCase() ?? '';
-    final normalizedSearch = search?.trim().toLowerCase() ?? '';
-    final filtered = enrichedHistory.orders
-        .where((order) {
-          final statusMatches =
-              normalizedStatus.isEmpty ||
-              order.status.toLowerCase() == normalizedStatus;
-          final searchMatches =
-              normalizedSearch.isEmpty ||
-              order.orderNumber.toLowerCase().contains(normalizedSearch) ||
-              order.packageName.toLowerCase().contains(normalizedSearch) ||
-              order.customerName.toLowerCase().contains(normalizedSearch);
-          return statusMatches && searchMatches && (orderType == null || orderType.isEmpty || order.orderType == orderType);
-        })
-        .toList(growable: false);
-
-    return OrderHistory(orders: filtered, count: filtered.length);
+    if (isAdmin) {
+      // Never present a legacy truncated response as a complete report.
+      if (history.totalCount == null) {
+        throw StateError('Admin order pagination unavailable. Refresh after the server update.');
+      }
+      return history;
+    }
+    return _enrichCustomerNames(history);
   }
 
   Future<OrderHistory> _enrichCustomerNames(OrderHistory history) async {
@@ -243,6 +231,7 @@ class OrdersRepository {
           'customer_payment_note': customerPaymentNote ?? '',
         } : tsim ? {
           if (tsimPhysical) 'inventory_id': otaQuote!.inventoryId,
+           if (tsimPhysical) 'expected_amount_usd': (TsimOtaRepository.cents(otaQuote!) / 100).toStringAsFixed(2),
           'channel_dataplan_id': package.id,
           'client_id': clientId,
           'client_order_id': clientOrderId,
@@ -296,7 +285,8 @@ class OrdersRepository {
           if (tsim) {
             final body = response as Map;
             final id = body['financial_order_id'];
-            if (body['success'] != true || (int.tryParse('$id') ?? 0) <= 0 || body['do_not_retry'] == true) {
+            final acceptedPhysical = tsimPhysical && body['do_not_retry'] == true && body['status'] == 'processing_reconciliation';
+             if (body['success'] != true || (int.tryParse('$id') ?? 0) <= 0 || (tsimPhysical ? !acceptedPhysical : body['do_not_retry'] == true)) {
               throw StateError('TSIM order outcome requires review. Check Orders before retrying.');
             }
             return MobileOrderResult.fromResponse({
@@ -320,7 +310,7 @@ class OrdersRepository {
         await _tokenStorage.clearPendingActivation(activationScope);
       }
       // Daily acceptance is not completion: retain the same reference for review.
-      if (dailyDays == null || result.status == 'completed') {
+      if (!tsimPhysical && (dailyDays == null || result.status == 'completed')) {
         _checkoutClientOrderIds.remove(key);
       }
       return result;
