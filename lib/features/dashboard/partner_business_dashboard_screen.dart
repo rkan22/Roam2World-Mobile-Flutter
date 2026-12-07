@@ -555,7 +555,7 @@ class _PartnerBusinessDashboardScreenState
         .where(
           (entry) => entry.value.any(
             (word) => RegExp(
-              '(^|[^a-z])' + RegExp.escape(word) + r'([^a-z]|$)',
+              '(^|[^a-z])${RegExp.escape(word)}' r'([^a-z]|$)',
             ).hasMatch(label),
           ),
         )
