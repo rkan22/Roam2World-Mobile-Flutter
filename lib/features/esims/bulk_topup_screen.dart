@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/storage/token_storage.dart';
@@ -27,6 +28,9 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
   List<String> _validated = [];
   String? _batch;
   bool _submitted = false;
+  List<TsimOtaQuote> _otaQuotes = [];
+  String _paymentMethod = 'cash';
+  static const _pendingKey = 'pluscell_bulk_unconfirmed_v1';
 
   @override
   void initState() {
@@ -71,6 +75,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
 
   void _reset() {
     _validated = [];
+    _otaQuotes = [];
     _batch = null;
     _message = null;
   }
@@ -95,14 +100,25 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       if (_provider == 'tsim') {
         final client = int.tryParse(_customer.text.trim()) ?? 0;
         if (client <= 0) throw const FormatException('Enter a registered customer ID.');
-        double total = 0;
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getString(_pendingKey) != null) {
+          throw const FormatException('An earlier Pluscell batch needs reconciliation. Review the saved reference with support before clearing it.');
+        }
+        final quotes = <TsimOtaQuote>[];
         final ota = TsimOtaRepository();
         for (final card in cards) {
           final quote = await ota.preview(iccid: card, sku: package.id, clientId: client);
-          total += quote.amount;
+          TsimOtaRepository.cents(quote);
+          quotes.add(quote);
         }
-        if (mounted) setState(() => _message =
-          'All individual OTA previews passed. Estimated total USD ${total.toStringAsFixed(2)}. Combined balance and paid batch checkout are not verified; use individual SIM checkout.');
+        if (quotes.map((q) => q.inventoryId).toSet().length != quotes.length) {
+          throw const FormatException('Duplicate inventory identity.');
+        }
+        final cents = quotes.fold<int>(0, (sum, q) => sum + TsimOtaRepository.cents(q));
+        if (mounted) setState(() {
+          _otaQuotes = quotes;
+          _message = 'Individual quotes verified: USD ${(cents / 100).toStringAsFixed(2)}. Combined funds are not reserved. Processing is sequential; a partial batch is possible.';
+        });
       } else {
         final body = await _api.post<Map<String, dynamic>>(
           '/api/v1/mobile/worldmove/bulk-topup/',
@@ -137,7 +153,12 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || _submitted || _batch == null || _provider != 'worldmove') return;
+    if (_busy || _submitted) return;
+    if (_provider == 'tsim') {
+      await _submitOta();
+      return;
+    }
+    if (_batch == null) return;
     final package = _package!;
     final cards = List<String>.of(_validated);
     final batch = _batch!;
@@ -181,6 +202,83 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
     }
   }
 
+  Future<void> _submitOta() async {
+    if (_otaQuotes.isEmpty) return;
+    final quotes = List<TsimOtaQuote>.of(_otaQuotes);
+    final method = _paymentMethod;
+    final cents = quotes.fold<int>(0, (sum, q) => sum + TsimOtaRepository.cents(q));
+    setState(() => _busy = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final previous = prefs.getString(_pendingKey);
+      if (previous != null) {
+        if (mounted) setState(() => _message = 'Previous operation requires support reconciliation: $previous');
+        return;
+      }
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Confirm Pluscell top-ups'),
+        content: Text('${quotes.length} SIMs · Maximum USD ${(cents / 100).toStringAsFixed(2)} at confirmed prices. Each card is charged separately. Partial completion is possible. The batch stops on any unconfirmed response.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
+        ],
+      ));
+      if (!mounted || confirmed != true) return;
+      setState(() => _submitted = true);
+      final ota = TsimOtaRepository();
+      final results = <String>[];
+      for (var index = 0; index < quotes.length; index++) {
+        final quote = quotes[index];
+        final reference = TsimOtaRepository.newReference();
+        final masked = quote.iccid.substring(quote.iccid.length - 6);
+        if (!await prefs.setString(_pendingKey, reference)) {
+          throw StateError('Unable to persist checkout reference.');
+        }
+        try {
+          final id = await ota.pay(quote, reference, method);
+          results.add('SIM …$masked: submitted for reconciliation · Order $id · $reference');
+          if (!await prefs.remove(_pendingKey)) {
+            throw StateError('Unable to update saved reference.');
+          }
+        } catch (_) {
+          results.add('SIM …$masked: unconfirmed · $reference');
+          results.add('${quotes.length - index - 1} remaining SIMs not submitted. Contact support with the reference. Do not retry.');
+          if (mounted) setState(() => _message = results.join('\n'));
+          return;
+        }
+        if (mounted) setState(() => _message = results.join('\n'));
+      }
+      if (mounted) setState(() => _message = [...results, 'Requests submitted; final supplier results require reconciliation. Do not repeat the batch.'].join('\n'));
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Batch stopped. Check saved reference and contact support before retrying.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reviewSavedReference() async {
+    final prefs = await SharedPreferences.getInstance();
+    final reference = prefs.getString(_pendingKey);
+    if (!mounted) return;
+    if (reference == null) {
+      setState(() => _message = 'No unresolved local reference.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Unconfirmed checkout'),
+      content: SelectableText('$reference\nOnly clear this reference after support has confirmed the financial and supplier outcome. Clearing does not cancel or refund any order.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep reference')),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Support confirmed')),
+      ],
+    ));
+    if (!mounted || confirmed != true || _busy) return;
+    if (await prefs.remove(_pendingKey) && mounted) {
+      setState(() { _submitted = false; _reset(); _rows.clear(); });
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
@@ -218,10 +316,26 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
           keyboardType: TextInputType.number, enabled: !_busy && !_submitted,
           onChanged: (_) => setState(_reset),
           decoration: const InputDecoration(labelText: 'Registered customer ID')),
+        if (_provider == 'tsim') ...[
+          DropdownButtonFormField<String>(
+            initialValue: _paymentMethod,
+            decoration: const InputDecoration(labelText: 'Customer payment method'),
+            items: const [
+              DropdownMenuItem(value: 'cash', child: Text('Cash')),
+              DropdownMenuItem(value: 'bank_transfer', child: Text('Bank transfer')),
+              DropdownMenuItem(value: 'credit_card', child: Text('Credit card')),
+            ],
+            onChanged: _busy || _submitted ? null : (value) {
+              if (value != null) setState(() { _paymentMethod = value; _reset(); });
+            },
+          ),
+          TextButton(onPressed: _busy ? null : _reviewSavedReference,
+            child: const Text('Review saved checkout reference')),
+        ],
         const SizedBox(height: 12),
         OutlinedButton(onPressed: _busy || _submitted || _package == null ? null : _validate,
           child: const Text('Validate')),
-        FilledButton(onPressed: _busy || _submitted || _batch == null ? null : _submit,
+        FilledButton(onPressed: _busy || _submitted || (_provider == 'tsim' ? _otaQuotes.isEmpty : _batch == null) ? null : _submit,
           child: const Text('Confirm top-up')),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) SelectableText(_message!),
