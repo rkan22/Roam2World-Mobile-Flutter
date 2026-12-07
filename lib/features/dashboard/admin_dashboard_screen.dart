@@ -288,8 +288,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               const SizedBox(height: 5),
               AnimatedMetricValue(
-                value: _money(data.monthlySales, currency),
-                maxLines: 1,
+                value: _verifiedRevenue(data.adminRevenue),
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
@@ -323,7 +323,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final items = <_MetricData>[
       _MetricData(
         'Total Revenue',
-        _money(data.monthlySales, currency),
+        _verifiedRevenue(data.adminRevenue),
         Icons.trending_up_rounded,
         AppColors.primary,
         AppColors.primarySoft,
@@ -392,7 +392,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 13),
           AnimatedMetricValue(
             value: metric.value,
-            maxLines: 1,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w900,
@@ -894,7 +894,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                _money(order.totalAmount, currency),
+                order.currencyVerified ? _money(order.totalAmount, order.currency) : 'Unverified',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: AppColors.textPrimary,
                   fontWeight: FontWeight.w900,
@@ -905,6 +905,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
       ),
     );
+  }
+
+  String _verifiedRevenue(AdminRevenue? revenue) {
+    if (revenue == null) return 'Unavailable';
+    final amounts = revenue.totals.entries
+        .map((entry) => _money(entry.value, entry.key))
+        .join(' · ');
+    if (!revenue.complete) {
+      return amounts.isEmpty ? 'Unverified' : '$amounts (partial)';
+    }
+    return amounts.isEmpty ? (revenue.scalar == 0 ? '0.00' : 'Unavailable') : amounts;
   }
 
   String _money(double value, String currency) {

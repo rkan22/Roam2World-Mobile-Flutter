@@ -76,7 +76,10 @@ class MobileOrderSummary {
 
   factory MobileOrderSummary.fromJson(Map<String, dynamic> json) {
     final rawAmount =
-        json['total_amount'] ?? json['price'] ?? json['amount'] ?? 0;
+        json['total_amount'] ?? json['price'] ?? json['amount'];
+    final parsedAmount = double.tryParse(rawAmount?.toString() ?? '');
+    final validAmount = parsedAmount != null && parsedAmount.isFinite && parsedAmount >= 0;
+    final verification = validAmount ? (json['currency_status']?.toString() ?? 'unverified') : 'unverified';
     final rawDate = json['created_at'] ?? json['created'] ?? json['order_date'];
     final rawPackageName =
         json['package_name']?.toString() ??
@@ -91,9 +94,9 @@ class MobileOrderSummary {
           json['delivery_recipient_name']?.toString() ??
           '',
       status: json['status']?.toString() ?? 'pending',
-      amount: double.tryParse(rawAmount.toString()) ?? 0,
-      currency: json['currency_status'] == 'verified' ? (json['currency']?.toString().trim().toUpperCase() ?? '') : '',
-      currencyStatus: json['currency_status']?.toString() ?? 'unverified',
+      amount: validAmount ? parsedAmount : 0,
+      currency: verification == 'verified' ? (json['currency']?.toString().trim().toUpperCase() ?? '') : '',
+      currencyStatus: verification,
       physicalIccid: json['physical_iccid']?.toString() ?? '',
       createdAt: rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
       esimId: int.tryParse((json['esim_id'] ?? '').toString()),
