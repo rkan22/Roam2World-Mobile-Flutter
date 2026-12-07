@@ -21,13 +21,14 @@ class OrdersRepository {
   final TokenStorage _tokenStorage;
   final Map<String, String> _checkoutClientOrderIds = <String, String>{};
 
-  Future<OrderHistory> fetchOrders({String? status, String? search, int offset = 0, int limit = 50}) async {
+  Future<OrderHistory> fetchOrders({String? status, String? search, String? orderType, int offset = 0, int limit = 50}) async {
     final profile = await _tokenStorage.readProfile();
     final role = parseAppRole(profile?['role']?.toString());
     final isAdmin = role == AppRole.admin;
 
     final query = <String, dynamic>{if (!isAdmin) 'offset': offset, if (!isAdmin) 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
+    if (!isAdmin && orderType != null && orderType.isNotEmpty) query['order_type'] = orderType;
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
     }
@@ -53,7 +54,7 @@ class OrdersRepository {
               order.orderNumber.toLowerCase().contains(normalizedSearch) ||
               order.packageName.toLowerCase().contains(normalizedSearch) ||
               order.customerName.toLowerCase().contains(normalizedSearch);
-          return statusMatches && searchMatches;
+          return statusMatches && searchMatches && (orderType == null || orderType.isEmpty || order.orderType == orderType);
         })
         .toList(growable: false);
 
@@ -61,7 +62,7 @@ class OrdersRepository {
   }
 
   Future<OrderHistory> _enrichCustomerNames(OrderHistory history) async {
-    if (history.orders.every((order) => order.customerName.trim().isNotEmpty)) {
+    if (history.orders.every((order) => order.isPhysical || order.customerName.trim().isNotEmpty)) {
       return history;
     }
 
@@ -102,7 +103,7 @@ class OrdersRepository {
 
       final orders = history.orders
           .map((order) {
-            if (order.customerName.trim().isNotEmpty) return order;
+            if (order.isPhysical || order.customerName.trim().isNotEmpty) return order;
             final byId = order.esimId == null ? null : byEsimId[order.esimId!];
             final byNumber =
                 byOrderNumber[order.orderNumber.trim().toLowerCase()];

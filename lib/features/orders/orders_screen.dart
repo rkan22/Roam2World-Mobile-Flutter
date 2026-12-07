@@ -32,6 +32,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Timer? _searchTimer;
   List<MobileOrderSummary> _orders = const [];
   int _selectedTab = 0;
+  String _orderType = '';
   bool _loading = true;
   int _offset = 0;
   int _request = 0;
@@ -81,6 +82,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     try {
       final result = await _repository.fetchOrders(
         status: _status,
+        orderType: _orderType.isEmpty ? null : _orderType,
         search: _searchController.text,
         offset: offset,
       );
@@ -164,6 +166,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: B2BSpacing.md),
+              Wrap(spacing: 8, children: [
+                for (final entry in const {'': 'All types', 'esim': 'eSIM', 'sim': 'SIM'}.entries)
+                  ChoiceChip(
+                    label: Text(entry.value),
+                    selected: _orderType == entry.key,
+                    onSelected: (_) {
+                      setState(() => _orderType = entry.key);
+                      _load();
+                    },
+                  ),
+              ]),
               const SizedBox(height: B2BSpacing.lg),
               if (!_loading && _error == null && _orders.isNotEmpty) ...[
                 _OrdersSummary(
@@ -181,7 +195,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ContentEmptyState(
                   icon: Icons.receipt_long_outlined,
                   title: 'No orders found',
-                  message: 'New eSIM purchases will appear here.',
+                  message: 'New SIM and eSIM purchases will appear here.',
                   actionLabel: 'Browse packages',
                   onAction: () => context.go('/packages'),
                 )
@@ -229,7 +243,7 @@ class _OrdersHeader extends StatelessWidget {
               Text('Orders', style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: B2BSpacing.xxs),
               Text(
-                'Track partner purchases and eSIM delivery status.',
+                'Track partner SIM and eSIM purchases.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -353,7 +367,7 @@ class _OrderCard extends StatelessWidget {
                     ),
                     const SizedBox(height: B2BSpacing.xxs),
                     Text(
-                      order.packageName,
+                      '${order.isPhysical ? 'SIM' : order.orderType == 'esim' ? 'eSIM' : 'Order'} · ${order.packageName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium,
