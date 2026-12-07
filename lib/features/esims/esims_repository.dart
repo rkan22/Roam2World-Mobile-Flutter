@@ -144,8 +144,34 @@ class EsimsRepository {
         phone(payload['msisdn']) != phone(line.mobileNumber)) {
       throw StateError('Usage phone mismatch.');
     }
-    return {'line_status': payload['lineStatus'],
-      'usage_verified': false, 'source': 'masorange_readonly'};
+    final verified = root['verified_usage'];
+    final result = <String, dynamic>{
+      'line_status': payload['lineStatus'],
+      'usage_verified': false,
+      'source': 'masorange_readonly',
+    };
+    if (verified is Map) {
+      final total = double.tryParse('${verified['total_gb']}');
+      final used = double.tryParse('${verified['used_gb']}');
+      final remaining = double.tryParse('${verified['remaining_gb']}');
+      final checked = DateTime.tryParse('${verified['checked_at']}');
+      if (total != null && used != null && remaining != null &&
+          total.isFinite && used.isFinite && remaining.isFinite &&
+          total > 0 && used >= 0 && remaining >= 0 &&
+          used <= total && remaining <= total &&
+          (total - used - remaining).abs() <= 0.002 &&
+          checked != null) {
+        result.addAll({
+          'usage_verified': true,
+          'total_gb': total,
+          'used_gb': used,
+          'remaining_gb': remaining,
+          'usage_checked_at': checked.toIso8601String(),
+          'usage_source': 'live',
+        });
+      }
+    }
+    return result;
   }
 
   Future<List<OwnedPlanQuote>> fetchOwnedPlanQuotes(MobileEsim line) async {
@@ -260,6 +286,17 @@ class EsimsRepository {
         'quoted_charge_usd': quote.usdPrice!.toStringAsFixed(2),
       },
       parser: (value) => Map<String, dynamic>.from(value as Map),
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchPluscellRenewalStatus(String reference) {
+    if (!RegExp(r'^[a-zA-Z0-9_-]{8,100}$').hasMatch(reference)) {
+      throw StateError('Invalid renewal reference.');
+    }
+    return _apiClient.get<Map<String, dynamic>>(
+      '/api/v1/tsim/esim-renewal-checkout/',
+      queryParameters: {'client_order_id': reference},
+      parser: _responseMap,
     );
   }
 
