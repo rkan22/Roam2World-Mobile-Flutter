@@ -345,6 +345,12 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         'Balance, requests and wallet movements',
       ),
       _WorkspaceItem(
+        'Monthly Statements',
+        '/monthly-statements',
+        Icons.description_outlined,
+        'Reviewed commercial drafts and PDF statements',
+      ),
+      _WorkspaceItem(
         'Dealer Wallet',
         '/wallet',
         Icons.wallet_outlined,
@@ -431,6 +437,12 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         '/finance',
         Icons.account_balance_wallet_outlined,
         'Balance, requests and wallet movements',
+      ),
+      _WorkspaceItem(
+        'Monthly Statements',
+        '/monthly-statements',
+        Icons.description_outlined,
+        'Reviewed commercial drafts and PDF statements',
       ),
       _WorkspaceItem(
         'Profile',
@@ -640,6 +652,7 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Transactions' ||
       'Balance Top-ups' ||
       'Statements' ||
+      'Monthly Statements' ||
       'Credit Management' ||
       'Profitability' => 'Finance',
       'SIM Converter' => 'Physical SIM',
