@@ -16,11 +16,7 @@ import 'esim_catalog.dart';
 import 'euicc_profile_manager_screen.dart';
 import 'esims_repository.dart';
 import 'lpa_install_screen.dart';
-import 'provider_lifecycle_repository.dart';
-import 'provider_status_sheet.dart';
 import 'widgets/esim_display_helpers.dart';
-import '../packages/package_catalog.dart';
-import '../packages/packages_repository.dart';
 
 class EsimDetailScreen extends StatefulWidget {
   const EsimDetailScreen({super.key, required this.initialEsim});
@@ -33,11 +29,8 @@ class EsimDetailScreen extends StatefulWidget {
 
 class _EsimDetailScreenState extends State<EsimDetailScreen> {
   final _repository = EsimsRepository();
-  final _lifecycleRepository = ProviderLifecycleRepository();
-  final _packagesRepository = PackagesRepository();
   late MobileEsim _esim;
   bool _loading = true;
-  bool _renewing = false;
   bool _operating = false;
   String? _error;
 
@@ -126,7 +119,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   }
 
   Future<void> _openLpa() async {
-    if (!_esim.hasQr && _esim.activationCode.isEmpty) return;
+    if (!_esim.hasQr) return;
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => LpaInstallScreen(esim: _esim)));
@@ -138,265 +131,58 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     );
   }
 
-  Future<void> _renewWithBackendOptions() async {
-    setState(() => _renewing = true);
-    try {
-      final options = await _repository.fetchRenewalOptions(_esim);
-      if (!mounted) return;
-      if (options.isEmpty) {
-        throw const ApiException(message: 'No renewal option is available.');
-      }
-      setState(() => _renewing = false);
-      final selected = await showModalBottomSheet<MobileRenewalOption>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (context) {
-          final theme = Theme.of(context);
-          return SafeArea(
-            child: SizedBox(
-              height: MediaQuery.sizeOf(context).height * .72,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                children: [
-                  Text(
-                    'Renew eSIM',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Prices include the backend pricing and markup rules.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  for (final option in options) ...[
-                    Material(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () => Navigator.pop(context, option),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                            ),
-                            boxShadow: theme.brightness == Brightness.light
-                                ? B2BShadows.card
-                                : null,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${option.dataGb} GB · ${option.validityDays} days',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            color: AppColors.textPrimary,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      'Renewal option',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: AppColors.textSecondary,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Text(
-                                option.formattedPrice,
-                                maxLines: 1,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      );
-      if (selected == null || !mounted) return;
-      setState(() => _renewing = true);
-      final provider = _esim.providerKey.toLowerCase();
-      final message = provider.contains('tgt') || provider.contains('balkan')
-          ? await _repository.renewTgtEsim(
-              _esim.id,
-              productCode: selected.productCode,
-              dataGb: selected.dataGb,
-              finalPrice: selected.price,
-            )
-          : await _repository.renewVodafoneEsim(
-              _esim.id,
-              selected.dataGb,
-              finalPrice: selected.price,
-            );
-      if (!mounted) return;
-      R2WToast.success(context, message);
-      await _load();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      R2WToast.error(context, error.message);
-    } finally {
-      if (mounted) setState(() => _renewing = false);
-    }
-  }
-
-  Future<void> _refreshProviderData() async {
+  Future<void> _refreshProviderData({required bool live}) async {
+    if (_operating) return;
     setState(() => _operating = true);
     try {
-      final provider = _esim.providerKey.toLowerCase();
-      final ProviderOperationResult result;
-      if (provider.contains('flexnet')) {
-        result = await _lifecycleRepository.syncFlexnetEsim(_esim.id);
-      } else if (provider.contains('worldmove')) {
-        result = await _lifecycleRepository.checkWorldmoveUsage(
-          iccid: _esim.iccid,
-          orderId: _esim.providerOrderId,
-        );
-      } else if (provider.contains('airhub') || provider.contains('vodafone')) {
-        result = await _lifecycleRepository.checkAirhubUsage(
-          orderId: _esim.providerOrderId,
-          iccid: _esim.iccid,
-        );
-      } else if (provider.contains('esimcard')) {
-        result = await _lifecycleRepository.checkEsimcardUsage(
-          _esim.iccid.isEmpty ? '${_esim.id}' : _esim.iccid,
-        );
-      } else {
-        result = await _lifecycleRepository.checkSmartUsage(
-          provider: provider,
-          esimId: '${_esim.id}',
-          iccid: _esim.iccid,
-          orderId: _esim.providerOrderId,
-        );
-      }
+      final data = await _repository.fetchOwnedUsage(_esim, live: live);
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
-        builder: (context) => ProviderStatusSheet(data: result.data),
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(live ? 'Verified provider usage' : 'Stored usage',
+                    style: Theme.of(context).textTheme.titleLarge),
+                if (data['usage_stale'] == true)
+                  const Text('This reading may be out of date.'),
+                if (data['has_usage_snapshot'] == false)
+                  const Text('No usage snapshot available.')
+                else ...[
+                  for (final field in const [('Total', 'total_gb'), ('Used', 'used_gb'), ('Remaining', 'remaining_gb'), ('High-speed remaining', 'high_speed_remaining_gb')])
+                    ListTile(
+                      title: Text(field.$1),
+                      trailing: Text(_usageValue(data[field.$2])),
+                    ),
+                ],
+                if ((data['checked_at'] ?? data['provider_usage_checked_at']) != null)
+                  Text('Checked: ${data['checked_at'] ?? data['provider_usage_checked_at']}'),
+                if (!live) const Text('Stored information, not a live reading.'),
+              ],
+            ),
+          ),
+        ),
       );
-      await _load();
+      if (mounted && live) await _load();
     } on ApiException catch (error) {
-      if (!mounted) return;
-      R2WToast.error(context, error.message);
+      if (mounted) R2WToast.error(context, error.message);
+    } catch (_) {
+      if (mounted) R2WToast.error(context, 'No verified usage is available.');
     } finally {
       if (mounted) setState(() => _operating = false);
     }
   }
 
-  Future<void> _topUpWorldmove() async {
-    if (_esim.iccid.isEmpty) {
-      R2WToast.warning(
-        context,
-        'A SIM or ICCID number is required for top-up.',
-      );
-      return;
-    }
-    setState(() => _operating = true);
-    try {
-      final catalog = await _packagesRepository.fetchPackages(
-        forceRefresh: true,
-      );
-      final packages = catalog.packages
-          .where((item) => item.provider.toLowerCase().contains('worldmove'))
-          .toList(growable: false);
-      if (!mounted) return;
-      if (packages.isEmpty) {
-        throw const ApiException(
-          message: 'No Worldmove top-up package is available.',
-        );
-      }
-      setState(() => _operating = false);
-      final selected = await showModalBottomSheet<MobilePackage>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (context) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * .7,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              itemCount: packages.length + 1,
-              separatorBuilder: (_, _) => const Divider(),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      'Choose Worldmove top-up',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  );
-                }
-                final package = packages[index - 1];
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(package.name),
-                  subtitle: Text(
-                    '${package.dataLabel} · ${package.validityLabel}',
-                  ),
-                  trailing: Text(
-                    package.formattedPrice,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  onTap: () => Navigator.pop(context, package),
-                );
-              },
-            ),
-          ),
-        ),
-      );
-      if (selected == null || !mounted) return;
-      setState(() => _operating = true);
-      final result = await _lifecycleRepository.topUpWorldmove(
-        packageId: selected.id,
-        simNumber: _esim.iccid,
-      );
-      if (!mounted) return;
-      R2WToast.success(
-        context,
-        result.message.isEmpty ? 'Top-up completed.' : result.message,
-      );
-      await _load();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      R2WToast.error(context, error.message);
-    } finally {
-      if (mounted) setState(() => _operating = false);
-    }
+  String _usageValue(dynamic value) {
+    final number = double.tryParse('$value');
+    return number != null && number.isFinite && number >= 0
+        ? '${number.toStringAsFixed(2)} GB' : 'Not available';
   }
 
   String _date(DateTime? value) {
@@ -408,7 +194,6 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final providerKey = _esim.providerKey.toLowerCase();
     final statusColor = _esim.hasQr ? AppColors.success : AppColors.warning;
 
     return Scaffold(
@@ -431,12 +216,12 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'eSIM details',
+                          _esim.isPhysical ? 'SIM details' : 'eSIM details',
                           style: theme.textTheme.headlineMedium,
                         ),
                         const SizedBox(height: B2BSpacing.xxs),
                         Text(
-                          'Customer provisioning and installation',
+                          _esim.isPhysical ? 'Physical SIM information' : 'Customer provisioning and installation',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium,
@@ -566,6 +351,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: B2BSpacing.lg),
+                if (!_esim.isPhysical && _esim.lineType != 'unknown') ...[
                 Text('Installation', style: theme.textTheme.titleLarge),
                 const SizedBox(height: B2BSpacing.sm),
                 Container(
@@ -652,6 +438,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: B2BSpacing.lg),
+                ],
                 _InfoCard(
                   esim: _esim,
                   expiryLabel: _date(_esim.expiresAt),
@@ -660,44 +447,25 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                 const SizedBox(height: B2BSpacing.lg),
                 Text('Actions', style: theme.textTheme.titleLarge),
                 const SizedBox(height: B2BSpacing.sm),
-                _ActionButton(
-                  onPressed: _operating ? null : _refreshProviderData,
-                  icon: Icons.sync_rounded,
-                  label: _operating ? 'Checking provider…' : 'Check live usage',
-                  filled: false,
-                  loading: _operating,
-                ),
-                if (providerKey.contains('tgt')) ...[
-                  const SizedBox(height: B2BSpacing.sm),
+                if (_esim.capabilities['usage'] == true)
                   _ActionButton(
-                    onPressed: _renewing ? null : _renewWithBackendOptions,
-                    icon: Icons.autorenew_rounded,
-                    label: _renewing ? 'Renewing...' : 'Renew eSIM',
-                    filled: true,
-                    loading: _renewing,
-                  ),
-                ],
-                if (providerKey.contains('worldmove')) ...[
-                  const SizedBox(height: B2BSpacing.sm),
-                  _ActionButton(
-                    onPressed: _operating ? null : _topUpWorldmove,
-                    icon: Icons.add_card_rounded,
-                    label: 'Top up SIM',
+                    onPressed: _operating ? null : () => _refreshProviderData(live: false),
+                    icon: Icons.history_rounded,
+                    label: 'Stored usage',
                     filled: false,
+                    loading: _operating,
                   ),
-                ],
-                if (providerKey.contains('vodafone') ||
-                    providerKey.contains('airhub')) ...[
+                if (_esim.capabilities['live_usage_request'] is Map) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
-                    onPressed: _renewing ? null : _renewWithBackendOptions,
-                    icon: Icons.autorenew_rounded,
-                    label: _renewing ? 'Renewing...' : 'Renew eSIM',
-                    filled: true,
-                    loading: _renewing,
+                    onPressed: _operating ? null : () => _refreshProviderData(live: true),
+                    icon: Icons.sync_rounded,
+                    label: 'Check live usage',
+                    filled: false,
+                    loading: _operating,
                   ),
                 ],
-                if (_esim.hasQr || _esim.activationCode.isNotEmpty) ...[
+                if (_esim.hasQr) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
                     onPressed: _openLpa,
@@ -713,7 +481,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   label: 'Manage eUICC profiles',
                   filled: false,
                 ),
-                if (_esim.activationCode.isNotEmpty) ...[
+                if (_esim.hasQr && _esim.activationCode.isNotEmpty) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
                     onPressed: () =>
