@@ -103,6 +103,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       });
     } on ApiException catch (error) {
       if (mounted && request == _request) setState(() => _error = error.message);
+    } on StateError catch (error) {
+      if (mounted && request == _request) setState(() => _error = error.message.toString());
     } catch (_) {
       if (mounted && request == _request) setState(() => _error = 'Reports could not be loaded.');
     } finally {
@@ -141,6 +143,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 )
               else if (_dashboard != null) ...[
                 DropdownButtonFormField<int>(
+                  key: ValueKey(_period),
                   initialValue: _period,
                   decoration: const InputDecoration(labelText: 'Reporting period'),
                   items: const [
@@ -199,7 +202,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // aggregate homogeneous source-currency records.
     final homogeneous = completed.every((order) =>
         order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
-    final daily = homogeneous ? _dailyRevenue(completed) : <_DailyRevenue>[];
+    final trendEnd = _period == -1 ? _customRange!.end : DateTime.now();
+    final daily = homogeneous ? _dailyRevenue(completed, trendEnd) : <_DailyRevenue>[];
     final packages = homogeneous ? _topPackages(completed) : <_PackagePerformance>[];
 
     return [
@@ -440,7 +444,7 @@ class _RevenuePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle(title: 'Revenue trend', caption: 'Recent 7 days within period'),
+        const _SectionTitle(title: 'Revenue trend', caption: 'Last 7 days of period'),
         const SizedBox(height: B2BSpacing.md),
         B2BSurface(
           child: SizedBox(
@@ -579,8 +583,7 @@ bool _isCompleted(String status) {
   return value == 'completed' || value == 'success';
 }
 
-List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders) {
-  final now = DateTime.now();
+List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders, DateTime now) {
   return List.generate(7, (index) {
     final day = DateTime(
       now.year,
