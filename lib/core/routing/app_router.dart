@@ -13,7 +13,7 @@ import '../../features/esims/esim_catalog.dart';
 import '../../features/esims/esim_detail_screen.dart';
 import '../../features/esims/esim_history_screen.dart';
 import '../../features/esims/esims_screen.dart';
-import '../../features/esims/tgt_bulk_operations_screen.dart';
+import '../../features/esims/bulk_topup_screen.dart';
 import '../../features/admin/admin_commercial_screen.dart';
 import '../../features/admin/admin_governance_screen.dart';
 import '../../features/admin/admin_partners_screen.dart';
@@ -242,7 +242,7 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppRoutes.tgtBulkOperations,
-      builder: (_, _) => const TgtBulkOperationsScreen(),
+      builder: (_, _) => const BulkTopupScreen(),
     ),
     GoRoute(
       path: AppRoutes.esimDetail,
