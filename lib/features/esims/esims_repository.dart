@@ -38,8 +38,8 @@ class EsimsRepository {
         if (row.id > 0) rows[row.inventoryKey] = row;
       }
       if (!page.hasMore) break;
-      if (page.count <= 0) throw StateError('Invalid inventory pagination.');
-      offset += page.count;
+      if (page.esims.isEmpty) throw StateError('Invalid inventory pagination.');
+      offset += page.esims.length;
     }
     offset = 0;
     while (true) {
@@ -118,14 +118,37 @@ class EsimsRepository {
 
   Future<Map<String, dynamic>> fetchLlamayaOwnedUsage(MobileEsim line) async {
     final descriptor = line.capabilities['live_usage_request'];
+    final reference = line.reference;
     if (!line.isSupplemental || !line.isPhysical ||
         line.source != 'activationsim_physical' ||
-        descriptor is! Map || descriptor['method'] != 'GET') {
+        descriptor is! Map || descriptor['method'] != 'GET' ||
+        reference.isEmpty || reference == '.' || reference == '..' ||
+        reference.contains('/') || reference.contains(String.fromCharCode(92))) {
       throw StateError('Owned Llamaya usage unavailable.');
     }
-    final path = descriptor['path'];
-    if (path is! String ||
-        !RegExp(r'^/api/v1/activationsim/sales/lines/[a-zA-Z0-9_.%~-]+/usage/(MobileEsim line) async {
+    final path = '/api/v1/activationsim/sales/lines/${Uri.encodeComponent(reference)}/usage/';
+    if (descriptor['path'] != path) throw StateError('Usage reference mismatch.');
+    final root = await _apiClient.get<Map<String, dynamic>>(path, parser: _responseMap);
+    final payload = root['data'];
+    if (payload is! Map || payload['simulated'] != false ||
+        payload['dataSource'] != 'masorange_readonly' ||
+        !const ['in-use', 'active'].contains(payload['lineStatus'])) {
+      throw StateError('No verified operator reading.');
+    }
+    String phone(dynamic value) {
+      final text = value?.toString() ?? '';
+      return RegExp(r'^(?:\+34)?[0-9]{9}$').hasMatch(text)
+          ? text.substring(text.length - 9) : '';
+    }
+    if (phone(line.mobileNumber).isEmpty ||
+        phone(payload['msisdn']) != phone(line.mobileNumber)) {
+      throw StateError('Usage phone mismatch.');
+    }
+    return {'line_status': payload['lineStatus'],
+      'usage_verified': false, 'source': 'masorange_readonly'};
+  }
+
+  Future<List<OwnedPlanQuote>> fetchOwnedPlanQuotes(MobileEsim line) async {
     final renewal = line.capabilities['renewal_options_request'];
     final topup = line.capabilities['topup_options_request'];
     if (line.id <= 0) return const [];
@@ -208,7 +231,38 @@ class EsimsRepository {
         request is! Map || request['method'] != 'POST' ||
         request['path'] != '/api/v1/mobile/worldmove/topup/' ||
         request['body'] is! Map || options is! Map ||
-        !RegExp(r'^[0-9]{20}(int id) {
+        !RegExp(r'^[0-9]{20}$').hasMatch(line.iccid) ||
+        !const ['cash', 'bank_transfer', 'credit_card'].contains(payment) ||
+        !RegExp(r'^[a-zA-Z0-9_-]{8,80}$').hasMatch(reference)) {
+      throw StateError('Top-up checkout is unavailable.');
+    }
+    final body = request['body'] as Map;
+    final customer = int.tryParse('${body['client_id']}');
+    final sku = options['supplier_sku'];
+    if (body['simNum'] != line.iccid || customer == null || customer <= 0 ||
+        quote.days == null || quote.id != '$sku-${quote.days}D') {
+      throw StateError('Top-up identity mismatch.');
+    }
+    final current = await fetchOwnedPlanQuotes(line);
+    if (!current.any((p) => p.id == quote.id && p.released &&
+        p.usdPrice == quote.usdPrice)) {
+      throw StateError('Quote changed. Refresh packages before ordering.');
+    }
+    return _apiClient.post<Map<String, dynamic>>(
+      '/api/v1/mobile/worldmove/topup/',
+      data: {
+        'simNum': line.iccid,
+        'client_id': customer,
+        'wmproductId': quote.id,
+        'client_order_id': reference,
+        'customer_payment_method': payment,
+        'quoted_charge_usd': quote.usdPrice!.toStringAsFixed(2),
+      },
+      parser: (value) => Map<String, dynamic>.from(value as Map),
+    );
+  }
+
+  Future<MobileEsim> fetchEsimDetail(int id) {
     return _apiClient.get<MobileEsim>(
       ApiEndpoints.mobileEsimDetail(id),
       parser: (response) {
