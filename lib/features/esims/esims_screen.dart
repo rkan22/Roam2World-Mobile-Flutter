@@ -398,14 +398,14 @@ class _EsimCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Stack(children: [
-            Positioned(left: 0, top: 0, bottom: 0, width: 60,
+            Positioned(left: 0, top: 0, bottom: 0, width: 52,
               child: ClipPath(clipper: const _SimWaveClipper(),
                 child: Container(decoration: const BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
                     colors: [Color(0xFF60DBFF), Color(0xFF03A9F4), Color(0xFF006AA9)])),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Image.asset('assets/images/dashboard/buy_esim.png',
-                      width: 37, height: 37,
+                      width: 32, height: 32,
                       errorBuilder: (_, _, _) => const Icon(Icons.memory_rounded,
                         color: Colors.white, size: 30)),
                     const Text('eSIM', style: TextStyle(color: Colors.white,
@@ -414,32 +414,41 @@ class _EsimCard extends StatelessWidget {
                 ),
               )),
             Padding(
-              padding: const EdgeInsets.fromLTRB(65, 9, 9, 9),
+              padding: const EdgeInsets.fromLTRB(55, 8, 8, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, maxLines: 3, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 3),
                 Row(children: [
-                  Expanded(child: Text(esim.customerName.isEmpty
-                      ? 'Customer not assigned' : esim.customerName,
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall)),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900))),
                   const SizedBox(width: 4),
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  Flexible(child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                     decoration: BoxDecoration(color: color.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(20)),
-                    child: Text(statusLabel, style: TextStyle(color: color,
-                      fontSize: 10, fontWeight: FontWeight.w800))),
+                    child: Text(statusLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)))),
                 ]),
-                const SizedBox(height: 5),
+                const SizedBox(height: 3),
+                Row(children: [
+                  if (flagCode.isNotEmpty) ...[
+                    PackageDestinationVisual(code: flagCode, destinationKey: flagCode == 'EU' ? 'europe' : '', size: 19),
+                    const SizedBox(width: 5),
+                  ],
+                  Expanded(child: Text(plan.isEmpty ? name : plan,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 3),
+                Text(esim.customerName.isEmpty ? 'Customer not assigned' : esim.customerName,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall),
                 Row(children: [
                   Text('ICCID', style: theme.textTheme.labelSmall),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 4),
                   Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
                     child: Text(esim.iccid.isEmpty ? 'Pending provisioning' : esim.iccid,
                       style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800)))),
                   if (esim.iccid.isNotEmpty)
                     IconButton(tooltip: 'Copy ICCID', padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                       icon: const Icon(Icons.copy_rounded, color: AppColors.primary, size: 16),
                       onPressed: () async {
@@ -447,25 +456,29 @@ class _EsimCard extends StatelessWidget {
                         if (context.mounted) R2WToast.info(context, 'ICCID copied.');
                       }),
                 ]),
-                if (usage) ...[
-                  ClipRRect(borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(value: fraction, minHeight: 5,
-                      color: AppColors.primary, backgroundColor: scheme.surfaceContainerHighest)),
-                  const SizedBox(height: 3),
-                  Text('${remaining.toStringAsFixed(2)} GB remaining · ${total.toStringAsFixed(2)} GB total (stored)',
-                    style: theme.textTheme.labelSmall),
-                ] else
-                  Text('Usage available in details', style: theme.textTheme.labelSmall),
                 Row(children: [
-                  Expanded(child: Text(esim.hasQr ? 'QR ready' : 'QR not available',
-                    style: theme.textTheme.labelSmall)),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (usage) ...[
+                      ClipRRect(borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(value: fraction, minHeight: 5,
+                          color: AppColors.primary, backgroundColor: scheme.surfaceContainerHighest)),
+                      const SizedBox(height: 3),
+                      Text('${remaining.toStringAsFixed(2)} / ${total.toStringAsFixed(2)} GB left (stored)',
+                        maxLines: 2, style: theme.textTheme.labelSmall),
+                    ] else
+                      Text('Usage in details', style: theme.textTheme.labelSmall),
+                  ])),
+                  const SizedBox(width: 4),
                   if (esim.hasQr)
                     IconButton(tooltip: 'Installation details', onPressed: onTap,
+                      padding: EdgeInsets.zero, visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
                       icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.primary, size: 21)),
                   TextButton(onPressed: onTap,
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5),
+                      backgroundColor: AppColors.primary.withValues(alpha: .08),
                       minimumSize: const Size(0, 34), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                    child: const Text('Manage ›', style: TextStyle(fontWeight: FontWeight.w800))),
+                    child: const Text('Manage ›', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                 ]),
               ]),
             ),
