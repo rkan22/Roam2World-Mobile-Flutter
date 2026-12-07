@@ -457,7 +457,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _ => 'settings',
     };
     return Image.asset(
-      'assets/images/dashboard/$asset.png',
+      'assets/images/profile/$asset.png',
       width: size, height: size, fit: BoxFit.contain,
       errorBuilder: (_, _, _) => Icon(icon, size: size, color: Theme.of(context).colorScheme.primary),
     );
