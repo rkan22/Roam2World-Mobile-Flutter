@@ -606,7 +606,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 : () async {
                     setState(() => _busy = true);
                     await widget.onToggle(profile, !profile.enabled);
-                    if (mounted) Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   },
             icon: Icon(
               profile.enabled
@@ -629,7 +629,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 ? null
                 : () async {
                     await widget.onRename(profile);
-                    if (mounted) Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   },
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Profil Adını Değiştir'),
@@ -641,7 +641,7 @@ class _ProfileDetailState extends State<_ProfileDetail> {
                 ? null
                 : () async {
                     final deleted = await widget.onDelete(profile);
-                    if (deleted && mounted) Navigator.pop(context);
+                    if (deleted && context.mounted) Navigator.pop(context);
                   },
             icon: const Icon(Icons.delete_outline_rounded),
             label: const Text('Profili Sil'),
