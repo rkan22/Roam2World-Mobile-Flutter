@@ -186,8 +186,6 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     setState(() => _operating = true);
     try {
       final line = _esim;
-      final options = await _repository.fetchOwnedPlanQuotes(line);
-      if (!mounted) return;
       final isPluscell = line.isExplicitEsim && line.providerKey.toLowerCase() == 'tsim';
       final scope = isPluscell ? 'pluscell_renewal_${line.id}' : 'worldmove_daily_${line.id}';
       final storage = TokenStorage();
@@ -197,13 +195,15 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
         if (!mounted) return;
         if (pending != null && pending.isNotEmpty) {
           if (isPluscell) {
-            await _showPendingRenewal(pending);
+            await _checkPendingRenewal(storage, scope, pending);
           } else {
             await _checkPendingTopup(storage, scope, pending);
           }
           return;
         }
       }
+      final options = await _repository.fetchOwnedPlanQuotes(line);
+      if (!mounted) return;
       final selected = await showModalBottomSheet<OwnedPlanQuote>(
         context: context,
         showDragHandle: true,
@@ -250,18 +250,8 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       if (!mounted) return;
       try {
         if (isPluscell) {
-          final result = await _repository.submitOwnedPluscellRenewal(
+          await _repository.submitOwnedPluscellRenewal(
             line, selected, reference: reference, payment: payment);
-          if (result['success'] == true && result['status'] == 'completed' &&
-              result['reconciliation_required'] != true &&
-              int.tryParse('${result['financial_order_id']}') != null) {
-            await storage.clearPendingActivation(scope);
-            if (mounted) {
-              R2WToast.success(context, 'Renewal completed.');
-              await _load();
-            }
-            return;
-          }
         } else {
           await _repository.submitOwnedWorldmoveTopup(line, selected, reference: reference, payment: payment);
         }
@@ -271,7 +261,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       }
       if (mounted) {
         if (isPluscell) {
-          await _showPendingRenewal(reference);
+          await _checkPendingRenewal(storage, scope, reference);
         } else {
           await _checkPendingTopup(storage, scope, reference);
         }
@@ -327,13 +317,27 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     );
   }
 
-  Future<void> _showPendingRenewal(String reference) async {
+  Future<void> _checkPendingRenewal(
+    TokenStorage storage, String scope, String reference,
+  ) async {
+    try {
+      final status = await _repository.fetchPluscellRenewalStatus(reference);
+      if (status['unlock_allowed'] == true && status['status'] == 'completed') {
+        await storage.clearPendingActivation(scope);
+        if (!mounted) return;
+        R2WToast.success(context, 'Renewal completed.');
+        await _load();
+        return;
+      }
+    } catch (_) {
+      // Missing status does not prove a purchase was unsent.
+    }
     if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Renewal status pending'),
-        content: Text('Do not submit another renewal. Check Orders or contact support with reference: $reference. This device retains the reference until the transaction can be reconciled.'),
+        content: Text('Do not submit another renewal. Check Orders or contact support with reference: $reference. Reopen Renewal packages to check the status again.'),
         actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
       ),
     );
