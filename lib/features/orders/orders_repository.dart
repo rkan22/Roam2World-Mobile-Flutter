@@ -21,12 +21,12 @@ class OrdersRepository {
   final TokenStorage _tokenStorage;
   final Map<String, String> _checkoutClientOrderIds = <String, String>{};
 
-  Future<OrderHistory> fetchOrders({String? status, String? search}) async {
+  Future<OrderHistory> fetchOrders({String? status, String? search, int offset = 0, int limit = 50}) async {
     final profile = await _tokenStorage.readProfile();
     final role = parseAppRole(profile?['role']?.toString());
     final isAdmin = role == AppRole.admin;
 
-    final query = <String, dynamic>{};
+    final query = <String, dynamic>{if (!isAdmin) 'offset': offset, if (!isAdmin) 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
@@ -111,7 +111,7 @@ class OrdersRepository {
           })
           .toList(growable: false);
 
-      return OrderHistory(orders: orders, count: history.count);
+      return OrderHistory(orders: orders, count: history.count, hasMore: history.hasMore, totalCount: history.totalCount);
     } catch (_) {
       return history;
     }
