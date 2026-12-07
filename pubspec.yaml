@@ -56,6 +56,8 @@ dependencies:
   firebase_crashlytics: ^5.2.7
   share_plus: ^12.0.2
   pdf: ^3.11.3
+  # Keep compatible with the archive version supported by pdf.
+  image: 4.10.0
 
 dev_dependencies:
   flutter_test:
