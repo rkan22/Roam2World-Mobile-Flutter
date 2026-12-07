@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
@@ -363,12 +364,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: ListView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  8,
-                  20,
-                  keyboardInset + (keyboardOpen ? 24 : 126),
-                ),
+                padding: WorkspaceLayout.pagePadding(context, top: 8, bottom: keyboardInset + (keyboardOpen ? 24 : 126), maxWidth: 720),
                 children: [
                   CheckoutProgress(currentStep: _currentStep),
                   const SizedBox(height: 24),
