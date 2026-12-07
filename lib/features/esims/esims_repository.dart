@@ -57,6 +57,65 @@ class EsimsRepository {
         stockTotal: stock, totalCount: rows.length);
   }
 
+  Map<String, dynamic> _responseMap(dynamic value) {
+    if (value is! Map || value['success'] == false || value['isSuccess'] == false) {
+      throw StateError('Provider data is unavailable.');
+    }
+    return Map<String, dynamic>.from(value);
+  }
+
+  Future<Map<String, dynamic>> fetchOwnedUsage(MobileEsim line, {bool live = false}) async {
+    if (live) {
+      final request = line.capabilities['live_usage_request'];
+      if (request is! Map || request['method'] != 'POST' ||
+          request['verified_response_field'] != 'verified_usage' ||
+          line.id <= 0 || line.iccid.isEmpty) {
+        throw StateError('Verified live usage is unavailable.');
+      }
+      final path = request['path'];
+      final body = request['body'];
+      final tsim = line.providerKey.toLowerCase() == 'tsim' &&
+          path == '/api/v1/tsim/usage/' && line.isExplicitEsim;
+      final worldmove = line.providerKey.toLowerCase() == 'worldmove' &&
+          path == '/api/v1/worldmove/usage-status/' &&
+          (line.isExplicitEsim || line.isPhysical);
+      final key = worldmove && line.isPhysical ? 'simNum' : 'iccid';
+      if ((!tsim && !worldmove) || body is! Map ||
+          body.length != 1 || body[key] != line.iccid) {
+        throw StateError('Invalid owned usage request.');
+      }
+      final result = await _apiClient.post<Map<String, dynamic>>(
+        path as String, data: {key: line.iccid}, parser: _responseMap);
+      final verified = result['verified_usage'];
+      if (verified is! Map) throw StateError('No verified supplier usage returned.');
+      return {...Map<String, dynamic>.from(verified), 'source': 'verified_supplier_response'};
+    }
+    if (line.id <= 0 || line.capabilities['usage'] != true) {
+      throw StateError('Stored usage is unavailable.');
+    }
+    final result = await _apiClient.post<Map<String, dynamic>>(
+      '/api/v1/mobile/esims/${line.id}/usage/', data: const {}, parser: _responseMap);
+    if (result['usage'] is! Map) throw StateError('Usage snapshot unavailable.');
+    return Map<String, dynamic>.from(result['usage'] as Map);
+  }
+
+  Future<Map<String, dynamic>> fetchPhysicalTracking(MobileEsim line, {bool refresh = false}) async {
+    final request = line.capabilities['tracking_workspace_request'];
+    final id = line.recordId.replaceFirst('cxtravel-physical-', '');
+    if (!line.isSupplemental || line.source != 'cxtravel_physical' ||
+        int.tryParse(id) == null || request is! Map || request['method'] != 'GET' ||
+        request['path'] != '/api/v1/cxtravel/physical-sim/lines/$id/owned-tracking/') {
+      throw StateError('Tracking workspace unavailable.');
+    }
+    final path = request['path'] as String;
+    final root = await _apiClient.get<Map<String, dynamic>>(path, parser: _responseMap);
+    final data = root['data'] is Map ? Map<String, dynamic>.from(root['data'] as Map) : root;
+    if (!refresh) return data;
+    if (data['usage_query_enabled'] != true) throw StateError('Live tracking is not approved.');
+    final updated = await _apiClient.post<Map<String, dynamic>>(path, data: const {}, parser: _responseMap);
+    return updated['data'] is Map ? Map<String, dynamic>.from(updated['data'] as Map) : updated;
+  }
+
   Future<MobileEsim> fetchEsimDetail(int id) {
     return _apiClient.get<MobileEsim>(
       ApiEndpoints.mobileEsimDetail(id),
