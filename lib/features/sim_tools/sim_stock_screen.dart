@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api/api_client.dart';
@@ -209,10 +211,42 @@ class _SimStockScreenState extends State<SimStockScreen> {
     return rows;
   }
 
+  List<Map<String, String>> _parseStockCsv(String source) {
+    final lines = source.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n'))
+      .where((line) => line.trim().isNotEmpty).toList();
+    if (lines.isEmpty) throw const FormatException('Empty CSV');
+    final rows = <Map<String, String>>[];
+    for (var index = 0; index < lines.length; index++) {
+      final fields = lines[index].split(',').map((field) {
+        final value = field.trim();
+        if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) {
+          return value.substring(1, value.length - 1);
+        }
+        return value;
+      }).toList();
+      if (index == 0 && fields.first.toLowerCase() == 'iccid') continue;
+      if (fields.length > 3 || fields.any((field) => field.contains('"')) ||
+          !RegExp(r'^[0-9]{19,20}$').hasMatch(fields.first)) {
+        throw const FormatException('Invalid CSV row');
+      }
+      rows.add({'iccid': fields.first,
+        if (fields.length > 1) 'barcode': fields[1],
+        if (fields.length > 2) 'provider_reference': fields[2]});
+    }
+    if (rows.isEmpty || rows.length > 1000 ||
+        rows.map((row) => row['iccid']).toSet().length != rows.length) {
+      throw const FormatException('Invalid or duplicate ICCIDs');
+    }
+    return rows;
+  }
+
   Future<void> _importStock() async {
     if (_busy || !const ['reseller', 'dealer'].contains(_role)) return;
     String provider = 'tsim';
     String input = '';
+    List<Map<String, String>>? csvRows;
+    String? csvName;
+    bool picking = false;
     String batch = 'MOBILE-${DateTime.now().millisecondsSinceEpoch}';
     String? error;
     final confirmed = await showDialog<bool>(context: context, builder: (context) =>
@@ -227,15 +261,46 @@ class _SimStockScreenState extends State<SimStockScreen> {
             ], onChanged: (value) => update(() => provider = value ?? 'tsim')),
           TextFormField(initialValue: batch, decoration: const InputDecoration(labelText: 'Batch code'),
             onChanged: (value) => batch = value),
-          TextField(maxLines: 5, decoration: const InputDecoration(labelText: 'One ICCID or multiple ICCIDs'),
-            onChanged: (value) => input = value),
+          OutlinedButton.icon(
+            onPressed: picking ? null : () async {
+              update(() { picking = true; error = null; });
+              try {
+                final file = await FilePicker.platform.pickFiles(
+                  type: FileType.custom, allowedExtensions: ['csv'], withData: true);
+                if (!context.mounted || file == null) return;
+                final selected = file.files.single;
+                final bytes = selected.bytes;
+                if (bytes == null || bytes.length > 1024 * 1024) {
+                  throw const FormatException('CSV must be at most 1 MB');
+                }
+                final parsed = _parseStockCsv(utf8.decode(bytes));
+                update(() { csvRows = parsed; csvName = selected.name; });
+              } catch (_) {
+                if (context.mounted) update(() {
+                  csvRows = null; csvName = null;
+                  error = 'Invalid CSV. Use ICCID, optional barcode and provider reference.';
+                });
+              } finally {
+                if (context.mounted) update(() => picking = false);
+              }
+            },
+            icon: const Icon(Icons.upload_file), label: const Text('Choose CSV')),
+          if (csvRows != null) ListTile(
+            title: Text(csvName ?? 'CSV'), subtitle: Text('${csvRows!.length} ICCIDs'),
+            trailing: IconButton(onPressed: picking ? null : () =>
+              update(() { csvRows = null; csvName = null; }),
+              icon: const Icon(Icons.close))),
+          if (csvRows == null)
+            TextField(maxLines: 5, decoration: const InputDecoration(labelText: 'One ICCID or multiple ICCIDs'),
+              onChanged: (value) => input = value),
           const Text('Registration does not activate a SIM or enable checkout.'),
           if (error != null) Text(error!),
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(onPressed: () {
-            final rows = _iccids(input);
+            if (picking) return;
+            final rows = csvRows?.map((row) => row['iccid']!).toList() ?? _iccids(input);
             if (rows == null || batch.trim().isEmpty ||
                 (provider == 'tiekom' && rows.any((row) => row.length != 19))) {
               update(() => error = 'Enter valid unique ICCIDs and a batch code.');
@@ -246,11 +311,12 @@ class _SimStockScreenState extends State<SimStockScreen> {
         ],
       )));
     if (confirmed != true || !mounted) return;
-    final rows = _iccids(input)!;
+    final rows = csvRows?.map((row) => row['iccid']!).toList() ?? _iccids(input)!;
     final data = <String, dynamic>{
       'provider': provider, 'batch_code': batch.trim(),
       'items': rows.map((iccid) => {
         'iccid': iccid,
+        if (csvRows != null) ...csvRows!.firstWhere((row) => row['iccid'] == iccid),
         'metadata': {
           'sim_type': 'physical', 'checkout_enabled': false,
           if (provider == 'tsim') 'ota_verification': 'pending',
