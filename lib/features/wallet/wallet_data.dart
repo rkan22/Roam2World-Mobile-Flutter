@@ -145,7 +145,7 @@ class WalletTransaction {
       type: json['transaction_type']?.toString() ?? 'transaction',
       status: json['status']?.toString() ?? '',
       amount: double.tryParse(json['amount']?.toString() ?? '') ?? 0,
-      currency: json['currency']?.toString() ?? 'USD',
+      currency: json['currency']?.toString().trim().toUpperCase() ?? '',
       description: json['description']?.toString() ?? '',
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
       balanceBefore: _optionalMoney(json['balance_before']),
