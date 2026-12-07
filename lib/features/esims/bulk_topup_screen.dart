@@ -8,6 +8,7 @@ import '../../core/storage/token_storage.dart';
 import '../packages/package_catalog.dart';
 import '../packages/packages_repository.dart';
 import '../checkout/tsim_ota_repository.dart';
+import 'daily_bulk_quote.dart';
 
 class BulkTopupScreen extends StatefulWidget {
   const BulkTopupScreen({super.key});
@@ -28,9 +29,8 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
   bool _busy = false;
   List<String> _validated = [];
   String? _batch;
-  String? _dailyToken;
-  String? _dailyTotal;
-  DateTime? _dailyQuotedAt;
+  DailyBulkQuote? _dailyQuote;
+  String? get _dailyTotal => _dailyQuote?.totalUsd;
   bool get _daily => _provider == 'kpn_daily' || _provider == 'turkey_daily';
   static const _dailyPendingKey = 'worldmove_daily_bulk_unconfirmed_v1';
   bool _submitted = false;
@@ -88,9 +88,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
   }
 
   void _reset() {
-    _dailyToken = null;
-    _dailyTotal = null;
-    _dailyQuotedAt = null;
+    _dailyQuote = null;
     _validated = [];
     _otaQuotes = [];
     _batch = null;
@@ -158,17 +156,11 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
             })) {
           throw const FormatException('One or more SIM/package combinations failed validation.');
         }
-        final token = body['daily_quote_token'];
-        final total = body['quoted_total_usd']?.toString();
-        if (_daily && (token is! String || token.isEmpty || total == null ||
-            !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(total) ||
-            !(double.tryParse(total)?.isFinite ?? false) || double.parse(total) <= 0)) {
-          throw const FormatException('Missing verified daily quote. No payment submitted.');
-        }
+        final quote = _daily ? DailyBulkQuote.fromResponse(
+          body, cards: cards, sku: package.id, requestedAt: requestedAt,
+        ) : null;
         if (mounted) setState(() {
-          _dailyToken = _daily ? token as String : null;
-          _dailyTotal = _daily ? total : null;
-          _dailyQuotedAt = _daily ? requestedAt : null;
+          _dailyQuote = quote;
           _validated = cards;
           _batch = batch;
           _message = _daily ? 'Verified total: USD $_dailyTotal for ${cards.length} SIMs. Quote expires in 10 minutes. Partial completion is possible.' : 'Compatibility verified for ${cards.length} SIMs. Catalog prices are estimates; backend determines the actual debit.';
@@ -229,7 +221,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
       final body = await _api.post<Map<String, dynamic>>(
         '/api/v1/mobile/worldmove/bulk-topup/',
         data: {'validate_only': false, 'batch_id': batch,
-          if (_daily) 'daily_quote_token': _dailyToken,
+          if (_daily) 'daily_quote_token': _dailyQuote!.token,
           if (_daily) 'customer_payment_method': _paymentMethod,
           'items': cards.map((card) => {'simNum': card, 'wmproductId': package.id}).toList()},
         parser: (value) => Map<String, dynamic>.from(value as Map),
@@ -249,8 +241,7 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
     }
   }
 
-  bool _dailyQuoteFresh() => _dailyToken != null && _dailyQuotedAt != null &&
-      DateTime.now().difference(_dailyQuotedAt!) < const Duration(minutes: 9, seconds: 30);
+  bool _dailyQuoteFresh() => _dailyQuote?.isFresh(DateTime.now()) ?? false;
 
   Future<void> _submitOta() async {
     if (_otaQuotes.isEmpty) return;
