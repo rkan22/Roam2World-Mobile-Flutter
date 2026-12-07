@@ -9,6 +9,7 @@ import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/content_state.dart';
 import '../esim_manager/roam_lpa_screen.dart';
 import 'sim_converter_data.dart';
+import 'remote_sim_agent_screen.dart';
 import 'sim_converter_repository.dart';
 
 class SimConverterScreen extends StatefulWidget {
@@ -28,6 +29,13 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
   bool _openingLpaManager = false;
   String? _error;
   String? _parseError;
+  int _parseGeneration = 0;
+  String? _validatedCode;
+
+  void _invalidateCode() {
+    _parseGeneration++;
+    setState(() { _parseResult = null; _validatedCode = null; _parseError = null; _parsing = false; });
+  }
 
   @override
   void initState() {
@@ -63,22 +71,24 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
   Future<void> _parse() async {
     final value = _activationCode.text.trim();
     if (value.isEmpty || _parsing) return;
+    final generation = ++_parseGeneration;
     setState(() {
+      _validatedCode = null;
       _parsing = true;
       _parseError = null;
       _parseResult = null;
     });
     try {
       final result = await _repository.parseActivationCode(value);
-      if (mounted) setState(() => _parseResult = result);
+      if (mounted && generation == _parseGeneration) setState(() { _parseResult = result; _validatedCode = result.valid ? value : null; });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _parseError = error.message);
+      if (mounted && generation == _parseGeneration) setState(() => _parseError = error.message);
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _parseGeneration) {
         setState(() => _parseError = 'Activation code could not be parsed.');
       }
     } finally {
-      if (mounted) setState(() => _parsing = false);
+      if (mounted && generation == _parseGeneration) setState(() => _parsing = false);
     }
   }
 
@@ -86,12 +96,12 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     if (!mounted || data?.text == null) return;
     _activationCode.text = data!.text!.trim();
-    setState(() {});
+    _invalidateCode();
   }
 
   Future<void> _openLpaManager() async {
     final activationCode = _activationCode.text.trim();
-    if (activationCode.isEmpty || _openingLpaManager) return;
+    if (activationCode.isEmpty || _openingLpaManager || _parseResult?.valid != true || _validatedCode != activationCode) return;
     setState(() => _openingLpaManager = true);
     try {
       await Navigator.of(context).push<void>(
@@ -109,7 +119,7 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
     final conversions =
         _workspace?.conversions ?? const <SimConversionSummary>[];
     final canProgram =
-        _parseResult?.valid == true && _activationCode.text.trim().isNotEmpty;
+        _parseResult?.valid == true && _validatedCode == _activationCode.text.trim();
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -132,6 +142,12 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
             B2BSpacing.xxl,
           ),
           children: [
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteSimAgentScreen())),
+              icon: const Icon(Icons.sim_card_download_outlined),
+              label: const Text('Remote physical SIM provisioning'),
+            ),
+            const SizedBox(height: B2BSpacing.lg),
             Text(
               'Profile inspection',
               style: Theme.of(context).textTheme.headlineMedium,
@@ -155,7 +171,9 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
                     controller: _activationCode,
                     minLines: 2,
                     maxLines: 4,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _invalidateCode(),
+                    autocorrect: false,
+                    enableSuggestions: false,
                     decoration: InputDecoration(
                       hintText: 'LPA:1\$... or provider activation code',
                       suffixIcon: IconButton(
@@ -295,7 +313,7 @@ class _SimConverterScreenState extends State<SimConverterScreen> {
                   SizedBox(width: B2BSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Physical SIM programming and USB-reader operations are intentionally not exposed in this mobile workspace.',
+                      'Remote programming requires a registered desktop SIM Agent and local approval. Direct USB card programming is not available in this mobile workspace.',
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
                   ),
@@ -395,7 +413,7 @@ class _ParseResultCard extends StatelessWidget {
                 label: Text(
                   openingLpaManager
                       ? 'Opening Roam2World eSIM Manager...'
-                      : 'Program with Roam2World eSIM Manager',
+                      : 'Open Roam2World eSIM Manager (preview)',
                 ),
               ),
             ),
