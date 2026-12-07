@@ -172,7 +172,8 @@ class EsimsRepository {
             name: '${row['name'] ?? 'Data package'}',
             days: int.tryParse('${row['days']}'),
             usdPrice: double.tryParse('${row['selling_price']}'),
-            released: root['paid_checkout_enabled'] == true && line.capabilities['renew'] == true,
+            released: root['quoted_charge_usd_supported'] == true &&
+                root['paid_checkout_enabled'] == true && line.capabilities['renew'] == true,
           )).where((row) => row.valid).toList();
     }
     if (line.providerKey.toLowerCase() == 'worldmove' && line.isPhysical &&
@@ -254,6 +255,41 @@ class EsimsRepository {
         'simNum': line.iccid,
         'client_id': customer,
         'wmproductId': quote.id,
+        'client_order_id': reference,
+        'customer_payment_method': payment,
+        'quoted_charge_usd': quote.usdPrice!.toStringAsFixed(2),
+      },
+      parser: (value) => Map<String, dynamic>.from(value as Map),
+    );
+  }
+
+  Future<Map<String, dynamic>> submitOwnedPluscellRenewal(
+    MobileEsim line, OwnedPlanQuote quote, {
+    required String reference,
+    required String payment,
+  }) async {
+    final request = line.capabilities['renewal_checkout_request'];
+    if (line.id <= 0 || !line.isExplicitEsim ||
+        line.providerKey.toLowerCase() != 'tsim' ||
+        line.capabilities['renew'] != true || !quote.valid || !quote.released ||
+        request is! Map || request['method'] != 'POST' ||
+        request['path'] != '/api/v1/tsim/esim-renewal-checkout/' ||
+        request['body'] is! Map ||
+        request['body']['esim_id'].toString() != line.id.toString() ||
+        !const ['cash', 'bank_transfer', 'credit_card'].contains(payment) ||
+        !RegExp(r'^[a-zA-Z0-9_-]{8,100}$').hasMatch(reference)) {
+      throw StateError('Renewal checkout unavailable.');
+    }
+    final fresh = await fetchOwnedPlanQuotes(line);
+    if (!fresh.any((p) => p.id == quote.id && p.released &&
+        p.usdPrice == quote.usdPrice)) {
+      throw StateError('Quote changed. Refresh packages before ordering.');
+    }
+    return _apiClient.post<Map<String, dynamic>>(
+      '/api/v1/tsim/esim-renewal-checkout/',
+      data: {
+        'esim_id': line.id,
+        'channel_dataplan_id': quote.id,
         'client_order_id': reference,
         'customer_payment_method': payment,
         'quoted_charge_usd': quote.usdPrice!.toStringAsFixed(2),
