@@ -26,9 +26,9 @@ class OrdersRepository {
     final role = parseAppRole(profile?['role']?.toString());
     final isAdmin = role == AppRole.admin;
 
-    final query = <String, dynamic>{if (!isAdmin) 'offset': offset, if (!isAdmin) 'limit': limit};
+    final query = <String, dynamic>{'offset': offset, 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
-    if (!isAdmin && orderType != null && orderType.isNotEmpty) query['order_type'] = orderType;
+    if (orderType != null && orderType.isNotEmpty) query['order_type'] = orderType;
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
     }
@@ -39,26 +39,14 @@ class OrdersRepository {
       parser: OrderHistory.fromResponse,
     );
 
-    final enrichedHistory = await _enrichCustomerNames(history);
-    if (!isAdmin) return enrichedHistory;
-
-    final normalizedStatus = status?.trim().toLowerCase() ?? '';
-    final normalizedSearch = search?.trim().toLowerCase() ?? '';
-    final filtered = enrichedHistory.orders
-        .where((order) {
-          final statusMatches =
-              normalizedStatus.isEmpty ||
-              order.status.toLowerCase() == normalizedStatus;
-          final searchMatches =
-              normalizedSearch.isEmpty ||
-              order.orderNumber.toLowerCase().contains(normalizedSearch) ||
-              order.packageName.toLowerCase().contains(normalizedSearch) ||
-              order.customerName.toLowerCase().contains(normalizedSearch);
-          return statusMatches && searchMatches && (orderType == null || orderType.isEmpty || order.orderType == orderType);
-        })
-        .toList(growable: false);
-
-    return OrderHistory(orders: filtered, count: filtered.length);
+    if (isAdmin) {
+      // Never present a legacy truncated response as a complete report.
+      if (history.totalCount == null) {
+        throw StateError('Admin order pagination unavailable. Refresh after the server update.');
+      }
+      return history;
+    }
+    return _enrichCustomerNames(history);
   }
 
   Future<OrderHistory> _enrichCustomerNames(OrderHistory history) async {
