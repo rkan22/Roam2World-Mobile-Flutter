@@ -31,6 +31,8 @@ class DashboardOrderSummary {
     required this.status,
     required this.totalAmount,
     this.createdAt,
+    this.currency = '',
+    this.currencyVerified = false,
   });
 
   final int? id;
@@ -39,6 +41,8 @@ class DashboardOrderSummary {
   final String status;
   final double totalAmount;
   final DateTime? createdAt;
+  final String currency;
+  final bool currencyVerified;
 
   factory DashboardOrderSummary.fromJson(Map<String, dynamic> json) {
     return DashboardOrderSummary(
@@ -51,6 +55,10 @@ class DashboardOrderSummary {
       ),
       status: json['status']?.toString() ?? 'pending',
       totalAmount: _toDouble(json['total_amount']),
+      currency: json['currency']?.toString().toUpperCase() ?? '',
+      currencyVerified: json['currency_status'] == 'verified' &&
+          _validMoney(json['total_amount']) != null &&
+          _moneyCurrencies.contains(json['currency']?.toString().toUpperCase()),
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
     );
   }
@@ -67,6 +75,7 @@ class DashboardData {
     required this.activeEsimCount,
     required this.expiredEsimCount,
     required this.recentOrders,
+    this.adminRevenue,
     this.salesTrend = const [],
     this.period = '30d',
     this.grossProfit = 0,
@@ -91,6 +100,7 @@ class DashboardData {
     this.availableBlankSims = 0,
   });
 
+  final AdminRevenue? adminRevenue;
   final String role;
   final double balance;
   final String currency;
@@ -157,6 +167,7 @@ class DashboardData {
   }) {
     return DashboardData(
       role: role,
+      adminRevenue: adminRevenue,
       balance: balance ?? this.balance,
       currency: currency ?? this.currency,
       todaySales: todaySales ?? this.todaySales,
@@ -315,10 +326,11 @@ class DashboardData {
 
     return DashboardData(
       role: 'Admin',
+      adminRevenue: AdminRevenue.fromJson(kpis['revenue']),
       balance: 0,
       currency: data['currency']?.toString() ?? 'USD',
       todaySales: 0,
-      monthlySales: _toDouble(kpis['revenue']),
+      monthlySales: AdminRevenue.fromJson(kpis['revenue']).scalar ?? 0,
       totalEsimCount: _toInt(kpis['active_esims']),
       activeEsimCount: _toInt(kpis['active_esims']),
       expiredEsimCount: 0,
@@ -391,4 +403,49 @@ dynamic _first(List<dynamic> values) {
     if (value != null && value.toString().trim().isNotEmpty) return value;
   }
   return null;
+}
+
+const _moneyCurrencies = {'USD', 'EUR', 'TRY', 'GBP'};
+
+double? _validMoney(dynamic raw) {
+  final value = double.tryParse(raw?.toString() ?? '');
+  return value != null && value.isFinite && value >= 0 ? value : null;
+}
+
+class AdminRevenue {
+  const AdminRevenue({required this.totals, required this.complete, required this.unverifiedOrders, this.scalar});
+
+  final Map<String, double> totals;
+  final bool complete;
+  final int? unverifiedOrders;
+  final double? scalar;
+
+  factory AdminRevenue.fromJson(dynamic raw) {
+    final data = _map(raw);
+    final rows = _map(data['sales_by_currency']);
+    final totals = <String, double>{};
+    var valid = data['sales_by_currency'] is Map;
+    for (final entry in rows.entries) {
+      final amount = _validMoney(entry.value);
+      if (!_moneyCurrencies.contains(entry.key) || amount == null) {
+        valid = false;
+      } else {
+        totals[entry.key] = amount;
+      }
+    }
+    final unknown = int.tryParse(data['unverified_orders']?.toString() ?? '');
+    final complete = valid && data['complete'] == true && unknown == 0;
+    final scalar = _validMoney(data['total_sales']);
+    final currency = data['currency'];
+    final scalarMatches = complete && scalar != null &&
+        _moneyCurrencies.contains(currency) &&
+        (totals.length == 1 && totals[currency] == scalar ||
+         totals.isEmpty && scalar == 0);
+    return AdminRevenue(
+      totals: Map.unmodifiable(totals),
+      complete: complete,
+      unverifiedOrders: unknown != null && unknown >= 0 ? unknown : null,
+      scalar: scalarMatches ? scalar : null,
+    );
+  }
 }
