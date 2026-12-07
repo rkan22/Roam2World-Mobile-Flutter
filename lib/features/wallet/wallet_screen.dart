@@ -315,18 +315,21 @@ class _WalletScreenState extends State<WalletScreen> {
     reasonController.dispose();
   }
 
-  String _money(double value, String currency) =>
-      CurrencyController.instance.format(value, fromCurrency: currency);
+  String _money(double value, String currency, {bool verified = true}) =>
+      verified && value.isFinite && const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency)
+          ? CurrencyController.instance.format(value, fromCurrency: currency)
+          : 'Unavailable';
 
   List<WalletTransaction> _visibleTransactions(WalletData wallet) {
     return switch (_selectedFilter) {
-      1 => wallet.transactions.where((item) => item.isCredit).toList(),
-      2 => wallet.transactions.where((item) => !item.isCredit).toList(),
+      1 => wallet.transactions.where((item) => item.hasVerifiedDirection && item.isCredit).toList(),
+      2 => wallet.transactions.where((item) => item.hasVerifiedDirection && !item.isCredit).toList(),
       _ => wallet.transactions,
     };
   }
 
   Future<void> _showTopUpRequest(WalletData wallet) async {
+    if (!wallet.canRequestTopUp) return;
     final amountController = TextEditingController();
     final noteController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -642,7 +645,7 @@ class _WalletScreenState extends State<WalletScreen> {
               children: [
                 _BalanceHero(
                   wallet: wallet,
-                  amount: _money(wallet.availableAmount, wallet.currency),
+                  amount: _money(wallet.availableAmount, wallet.currency, verified: wallet.availableVerified),
                   onTopUp: () => _showTopUpRequest(wallet),
                 ),
                 const SizedBox(height: B2BSpacing.md),
@@ -653,7 +656,7 @@ class _WalletScreenState extends State<WalletScreen> {
                         label: wallet.isDealer
                             ? 'Current balance'
                             : 'Current credit',
-                        value: _money(wallet.currentAmount, wallet.currency),
+                        value: _money(wallet.currentAmount, wallet.currency, verified: wallet.currentVerified),
                         icon: Icons.account_balance_wallet_outlined,
                       ),
                     ),
@@ -661,7 +664,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     Expanded(
                       child: B2BMetricCard(
                         label: wallet.secondaryLabel,
-                        value: _money(wallet.secondaryAmount, wallet.currency),
+                        value: _money(wallet.secondaryAmount, wallet.currency, verified: wallet.secondaryVerified),
                         icon: wallet.isDealer
                             ? Icons.trending_down_rounded
                             : Icons.credit_score_rounded,
@@ -1405,8 +1408,8 @@ class _TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = transaction.isCredit;
-    final color = positive ? AppColors.success : AppColors.danger;
-    final sign = positive ? '+' : '-';
+    final color = !transaction.hasVerifiedDirection || !transaction.hasVerifiedAmount ? AppColors.textSecondary : positive ? AppColors.success : AppColors.danger;
+    final sign = !transaction.hasVerifiedDirection ? '' : positive ? '+' : '-';
     final date = transaction.createdAt == null
         ? transaction.status
         : DateFormat(
@@ -1458,7 +1461,7 @@ class _TransactionTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '$sign${transaction.currency} ${transaction.displayAmount.toStringAsFixed(2)}',
+                transaction.hasVerifiedAmount ? '$sign${transaction.currency} ${transaction.displayAmount.toStringAsFixed(2)}' : 'Unverified amount',
                 style: TextStyle(color: color, fontWeight: FontWeight.w900),
               ),
               if (transaction.status.isNotEmpty) ...[
