@@ -98,6 +98,8 @@ class MobileEsim {
     this.actualProvider = '',
     this.packageId = '',
     this.providerOrderId = '',
+    this.remainingMb,
+    this.usedMb,
   });
 
   final int id;
@@ -113,12 +115,25 @@ class MobileEsim {
   final String actualProvider;
   final String packageId;
   final String providerOrderId;
+  final double? remainingMb;
+  final double? usedMb;
+
+  // Backend stores these counters in MB. Zero-only counters may be uninitialized.
+  bool get hasUsageSnapshot => remainingMb != null && usedMb != null &&
+      remainingMb! >= 0 && usedMb! >= 0 && remainingMb! + usedMb! > 0;
 
   factory MobileEsim.fromJson(Map<String, dynamic> json) {
     DateTime? parseDate(dynamic value) =>
         value == null ? null : DateTime.tryParse(value.toString());
 
+    double? counter(dynamic value) {
+      final parsed = double.tryParse('$value');
+      return parsed != null && parsed.isFinite && parsed >= 0 ? parsed : null;
+    }
+
     return MobileEsim(
+      remainingMb: counter(json['data_remaining']),
+      usedMb: counter(json['data_used']),
       id: int.tryParse((json['id'] ?? 0).toString()) ?? 0,
       iccid: json['iccid']?.toString() ?? '',
       provider:
