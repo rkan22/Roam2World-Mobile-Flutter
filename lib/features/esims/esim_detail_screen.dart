@@ -179,6 +179,54 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     }
   }
 
+  Future<void> _showOwnedPlanQuotes() async {
+    if (_operating) return;
+    setState(() => _operating = true);
+    try {
+      final line = _esim;
+      final options = await _repository.fetchOwnedPlanQuotes(line);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (context) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * .7,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              children: [
+                Text(line.isPhysical ? 'Top-up packages' : 'Renewal packages',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text('ICCID: ${line.iccid}'),
+                const Text('Server quoted wallet prices in USD. Checkout is not connected yet.'),
+                if (options.isEmpty)
+                  const ListTile(title: Text('No verified price available.')),
+                for (final quote in options)
+                  ListTile(
+                    title: Text(esimDisplayPackageName(quote.name)),
+                    subtitle: Text([
+                      if (quote.days != null) '${quote.days} days',
+                      quote.released ? 'Server approved' : 'Not released',
+                    ].join(' · ')),
+                    trailing: Text('USD ${quote.usdPrice!.toStringAsFixed(2)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (mounted) R2WToast.error(context, error.message);
+    } catch (_) {
+      if (mounted) R2WToast.error(context, 'No verified quote is available.');
+    } finally {
+      if (mounted) setState(() => _operating = false);
+    }
+  }
+
   String _usageValue(dynamic value) {
     final number = double.tryParse('$value');
     return number != null && number.isFinite && number >= 0
@@ -461,6 +509,17 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     onPressed: _operating ? null : () => _refreshProviderData(live: true),
                     icon: Icons.sync_rounded,
                     label: 'Check live usage',
+                    filled: false,
+                    loading: _operating,
+                  ),
+                ],
+                if (_esim.capabilities['renewal_options_request'] is Map ||
+                    _esim.capabilities['topup_options_request'] is Map) ...[
+                  const SizedBox(height: B2BSpacing.sm),
+                  _ActionButton(
+                    onPressed: _operating ? null : _showOwnedPlanQuotes,
+                    icon: Icons.add_card_rounded,
+                    label: _esim.isPhysical ? 'Top-up packages' : 'Renewal packages',
                     filled: false,
                     loading: _operating,
                   ),
