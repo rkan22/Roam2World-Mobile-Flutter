@@ -46,9 +46,10 @@ void main() {
     expect(find.text('Contact Admin'), findsWidgets);
     expect(find.text('Central pricing required'), findsOneWidget);
 
-    final checkoutButton = tester.widget<FilledButton>(
-      find.byType(FilledButton).first,
-    );
-    expect(checkoutButton.onPressed, isNull);
+    final checkoutButtons = tester.widgetList<FilledButton>(
+      find.byType(FilledButton),
+    ).toList();
+    expect(checkoutButtons, isNotEmpty);
+    expect(checkoutButtons.every((button) => button.onPressed == null), isTrue);
   });
 }

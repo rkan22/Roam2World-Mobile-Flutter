@@ -94,7 +94,7 @@ class _ProductCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const _LiveBadge(),
+              if (package.canPurchase) const _LiveBadge(),
               const SizedBox(width: 10),
               PackageDestinationVisual(
                 code: package.countryCode,
@@ -147,9 +147,7 @@ class _ProductCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        package.isPriceAvailable
-                            ? package.formattedPrice
-                            : 'On request',
+                        package.formattedPrice,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
@@ -229,9 +227,11 @@ class _OverviewCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    isPhysical
-                        ? 'This SIM Card is available for B2B ordering.'
-                        : 'This eSIM can be provisioned after checkout.',
+                    !package.canPurchase
+                        ? 'This package is currently unavailable for checkout.'
+                        : isPhysical
+                            ? 'This SIM Card is available for B2B ordering.'
+                            : 'This eSIM can be provisioned after checkout.',
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w700,
