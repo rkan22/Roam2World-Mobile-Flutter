@@ -1,4 +1,6 @@
 import 'dart:ui' as ui;
+import 'dart:math';
+import '../../core/storage/token_storage.dart';
 
 import 'package:flutter/material.dart';
 
@@ -186,7 +188,18 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       final line = _esim;
       final options = await _repository.fetchOwnedPlanQuotes(line);
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      final scope = 'worldmove_daily_${line.id}';
+      final storage = TokenStorage();
+      final canCheckout = line.isPhysical && line.providerKey.toLowerCase() == 'worldmove';
+      if (canCheckout) {
+        final pending = await storage.readPendingActivation(scope);
+        if (!mounted) return;
+        if (pending != null && pending.isNotEmpty) {
+          await _checkPendingTopup(storage, scope, pending);
+          return;
+        }
+      }
+      final selected = await showModalBottomSheet<OwnedPlanQuote>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -200,11 +213,13 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text('ICCID: ${line.iccid}'),
-                const Text('Server quoted wallet prices in USD. Checkout is not connected yet.'),
+                Text(canCheckout ? 'Select a server-approved package.' : 'Server quoted prices. Paid renewal is not enabled in this app.'),
                 if (options.isEmpty)
                   const ListTile(title: Text('No verified price available.')),
                 for (final quote in options)
                   ListTile(
+                    enabled: canCheckout && quote.released,
+                    onTap: canCheckout && quote.released ? () => Navigator.pop(context, quote) : null,
                     title: Text(esimDisplayPackageName(quote.name)),
                     subtitle: Text([
                       if (quote.days != null) '${quote.days} days',
@@ -218,6 +233,22 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
           ),
         ),
       );
+      if (selected == null || !mounted) return;
+      final payment = await _confirmTopup(line, selected);
+      if (payment == null || !mounted) return;
+      final reference = 'wm_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 30)}';
+      if (await storage.readPendingActivation(scope) != null) {
+        throw StateError('A prior top-up is pending.');
+      }
+      await storage.savePendingActivation(scope, reference);
+      if (!mounted) return;
+      try {
+        await _repository.submitOwnedWorldmoveTopup(line, selected, reference: reference, payment: payment);
+      } catch (_) {
+        // A transport or supplier error does not prove the order was unsent.
+        // Keep the reference and check only the authoritative status endpoint.
+      }
+      if (mounted) await _checkPendingTopup(storage, scope, reference);
     } on ApiException catch (error) {
       if (mounted) R2WToast.error(context, error.message);
     } catch (_) {
@@ -225,6 +256,76 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
     } finally {
       if (mounted) setState(() => _operating = false);
     }
+  }
+
+  Future<String?> _confirmTopup(MobileEsim line, OwnedPlanQuote quote) {
+    String payment = 'cash';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Confirm SIM top-up'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(esimDisplayPackageName(quote.name)),
+                Text('ICCID: ${line.iccid}'),
+                Text('Wallet debit: USD ${quote.usdPrice!.toStringAsFixed(2)}'),
+                const SizedBox(height: 12),
+                const Text('Customer payment method'),
+                DropdownButton<String>(
+                  value: payment,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                    DropdownMenuItem(value: 'bank_transfer', child: Text('Bank transfer')),
+                    DropdownMenuItem(value: 'credit_card', child: Text('Credit card')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) update(() => payment = value);
+                  },
+                ),
+                const Text('This submits one paid top-up. A pending result must be reconciled before another purchase.'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, payment), child: const Text('Confirm and pay')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _checkPendingTopup(TokenStorage storage, String scope, String reference) async {
+    try {
+      final status = await _repository.fetchWorldmoveTopupStatus(reference);
+      if (status['unlock_allowed'] == true) {
+        await storage.clearPendingActivation(scope);
+        if (!mounted) return;
+        if (status['order_status'] == 'completed') {
+          R2WToast.success(context, 'Top-up completed.');
+        } else {
+          R2WToast.info(context, 'Previous top-up was reconciled.');
+        }
+        await _load();
+        return;
+      }
+    } catch (_) {
+      // Missing or unreachable status is not evidence of safe cancellation.
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Top-up status pending'),
+        content: Text('Do not submit another top-up. Check the order status again or contact support with reference: $reference'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      ),
+    );
   }
 
   String _usageValue(dynamic value) {
