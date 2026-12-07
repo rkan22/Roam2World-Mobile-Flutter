@@ -148,65 +148,7 @@ class _OwnedSimInventoryScreenState extends State<OwnedSimInventoryScreen> {
         item['status'] == 'available' && item['client'] == null &&
         item['assigned_at'] == null && item['activated_at'] == null && item['expires_at'] == null &&
         const ['tsim', 'tiekom', 'cxtravel'].contains(provider) &&
-        RegExp(r'^[0-9]{19,20}
-      title: Text(_providers[provider] ?? 'SIM inventory'),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SelectableText(iccid.isEmpty ? 'ICCID unavailable' : iccid),
-        Text('Stock status: ${item['status'] ?? 'Unknown'}'),
-        if (type == 'esim' || type == 'physical') Text(type == 'esim' ? 'eSIM' : 'Physical SIM'),
-        if ((item['client_name'] ?? '').toString().isNotEmpty) Text('Customer: ${item['client_name']}'),
-        if ((item['batch_code'] ?? '').toString().isNotEmpty) Text('Batch: ${item['batch_code']}'),
-        if (expiry != null) Text('Recorded expiry: ${expiry.toLocal().toIso8601String().substring(0,10)}'),
-        const Text('Stock record · live usage not verified'),
-      ]),
-      trailing: iccid.isEmpty ? null : IconButton(icon: const Icon(Icons.copy), tooltip: 'Copy ICCID',
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: iccid));
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ICCID copied')));
-        }),
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My SIM Inventory'), actions: [
-      IconButton(onPressed: _loading ? null : () => _load(), icon: const Icon(Icons.refresh)),
-    ]),
-    body: RefreshIndicator(onRefresh: () => _load(), child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final key in ['total','available','assigned','activated'])
-            Chip(label: Text('${key[0].toUpperCase()}${key.substring(1)}: ${_counts[key] ?? '—'}')),
-        ]),
-        const SizedBox(height: 12),
-        TextField(controller: _search, onSubmitted: (_) => _load(),
-          decoration: InputDecoration(labelText: 'Search ICCID, customer or batch',
-            suffixIcon: IconButton(onPressed: () => _load(), icon: const Icon(Icons.search)))),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(initialValue: _provider,
-          decoration: const InputDecoration(labelText: 'Operator'),
-          items: _providers.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
-          onChanged: (value) { setState(() => _provider = value ?? ''); _load(); }),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(initialValue: _status,
-          decoration: const InputDecoration(labelText: 'Stock status'),
-          items: const ['', 'available','reserved','assigned','activated','suspended','expired','lost']
-            .map((s) => DropdownMenuItem(value: s, child: Text(s.isEmpty ? 'All statuses' : s))).toList(),
-          onChanged: (value) { setState(() => _status = value ?? ''); _load(); }),
-        if (_canTransfer) FilledButton.icon(onPressed: _transferring || _loading || _selected.isEmpty ? null : _transfer,
-          icon: const Icon(Icons.swap_horiz), label: Text('Transfer selected (${_selected.length})')),
-        if (_loading || _transferring) const LinearProgressIndicator(),
-        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        if (!_loading && _error == null && _items.isEmpty) const Padding(
-          padding: EdgeInsets.all(20), child: Text('No inventory found')),
-        ..._items.map(_card),
-        if (_hasMore) OutlinedButton(onPressed: _loading ? null : () => _load(more: true),
-          child: const Text('Load more')),
-      ],
-    )),
-  );
-}
-).hasMatch(iccid);
+        RegExp(r'^[0-9]{19,20}$').hasMatch(iccid);
     return Card(child: ListTile(
       leading: eligible ? Checkbox(value: _selected.containsKey(iccid),
         onChanged: _transferring || _loading ? null : (checked) {
