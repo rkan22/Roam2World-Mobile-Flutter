@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/routing/app_role.dart';
+import '../auth/auth_repository.dart';
+import '../../shared/widgets/currency_switcher_button.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
@@ -27,6 +31,10 @@ class _EsimsScreenState extends State<EsimsScreen> {
   final tabs = const ['All', 'Active', 'Expired', 'Installed'];
 
   Timer? _searchTimer;
+  AppRole _role = AppRole.unknown;
+  int _requestId = 0;
+  List<MobileEsim> _summaryEsims = const [];
+  bool _summaryLoaded = false;
   int selectedTab = 0;
   bool _loading = true;
   String? _error;
@@ -43,6 +51,14 @@ class _EsimsScreenState extends State<EsimsScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    try {
+      final profile = await AuthRepository().readStoredProfile();
+      if (mounted) setState(() => _role = parseAppRole(profile?.role));
+    } catch (_) {}
   }
 
   @override
@@ -58,34 +74,47 @@ class _EsimsScreenState extends State<EsimsScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    final requestId = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final result = await _repository.fetchEsims(
-        search: _searchController.text,
-        status: _status,
-      );
-      if (!mounted) return;
-      setState(() => _esims = result.esims);
+      final result = await _repository.fetchEsims();
+      if (!mounted || requestId != _requestId) return;
+      final term = _searchController.text.trim().toLowerCase();
+      final visible = result.esims.where((e) {
+        final status = e.status.toLowerCase();
+        if (selectedTab == 1 && status != 'active' && status != 'activated') return false;
+        if (selectedTab == 2 && status != 'expired') return false;
+        if (selectedTab == 3 && status != 'installed' &&
+            e.installStatus.toLowerCase() != 'installed') return false;
+        return term.isEmpty || [e.iccid, e.customerName, e.packageName]
+            .any((v) => v.toLowerCase().contains(term));
+      }).toList();
+      setState(() {
+        _summaryEsims = result.esims;
+        _summaryLoaded = true;
+        _esims = visible;
+      });
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
       setState(() => _error = error.message);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
       setState(() => _error = 'eSIMs could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && requestId == _requestId) setState(() => _loading = false);
     }
   }
 
-  int get _activeCount => _esims.where((e) {
+  int get _activeCount => _summaryEsims.where((e) {
     final value = e.status.toLowerCase();
     return value == 'active' || value == 'activated';
   }).length;
 
-  int get _readyCount => _esims.where((e) => e.hasQr).length;
+  int get _readyCount => _summaryEsims.where((e) => e.hasQr).length;
 
   @override
   Widget build(BuildContext context) {
@@ -97,99 +126,79 @@ class _EsimsScreenState extends State<EsimsScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'eSIM Workspace',
-                          style: theme.textTheme.headlineLarge,
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Manage customer provisioning and lifecycle.',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    tooltip: 'eSIM history',
-                    onPressed: () => context.push('/esims/history'),
-                    icon: const Icon(Icons.history_rounded),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton.filledTonal(
-                    onPressed: () => context.push('/notifications'),
-                    icon: const Icon(Icons.notifications_none_rounded),
-                  ),
+              _header(context),
+              const SizedBox(height: 10),
+              Stack(children: [
+                Positioned(right: 0, top: 0, bottom: 0,
+                  child: IgnorePointer(child: Opacity(opacity: .42,
+                    child: Image.asset('assets/images/dashboard/world_map.png',
+                      width: 110, fit: BoxFit.contain)))),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('My SIMs', style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900)),
+                  Text('Manage your eSIM cards', style: theme.textTheme.bodySmall),
+                ]),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                for (final item in [
+                  ('Loaded eSIMs', _summaryEsims.length, Icons.sim_card_rounded, AppColors.primary, AppColors.primaryLight),
+                  ('Active', _activeCount, Icons.bolt_rounded, AppColors.success, AppColors.successSoft),
+                  ('Expired', _summaryEsims.where((e) => e.status.toLowerCase() == 'expired').length,
+                    Icons.schedule_rounded, AppColors.warning, AppColors.warningSoft),
+                  ('QR Ready', _readyCount, Icons.qr_code_2_rounded, AppColors.sky, const Color(0xFFEAF7FE)),
+                ]) ...[
+                  if (item.$1 != 'Loaded eSIMs') const SizedBox(width: 5),
+                  Expanded(child: _SummaryCard(label: item.$1,
+                    value: _summaryLoaded ? '${item.$2}' : '—',
+                    icon: item.$3, color: item.$4, soft: item.$5)),
                 ],
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: _SummaryCard(
-                      label: 'Total eSIMs',
-                      value: '${_esims.length}',
-                      icon: Icons.sim_card_rounded,
-                      color: AppColors.primary,
-                      soft: AppColors.primaryLight,
-                    ),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                  contextMenuBuilder: (context, state) => AdaptiveTextSelectionToolbar.buttonItems(
+                    anchors: state.contextMenuAnchors, buttonItems: state.contextMenuButtonItems),
+                  style: const TextStyle(fontSize: 12),
+                  decoration: const InputDecoration(
+                    hintText: 'Search customer, ICCID or package',
+                    prefixIcon: Icon(Icons.search_rounded, size: 18),
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 11, horizontal: 8),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _SummaryCard(
-                      label: 'Active',
-                      value: '$_activeCount',
-                      icon: Icons.bolt_rounded,
-                      color: AppColors.success,
-                      soft: AppColors.successSoft,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _SummaryCard(
-                      label: 'QR ready',
-                      value: '$_readyCount',
-                      icon: Icons.qr_code_2_rounded,
-                      color: AppColors.sky,
-                      soft: const Color(0xFFEAF7FE),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                decoration: const InputDecoration(
-                  hintText: 'Search customer, ICCID or package',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 42,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: tabs.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) => ChoiceChip(
-                    label: Text(tabs[index]),
+                )),
+                IconButton(tooltip: 'eSIM history', onPressed: () {
+                  FocusScope.of(context).unfocus();
+                  context.push('/esims/history');
+                }, icon: const Icon(Icons.history_rounded)),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                for (var index = 0; index < tabs.length; index++) ...[
+                  if (index > 0) const SizedBox(width: 5),
+                  Expanded(child: ChoiceChip(
+                    label: Center(child: FittedBox(fit: BoxFit.scaleDown,
+                      child: Text(tabs[index]))),
                     selected: selectedTab == index,
+                    showCheckmark: false,
+                    labelPadding: EdgeInsets.zero,
+                    selectedColor: AppColors.primary,
+                    labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+                      color: selectedTab == index ? Colors.white : theme.colorScheme.onSurface),
                     onSelected: (_) {
+                      FocusScope.of(context).unfocus();
                       setState(() => selectedTab = index);
                       _load();
                     },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
+                  )),
+                ],
+              ]),
+              const SizedBox(height: 8),
               if (_loading)
                 const ContentLoadingState(label: 'Loading eSIMs...')
               else if (_error != null)
@@ -210,10 +219,12 @@ class _EsimsScreenState extends State<EsimsScreen> {
                 for (var index = 0; index < _esims.length; index++) ...[
                   _EsimCard(
                     esim: _esims[index],
-                    onTap: () =>
-                        context.push('/esims/detail', extra: _esims[index]),
+                    onTap: () {
+                      FocusScope.of(context).unfocus();
+                      context.push('/esims/detail', extra: _esims[index]);
+                    },
                   ),
-                  if (index != _esims.length - 1) const SizedBox(height: 12),
+                  if (index != _esims.length - 1) const SizedBox(height: 8),
                 ],
             ],
           ),
@@ -221,6 +232,29 @@ class _EsimsScreenState extends State<EsimsScreen> {
       ),
     );
   }
+  Widget _header(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(children: [
+      IconButton(tooltip: 'Workspace', onPressed: () {
+        FocusScope.of(context).unfocus();
+        showR2WWorkspaceMenu(context, _role);
+      }, icon: const Icon(Icons.menu_rounded)),
+      Expanded(child: SvgPicture.asset(
+        theme.brightness == Brightness.dark
+            ? 'assets/branding/logo-dark-outlined.svg'
+            : 'assets/branding/logo-light-outlined.svg',
+        height: 33, alignment: Alignment.centerLeft, fit: BoxFit.contain,
+        semanticsLabel: 'Roam2World B2B')),
+      const SizedBox(width: 5),
+      const CurrencySwitcherButton(compact: true),
+      IconButton(tooltip: 'Notifications',
+        onPressed: () => context.push('/notifications'),
+        icon: const Icon(Icons.notifications_none_rounded)),
+      IconButton(tooltip: 'Profile', onPressed: () => context.push('/profile'),
+        icon: const Icon(Icons.person_outline_rounded)),
+    ]);
+  }
+
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -241,7 +275,7 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(B2BRadius.lg),
@@ -254,15 +288,15 @@ class _SummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 27,
+            height: 27,
             decoration: BoxDecoration(
               color: soft,
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(icon, color: color, size: 18),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 5),
           Text(
             value,
             style: theme.textTheme.titleLarge?.copyWith(fontSize: 19),
@@ -272,7 +306,7 @@ class _SummaryCard extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
+            style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
           ),
         ],
       ),
@@ -282,231 +316,127 @@ class _SummaryCard extends StatelessWidget {
 
 class _EsimCard extends StatelessWidget {
   const _EsimCard({required this.esim, required this.onTap});
-
   final MobileEsim esim;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final value = esim.status.toLowerCase();
-    final active = value == 'active' || value == 'activated';
-    final expired = value.contains('expired');
-    final color = active
-        ? AppColors.success
-        : expired
-        ? AppColors.warning
-        : AppColors.primary;
-    final soft = active
-        ? AppColors.successSoft
-        : expired
-        ? AppColors.warningSoft
-        : AppColors.primaryLight;
-
-    return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(B2BRadius.xl),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
-        child: Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(B2BRadius.xl),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-            boxShadow: theme.brightness == Brightness.light
-                ? B2BShadows.card
-                : null,
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    height: 50,
-                    width: 50,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: soft,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(Icons.sim_card_rounded, color: color),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          esimDisplayPackageName(esim.packageName),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          esim.customerName.isEmpty
-                              ? 'Customer not assigned'
-                              : esim.customerName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: soft,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      esimDisplayStatus(
-                        esim.hasQr ? 'ready_to_install' : esim.status,
-                      ),
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 15),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(16),
+    final scheme = theme.colorScheme;
+    final status = esim.status.toLowerCase();
+    final active = status == 'active' || status == 'activated';
+    final expired = status == 'expired';
+    final installed = status == 'installed' || esim.installStatus.toLowerCase() == 'installed';
+    final statusLabel = esimDisplayStatus(active || expired ? status :
+      installed ? 'installed' : esim.hasQr && const ['ready', 'ready_to_install', 'qr_ready', 'provisioned'].contains(status)
+        ? 'ready_to_install' : status);
+    final color = active ? AppColors.success : expired ? AppColors.warning : AppColors.primary;
+    final name = esimDisplayPackageName(esim.packageName);
+    final usage = esim.hasUsageSnapshot;
+    final remaining = usage ? esim.remainingMb! / 1024 : 0.0;
+    final total = usage ? (esim.remainingMb! + esim.usedMb!) / 1024 : 0.0;
+    final fraction = usage ? (remaining / total).clamp(0.0, 1.0).toDouble() : 0.0;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: theme.brightness == Brightness.light ? B2BShadows.card : null,
+      ),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: scheme.outlineVariant)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(children: [
+            Positioned(left: 0, top: 0, bottom: 0, width: 60,
+              child: ClipPath(clipper: const _SimWaveClipper(),
+                child: Container(decoration: const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
+                    colors: [Color(0xFF60DBFF), Color(0xFF03A9F4), Color(0xFF006AA9)])),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Image.asset('assets/images/dashboard/buy_esim.png',
+                      width: 37, height: 37,
+                      errorBuilder: (_, _, _) => const Icon(Icons.memory_rounded,
+                        color: Colors.white, size: 30)),
+                    const Text('eSIM', style: TextStyle(color: Colors.white,
+                      fontWeight: FontWeight.w800, fontSize: 11)),
+                  ]),
                 ),
-                child: Column(
-                  children: [
-                    _InfoLine(
-                      label: 'ICCID',
-                      value: esim.iccid.isEmpty
-                          ? 'Pending provisioning'
-                          : esim.iccid,
-                      icon: esim.iccid.isEmpty ? null : Icons.copy_rounded,
-                      onTap: esim.iccid.isEmpty
-                          ? null
-                          : () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: esim.iccid),
-                              );
-                              if (!context.mounted) return;
-                              R2WToast.info(context, 'ICCID copied.');
-                            },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 13),
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: esim.hasQr
-                          ? AppColors.accentSoft
-                          : AppColors.warningSoft,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(
-                      esim.hasQr
-                          ? Icons.qr_code_2_rounded
-                          : Icons.hourglass_top_rounded,
-                      size: 18,
-                      color: esim.hasQr ? AppColors.accent : AppColors.warning,
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      esim.hasQr
-                          ? 'Installation package ready'
-                          : 'Provisioning in progress',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    'Manage',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.primary,
-                  ),
-                ],
-              ),
-            ],
-          ),
+              )),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(65, 9, 9, 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 3, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 3),
+                Row(children: [
+                  Expanded(child: Text(esim.customerName.isEmpty
+                      ? 'Customer not assigned' : esim.customerName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall)),
+                  const SizedBox(width: 4),
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(color: color.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(20)),
+                    child: Text(statusLabel, style: TextStyle(color: color,
+                      fontSize: 10, fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 5),
+                Row(children: [
+                  Text('ICCID', style: theme.textTheme.labelSmall),
+                  const SizedBox(width: 5),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                    child: Text(esim.iccid.isEmpty ? 'Pending provisioning' : esim.iccid,
+                      style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800)))),
+                  if (esim.iccid.isNotEmpty)
+                    IconButton(tooltip: 'Copy ICCID', padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      icon: const Icon(Icons.copy_rounded, color: AppColors.primary, size: 16),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: esim.iccid));
+                        if (context.mounted) R2WToast.info(context, 'ICCID copied.');
+                      }),
+                ]),
+                if (usage) ...[
+                  ClipRRect(borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(value: fraction, minHeight: 5,
+                      color: AppColors.primary, backgroundColor: scheme.surfaceContainerHighest)),
+                  const SizedBox(height: 3),
+                  Text('${remaining.toStringAsFixed(2)} GB remaining · ${total.toStringAsFixed(2)} GB total (stored)',
+                    style: theme.textTheme.labelSmall),
+                ] else
+                  Text('Usage available in details', style: theme.textTheme.labelSmall),
+                Row(children: [
+                  Expanded(child: Text(esim.hasQr ? 'QR ready' : 'QR not available',
+                    style: theme.textTheme.labelSmall)),
+                  if (esim.hasQr)
+                    IconButton(tooltip: 'Installation details', onPressed: onTap,
+                      icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.primary, size: 21)),
+                  TextButton(onPressed: onTap,
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5),
+                      minimumSize: const Size(0, 34), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                    child: const Text('Manage ›', style: TextStyle(fontWeight: FontWeight.w800))),
+                ]),
+              ]),
+            ),
+          ]),
         ),
       ),
     );
   }
 }
 
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({
-    required this.label,
-    required this.value,
-    this.icon,
-    this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData? icon;
-  final VoidCallback? onTap;
-
+class _SimWaveClipper extends CustomClipper<Path> {
+  const _SimWaveClipper();
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(B2BRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 64,
-              child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            if (icon != null) ...[
-              const SizedBox(width: 8),
-              Icon(icon, size: 17, color: AppColors.primary),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..cubicTo(size.width * .7, size.height * .35, size.width, size.height * .65,
+      size.width * .62, size.height)
+    ..lineTo(0, size.height)
+    ..close();
+  @override
+  bool shouldReclip(covariant _SimWaveClipper oldClipper) => false;
 }
