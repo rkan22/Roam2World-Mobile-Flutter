@@ -4,6 +4,8 @@ import '../../design_system/components/b2b_workspace_layout.dart';
 import '../../shared/widgets/r2w_toast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../../core/currency/currency_controller.dart';
 
 import '../../core/auth/biometric_auth_service.dart';
 import '../../core/routing/app_role.dart';
@@ -34,6 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   AuthSession? _session;
   MobileUserProfile? _profile;
   DashboardData? _dashboard;
+  String _version = '';
   bool _loading = true;
   bool _savingPassword = false;
   bool _biometricAvailable = false;
@@ -45,6 +48,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _load();
     _loadBiometrics();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = 'Version ${info.version} (${info.buildNumber})');
+    } catch (_) {}
   }
 
   Future<void> _loadBiometrics() async {
@@ -120,7 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final value = _profile?.fullName.trim() ?? '';
     if (value.isNotEmpty) return value;
     final stored = _session?.displayName?.trim() ?? '';
-    return stored.isNotEmpty ? stored : 'Dealer account';
+    return stored.isNotEmpty ? stored : 'Business account';
   }
 
   String get _email {
@@ -367,7 +378,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Divider(height: 1),
                 _profileTile(Icons.palette_outlined, 'Appearance', _themeSettings()),
                 const Divider(height: 1),
-                _navigationTile(Icons.tune_rounded, 'Workspace Preferences', () => context.push('/settings')),
+                _profileTile(Icons.currency_exchange_rounded, 'Display Currency', _currencySettings()),
+                const Divider(height: 1),
+                _navigationTile(Icons.language_rounded, 'Language & Preferences', () => context.push('/settings')),
                 const Divider(height: 1),
                 _navigationTile(Icons.help_outline_rounded, 'Help & Support', () => context.push('/support')),
                 if (isDealer && _dashboard != null) ...[
@@ -377,6 +390,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ])),
               const SizedBox(height: 18),
               _logoutCard(),
+              if (_version.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(_version, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              ],
             ],
           ),
         ),
@@ -397,7 +414,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             decoration: const BoxDecoration(shape: BoxShape.circle,
               gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                 colors: [Color(0xFF54CFFF), Color(0xFF0862AC)])),
-            child: const Icon(Icons.person_rounded, color: Colors.white, size: 36)),
+            child: _profileIcon(Icons.person_rounded, size: 54)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_loading ? 'Loading account…' : _fullName,
@@ -411,8 +428,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _currencySettings() => ListenableBuilder(
+    listenable: CurrencyController.instance,
+    builder: (context, _) => DropdownButtonFormField<String>(
+      key: ValueKey(CurrencyController.instance.selectedCurrency),
+      initialValue: CurrencyController.instance.selectedCurrency,
+      decoration: const InputDecoration(labelText: 'Display currency'),
+      items: CurrencyController.supportedCurrencies.map((code) =>
+        DropdownMenuItem(value: code, child: Text(code))).toList(),
+      onChanged: (value) async {
+        if (value != null) await CurrencyController.instance.selectCurrency(value);
+      },
+    ),
+  );
+
+  Widget _profileIcon(IconData icon, {double size = 32}) {
+    final asset = switch (icon) {
+      Icons.manage_accounts_outlined => 'profile',
+      Icons.verified_user_outlined => 'security',
+      Icons.lock_outline_rounded => 'security',
+      Icons.notifications_none_rounded => 'notifications',
+      Icons.palette_outlined => 'appearance',
+      Icons.currency_exchange_rounded => 'currency',
+      Icons.language_rounded => 'language',
+      Icons.help_outline_rounded => 'support',
+      Icons.bar_chart_rounded => 'revenue',
+      Icons.person_rounded => 'profile',
+      _ => 'settings',
+    };
+    return Image.asset(
+      'assets/images/dashboard/$asset.png',
+      width: size, height: size, fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => Icon(icon, size: size, color: Theme.of(context).colorScheme.primary),
+    );
+  }
+
   Widget _navigationTile(IconData icon, String title, VoidCallback action) => ListTile(
-    minTileHeight: 58, leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+    minTileHeight: 58, leading: _profileIcon(icon),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
     trailing: const Icon(Icons.chevron_right_rounded), onTap: action,
   );
@@ -423,7 +475,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       shape: const Border(), collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      leading: _profileIcon(icon),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       children: [
         child,
@@ -672,8 +724,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           width: 118,
           child: Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
             ),
           ),
