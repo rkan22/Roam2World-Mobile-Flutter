@@ -18,7 +18,7 @@ import '../orders/orders_repository.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
 import 'package:share_plus/share_plus.dart';
-import 'dart:convert';
+import 'report_exports.dart';
 import 'dart:typed_data';
 import 'widgets/reports_adaptive_sections.dart';
 
@@ -125,29 +125,132 @@ class _ReportsScreenState extends State<ReportsScreen> {
     _ => 'Not captured',
   };
 
-  String _csvCell(Object? value) {
-    var text = value?.toString() ?? '';
-    if (RegExp(r'^[=+@\-\t\r\n]').hasMatch(text)) text = "'$text";
-    return '"${text.replaceAll('"', '""')}"';
+  bool _exporting = false;
+
+  String get _periodLabel {
+    if (_period == 0) return 'All time';
+    final end = _period == -1 ? _customRange!.end : DateTime.now();
+    final start = _period == -1 ? _customRange!.start : DateTime(end.year, end.month, end.day - _period + 1);
+    return '${start.toIso8601String().substring(0, 10)} - ${end.toIso8601String().substring(0, 10)} (local dates)';
+  }
+
+  Future<void> _shareReport(String filename, String mime, Future<Uint8List> Function() create) async {
+    if (_exporting) return;
+    final box = context.findRenderObject();
+    final origin = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : const Rect.fromLTWH(0, 0, 1, 1);
+    setState(() => _exporting = true);
+    try {
+      final bytes = await create();
+      if (!mounted) return;
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile.fromData(bytes, mimeType: mime)],
+        fileNameOverrides: [filename],
+        sharePositionOrigin: origin,
+      ));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report export failed. Please try again.')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   Future<void> _exportCsv() async {
-    final orders = _orders.where(_inPeriod);
-    final lines = <List<Object?>>[
+    final orders = _orders.where(_inPeriod).toList();
+    final rows = <List<Object?>>[
       ['Order', 'Date', 'Package', 'Operator', 'Payment method', 'Status', 'Amount', 'Currency'],
       for (final order in orders)
         [order.orderNumber, order.createdAt?.toIso8601String(), order.packageName, _operator(order), _payment(order), order.status, order.amount, order.currency],
     ];
-    final bytes = Uint8List.fromList(utf8.encode(lines.map((row) => row.map(_csvCell).join(',')).join('\r\n')));
-    try {
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'text/csv')],
-        fileNameOverrides: ['roam2world-order-report.csv'],
-        sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
-      ));
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export unavailable on this device.')));
+    await _shareReport('roam2world-order-report.csv', 'text/csv', () async => ReportExports.csv(rows));
+  }
+
+  Future<void> _exportWalletCsv() async {
+    final transactions = _transactions;
+    if (transactions == null) return;
+    final rows = <List<Object?>>[
+      ['Transaction ID', 'Date', 'Type', 'Status', 'Amount', 'Currency', 'Balance before', 'Balance after'],
+      for (final txn in transactions.where((item) => _inDate(item.createdAt)))
+        [txn.id, txn.createdAt?.toIso8601String(), txn.type, txn.status, txn.amount, txn.currency, txn.balanceBefore, txn.balanceAfter],
+    ];
+    await _shareReport('roam2world-wallet-report.csv', 'text/csv', () async => ReportExports.csv(rows));
+  }
+
+  Future<void> _exportPdf() async {
+    final period = _periodLabel;
+    final all = _orders.where(_inPeriod).toList();
+    final completed = all.where((order) => _isCompleted(order.status)).toList();
+    final sales = <String, double>{};
+    final counts = <String, int>{};
+    final operators = <String, int>{};
+    final payments = <String, int>{};
+    final packages = <String, int>{};
+    for (final order in completed) {
+      final currency = order.currency.trim().toUpperCase();
+      sales.update(currency, (sum) => sum + order.amount, ifAbsent: () => order.amount);
+      counts.update(currency, (n) => n + 1, ifAbsent: () => 1);
+      operators.update(_operator(order), (n) => n + 1, ifAbsent: () => 1);
+      payments.update(_payment(order), (n) => n + 1, ifAbsent: () => 1);
+      packages.update(order.packageName, (n) => n + 1, ifAbsent: () => 1);
     }
+    List<String> ranked(Map<String, int> values) {
+      final entries = values.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      return entries.isEmpty ? ['No completed orders.'] : entries.take(20).map((entry) => '${entry.key}: ${entry.value}').toList();
+    }
+    final walletLines = <String>[];
+    final transactions = _transactions;
+    if (transactions == null) {
+      walletLines.add('Complete wallet history unavailable. Totals omitted.');
+    } else {
+      final rows = transactions.where((txn) => _inDate(txn.createdAt) && txn.status == 'completed').toList();
+      final credit = <String, double>{};
+      final debit = <String, double>{};
+      var valid = true;
+      for (final txn in rows) {
+        final before = txn.balanceBefore;
+        final after = txn.balanceAfter;
+        final currency = txn.currency.trim().toUpperCase();
+        if (before == null || after == null || !before.isFinite || !after.isFinite || currency.isEmpty) {
+          valid = false;
+          break;
+        }
+        final delta = after - before;
+        final target = delta >= 0 ? credit : debit;
+        target.update(currency, (n) => n + delta.abs(), ifAbsent: () => delta.abs());
+      }
+      if (!valid) {
+        walletLines.add('Wallet movement direction unavailable. Totals omitted.');
+      } else {
+        walletLines.add('Completed movements: ${rows.length}');
+        for (final currency in {...credit.keys, ...debit.keys}) {
+          final incoming = credit[currency] ?? 0;
+          final outgoing = debit[currency] ?? 0;
+          walletLines.add('$currency | In: ${incoming.toStringAsFixed(2)} | Out: ${outgoing.toStringAsFixed(2)} | Net: ${(incoming - outgoing).toStringAsFixed(2)}');
+        }
+      }
+    }
+    await _shareReport('roam2world-business-report.pdf', 'application/pdf', () => ReportExports.summaryPdf(
+      period: period,
+      summary: [
+        'Total orders: ${all.length}',
+        'Completed orders: ${completed.length}',
+        for (final currency in sales.keys)
+          '$currency | Completed sales: ${sales[currency]!.toStringAsFixed(2)} | Average: ${(sales[currency]! / counts[currency]!).toStringAsFixed(2)}',
+        'Amounts grouped by source currency; no currency conversion.',
+      ],
+      sections: {
+        'Operators (top 20 by completed orders)': ranked(operators),
+        'Customer payment methods': ranked(payments),
+        'Packages (top 20 by completed orders)': ranked(packages),
+        'Wallet movements (separate from sales)': walletLines,
+        'Recent orders (up to 20)': [
+          for (final order in all.take(20))
+            '${order.orderNumber} | ${order.packageName} | ${order.status} | ${order.currency} ${order.amount.toStringAsFixed(2)}',
+          if (all.isEmpty) 'No orders in this period.',
+        ],
+      },
+    ));
   }
 
   Widget _breakdown(String title, List<MobileOrderSummary> orders, String Function(MobileOrderSummary) key) {
@@ -299,7 +402,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 if (_period == -1 && _customRange != null)
                   Text('${_customRange!.start.toIso8601String().substring(0, 10)} – ${_customRange!.end.toIso8601String().substring(0, 10)}'),
                 const SizedBox(height: B2BSpacing.md),
-                OutlinedButton.icon(onPressed: _exportCsv, icon: const Icon(Icons.share_outlined), label: const Text('Export orders CSV')),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(onPressed: _exporting ? null : _exportCsv, icon: const Icon(Icons.share_outlined), label: const Text('Orders CSV')),
+                    OutlinedButton.icon(onPressed: _exporting || _transactions == null ? null : _exportWalletCsv, icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('Wallet CSV')),
+                    OutlinedButton.icon(onPressed: _exporting ? null : _exportPdf, icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('PDF report')),
+                  ],
+                ),
                 ..._content(_dashboard!),
               ],
             ],
