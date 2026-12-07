@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
@@ -354,12 +355,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           onRefresh: () => _load(forceRefresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              B2BSpacing.lg,
-              B2BSpacing.md,
-              B2BSpacing.lg,
-              B2BSpacing.xxl,
-            ),
+            padding: WorkspaceLayout.pagePadding(context),
             children: [
               _Header(
                 onBack: () => context.pop(),
