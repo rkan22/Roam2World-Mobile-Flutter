@@ -100,6 +100,7 @@ class MobileEsim {
     this.providerOrderId = '',
     this.remainingMb,
     this.usedMb,
+    this.lineType = '',
   });
 
   final int id;
@@ -117,6 +118,9 @@ class MobileEsim {
   final String providerOrderId;
   final double? remainingMb;
   final double? usedMb;
+  final String lineType;
+  bool get isPhysical => const ['sim', 'physical_sim', 'physical'].contains(lineType);
+  bool get isExplicitEsim => lineType == 'esim';
 
   // Backend stores these counters in MB. Zero-only counters may be uninitialized.
   bool get hasUsageSnapshot => remainingMb != null && usedMb != null &&
@@ -131,6 +135,17 @@ class MobileEsim {
       return parsed != null && parsed.isFinite && parsed >= 0 ? parsed : null;
     }
 
+    String firstText(List<dynamic> values, [String fallback = '']) {
+      for (final value in values) {
+        final text = value?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
+      return fallback;
+    }
+    final customerParts = [json['customer_first_name'], json['customer_last_name']]
+        .map((v) => v?.toString().trim() ?? '').where((v) => v.isNotEmpty).join(' ');
+    final bundle = json['bundle_details'] is Map ? json['bundle_details'] as Map : const {};
+    final type = firstText([json['product_type'], json['sim_type'], bundle['product_type']]).toLowerCase();
     return MobileEsim(
       remainingMb: counter(json['data_remaining']),
       usedMb: counter(json['data_used']),
@@ -140,15 +155,10 @@ class MobileEsim {
           json['display_provider']?.toString() ??
           json['provider']?.toString() ??
           'Roam2World',
-      packageName:
-          json['package_name']?.toString() ??
-          json['bundle_name']?.toString() ??
-          json['plan_name']?.toString() ??
-          'eSIM package',
-      customerName:
-          json['customer_name']?.toString() ??
-          json['delivery_recipient_name']?.toString() ??
-          '',
+      packageName: firstText([json['package_name'], json['bundle_name'], json['plan_name'],
+        bundle['package_name'], bundle['plan_name']], 'eSIM package'),
+      customerName: firstText([json['customer_name'], json['delivery_recipient_name'], customerParts]),
+      lineType: type,
       status: json['status']?.toString() ?? 'ready',
       installStatus:
           json['install_status']?.toString() ??
@@ -174,6 +184,6 @@ class MobileEsim {
   }
 
   bool get isInstalled => installStatus.toLowerCase().contains('install');
-  bool get hasQr => qrCode.isNotEmpty || activationCode.isNotEmpty;
+  bool get hasQr => !isPhysical && (qrCode.isNotEmpty || activationCode.isNotEmpty);
   String get providerKey => actualProvider.isEmpty ? provider : actualProvider;
 }
