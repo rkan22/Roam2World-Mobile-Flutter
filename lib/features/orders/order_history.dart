@@ -1,10 +1,12 @@
 import '../../shared/formatters/order_package_name_formatter.dart';
 
 class OrderHistory {
-  const OrderHistory({required this.orders, required this.count});
+  const OrderHistory({required this.orders, required this.count, this.hasMore = false, this.totalCount});
 
   final List<MobileOrderSummary> orders;
   final int count;
+  final bool hasMore;
+  final int? totalCount;
 
   factory OrderHistory.fromResponse(dynamic response) {
     final root = Map<String, dynamic>.from(response as Map);
@@ -25,6 +27,8 @@ class OrderHistory {
         : const <MobileOrderSummary>[];
     return OrderHistory(
       orders: orders,
+      hasMore: data['has_more'] == true,
+      totalCount: int.tryParse('${data['total_count'] ?? ''}'),
       count:
           int.tryParse(
             (data['count'] ?? data['total'] ?? orders.length).toString(),

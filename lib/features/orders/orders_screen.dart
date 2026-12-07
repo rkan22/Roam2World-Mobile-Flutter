@@ -33,6 +33,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
   List<MobileOrderSummary> _orders = const [];
   int _selectedTab = 0;
   bool _loading = true;
+  int _offset = 0;
+  int _request = 0;
+  bool _hasMore = false;
+  int? _totalCount;
   bool _openedInitialOrder = false;
   String? _error;
 
@@ -68,7 +72,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _ => null,
   };
 
-  Future<void> _load() async {
+  Future<void> _load({int offset = 0}) async {
+    final request = ++_request;
     setState(() {
       _loading = true;
       _error = null;
@@ -77,16 +82,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
       final result = await _repository.fetchOrders(
         status: _status,
         search: _searchController.text,
+        offset: offset,
       );
-      if (!mounted) return;
-      setState(() => _orders = result.orders);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _orders = result.orders;
+        _offset = offset;
+        _hasMore = result.hasMore;
+        _totalCount = result.totalCount;
+      });
       _openInitialOrder(result.orders);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted && request == _request) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Orders could not be loaded.');
+      if (mounted && request == _request) setState(() => _error = 'Orders could not be loaded.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
@@ -104,6 +115,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   void _onSearchChanged(String _) {
     _searchTimer?.cancel();
+    ++_request;
     _searchTimer = Timer(const Duration(milliseconds: 450), _load);
   }
 
@@ -155,7 +167,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               const SizedBox(height: B2BSpacing.lg),
               if (!_loading && _error == null && _orders.isNotEmpty) ...[
                 _OrdersSummary(
-                  label: _tabs[_selectedTab],
+                  label: '${_tabs[_selectedTab]} · page total',
                   count: _orders.length,
                   totals: _orderTotals(_orders),
                 ),
@@ -182,6 +194,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         onTap: () =>
                             context.push('/orders/detail', extra: order),
                       ),
+                  ],
+                ),
+              if (!_loading && _error == null && (_offset > 0 || _hasMore))
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(onPressed: _offset > 0 ? () => _load(offset: (_offset - 50).clamp(0, 1000000).toInt()) : null, child: const Text('Previous')),
+                    Text('${_offset + 1}–${_offset + _orders.length}${_totalCount == null ? '' : ' / $_totalCount'}'),
+                    TextButton(onPressed: _hasMore ? () => _load(offset: _offset + 50) : null, child: const Text('Next')),
                   ],
                 ),
             ],
