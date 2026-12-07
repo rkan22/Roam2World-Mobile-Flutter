@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -284,7 +285,9 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
     canPop: !_busy,
     child: Scaffold(
       appBar: AppBar(title: const Text('Bulk Top-up')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: WorkspaceLayout.pagePadding(context, maxWidth: 760), children: [
+        const WorkspaceSection(title: '1. Select provider and package', icon: Icons.inventory_2_outlined, subtitle: 'Choose the plan to load onto your physical SIMs.'),
+        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _provider,
           items: const [
@@ -307,6 +310,8 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
             child: Text('${p.name} · ${p.currency} ${p.price.toStringAsFixed(2)}', overflow: TextOverflow.ellipsis))).toList(),
           onChanged: _busy || _submitted ? null : (p) => setState(() { _package = p; _reset(); }),
         ),
+        const SizedBox(height: 12),
+        const WorkspaceSection(title: '2. Enter SIM numbers', icon: Icons.sim_card_outlined, subtitle: 'Enter up to 100 distinct ICCIDs.'),
         const SizedBox(height: 12),
         TextField(controller: _rows, minLines: 5, maxLines: 10,
           enabled: !_busy && !_submitted,
@@ -332,6 +337,8 @@ class _BulkTopupScreenState extends State<BulkTopupScreen> {
           TextButton(onPressed: _busy ? null : _reviewSavedReference,
             child: const Text('Review saved checkout reference')),
         ],
+        const SizedBox(height: 12),
+        const WorkspaceSection(title: '3. Review and confirm', icon: Icons.verified_outlined, subtitle: 'Validate all cards before approving payment.'),
         const SizedBox(height: 12),
         OutlinedButton(onPressed: _busy || _submitted || _package == null ? null : _validate,
           child: const Text('Validate')),
