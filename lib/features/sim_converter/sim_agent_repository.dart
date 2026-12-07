@@ -42,6 +42,29 @@ class SimAgentRepository {
   Future<void> cancel(String jobId) =>
       _client.delete('$base/jobs/${Uri.encodeComponent(jobId)}/');
 
+  Future<List<Map<String, dynamic>>> creditRequests() =>
+      _client.get('$base/credit-requests/', parser: rows);
+
+  Future<Map<String, dynamic>> requestCredits(int credits) {
+    if (!const [10, 25, 50, 100].contains(credits)) throw ArgumentError('Invalid credit amount');
+    return _client.post('$base/credit-requests/', data: {'credits': credits}, parser: object);
+  }
+
+  Future<Map<String, dynamic>> reviewCredit(String id, {required bool approve}) =>
+      _client.post('$base/credit-requests/${Uri.encodeComponent(id)}/review/',
+        data: {'action': approve ? 'approve' : 'reject', 'payment_confirmed': approve}, parser: object);
+
+  Future<Map<String, dynamic>> transferCredits(int dealerId, String amount) =>
+      _client.post('$base/credits/transfer/', data: {'dealer_id': dealerId, 'amount': amount}, parser: object);
+
+  static bool canTransfer(Map<String, dynamic> credit, String amount) {
+    if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(amount)) return false;
+    final value = euro(amount);
+    final available = euro(credit['available_balance']);
+    return credit['currency'] == 'EUR' && value != null && value > 0 &&
+        available != null && value <= available;
+  }
+
   static double? euro(dynamic value) {
     final amount = double.tryParse('$value');
     return amount != null && amount.isFinite && amount >= 0 ? amount : null;

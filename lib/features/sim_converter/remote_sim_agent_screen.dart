@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../esims/esim_catalog.dart';
 import '../esims/esims_repository.dart';
 import 'sim_agent_repository.dart';
+import 'sim_agent_credits_screen.dart';
 
 class RemoteSimAgentScreen extends StatefulWidget {
   const RemoteSimAgentScreen({super.key});
@@ -141,6 +142,10 @@ class _RemoteSimAgentScreenState extends State<RemoteSimAgentScreen> {
           const SizedBox(height: 12),
           Text('Agent Credits: EUR ${_money(_credits['available_balance'])} available'),
           Text('Reserved: EUR ${_money(_credits['reserved_balance'])} · Fee: EUR ${_money(_credits['provisioning_fee'])}'),
+          OutlinedButton.icon(onPressed: _ready ? () async {
+            await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const SimAgentCreditsScreen()));
+            if (mounted) await _load();
+          } : null, icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('Credits & requests')),
           const SizedBox(height: 12),
           if (_devices.isEmpty) const Text('No registered active card reader. Connect the desktop SIM Agent first.'),
           DropdownButton<String>(
