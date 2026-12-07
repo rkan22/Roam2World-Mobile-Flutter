@@ -1,6 +1,9 @@
 import 'package:go_router/go_router.dart';
 import '../../design_system/components/b2b_workspace.dart';
 import '../auth/auth_state.dart';
+import 'app_role.dart';
+import 'role_access.dart';
+import '../../features/auth/auth_repository.dart';
 import '../../features/auth/biometric_unlock_screen.dart';
 import '../../features/sim_cards/sim_card_order_history_screen.dart';
 import '../../features/sim_cards/sim_cards_screen.dart';
@@ -48,7 +51,6 @@ import '../../features/sim_converter/sim_converter_screen.dart';
 import '../../features/sim_tools/sim_tools_screen.dart';
 import '../../features/sim_tools/owned_sim_inventory_screen.dart';
 import '../../features/sim_tools/cxtravel_sim_management_screen.dart';
-import '../../features/packages/catalog_controls_screen.dart';
 import '../../features/esims/activation_queue_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/wallet/role_finance_ledger_screen.dart';
@@ -116,7 +118,7 @@ GoRouter createAppRouter({
 }) => GoRouter(
   initialLocation: initialLocation,
   refreshListenable: AuthState.instance,
-  redirect: (_, state) {
+  redirect: (_, state) async {
     final auth = AuthState.instance;
     final path = state.uri.path;
     final isPublicRoute =
@@ -131,6 +133,17 @@ GoRouter createAppRouter({
     if (auth.isAuthenticated &&
         (path == AppRoutes.login || path == AppRoutes.onboarding)) {
       return AppRoutes.dashboard;
+    }
+    if (auth.isAuthenticated && !isPublicRoute) {
+      AppRole role = AppRole.unknown;
+      try {
+        final session = await AuthRepository().readStoredProfile();
+        role = parseAppRole(session?.role);
+      } catch (_) {
+        // Do not grant privileged navigation if role lookup fails.
+      }
+      if (!auth.isAuthenticated) return AppRoutes.login;
+      if (!canAccessMobileRoute(role, path)) return AppRoutes.dashboard;
     }
     return null;
   },
@@ -317,7 +330,7 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppRoutes.catalogControls,
-      builder: (_, _) => B2BWorkspace(child: const CatalogControlsScreen()),
+      redirect: (_, _) => AppRoutes.adminGovernance,
     ),
     GoRoute(
       path: AppRoutes.cxtravelSimManagement,

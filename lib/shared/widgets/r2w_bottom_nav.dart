@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_role.dart';
+import '../../core/routing/role_access.dart';
+import '../../core/auth/auth_state.dart';
 import '../../features/auth/auth_repository.dart';
 
 class R2WBottomNav extends StatefulWidget {
@@ -18,13 +20,25 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
   @override
   void initState() {
     super.initState();
+    AuthState.instance.addListener(_loadRole);
     _loadRole();
   }
 
+  @override
+  void dispose() {
+    AuthState.instance.removeListener(_loadRole);
+    super.dispose();
+  }
+
   Future<void> _loadRole() async {
-    final profile = await _authRepository.readStoredProfile();
-    if (!mounted) return;
-    setState(() => _role = parseAppRole(profile?.role));
+    if (mounted) setState(() => _role = AppRole.unknown);
+    try {
+      final profile = await _authRepository.readStoredProfile();
+      if (!mounted || !AuthState.instance.isAuthenticated) return;
+      setState(() => _role = parseAppRole(profile?.role));
+    } catch (_) {
+      // Keep the least privileged menu until the role can be read.
+    }
   }
 
   @override
@@ -80,7 +94,18 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
 }
 
 Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
-  final items = _workspaceItemsFor(role);
+  // Never trust a dashboard-supplied role for workspace visibility.
+  try {
+    final session = await AuthRepository().readStoredProfile();
+    role = AuthState.instance.isAuthenticated
+        ? parseAppRole(session?.role) : AppRole.unknown;
+  } catch (_) {
+    role = AppRole.unknown;
+  }
+  if (!context.mounted || !AuthState.instance.isAuthenticated) return;
+  final items = _workspaceItemsFor(role)
+      .where((item) => canAccessMobileRoute(role, item.route))
+      .toList(growable: false);
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -284,30 +309,7 @@ List<_NavItem> _itemsFor(AppRole role) {
   }
   return const [
     _NavItem('/dashboard', 'Home', Icons.home_outlined, Icons.home_rounded),
-    _NavItem(
-      '/packages',
-      'Catalog',
-      Icons.inventory_2_outlined,
-      Icons.inventory_2_rounded,
-    ),
-    _NavItem(
-      '/orders',
-      'Orders',
-      Icons.receipt_long_outlined,
-      Icons.receipt_long_rounded,
-    ),
-    _NavItem(
-      '/customers',
-      'Clients',
-      Icons.groups_outlined,
-      Icons.groups_rounded,
-    ),
-    _NavItem(
-      '/profile',
-      'Profile',
-      Icons.person_outline_rounded,
-      Icons.person_rounded,
-    ),
+    _NavItem('/profile', 'Profile', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 }
 
@@ -333,7 +335,6 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         'SIM & eSIM inventory',
       ),
       _WorkspaceItem('Activation Queue', '/activation-queue', Icons.pending_actions, 'Follow up pending and expiring lines'),
-      _WorkspaceItem('Catalog Controls', '/catalog-controls', Icons.tune, 'Manage catalog visibility and recommendations'),
       _WorkspaceItem('My SIMs Inventory', '/sim-inventory', Icons.inventory_2_outlined,
         'Owned physical SIM stock'),
       _WorkspaceItem('SIM Management', '/sim-management', Icons.search,
@@ -362,22 +363,16 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         'Reviewed commercial drafts and PDF statements',
       ),
       _WorkspaceItem(
-        'Dealer Wallet',
+        'Wallet',
         '/wallet',
         Icons.wallet_outlined,
-        'Dealer wallet funding',
+        'Your wallet balance and funding',
       ),
       _WorkspaceItem(
         'Dealer Pricing',
         '/dealers/pricing',
         Icons.percent_rounded,
         'Dealer pricing',
-      ),
-      _WorkspaceItem(
-        'Central Pricing Rules',
-        '/pricing/rules',
-        Icons.rule_folder_outlined,
-        'Central pricing and markup rules',
       ),
       _WorkspaceItem(
         'Operations',
@@ -414,7 +409,6 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         'SIM & eSIM inventory',
       ),
       _WorkspaceItem('Activation Queue', '/activation-queue', Icons.pending_actions, 'Follow up pending and expiring lines'),
-      _WorkspaceItem('Catalog Controls', '/catalog-controls', Icons.tune, 'Manage catalog visibility and recommendations'),
       _WorkspaceItem('My SIMs Inventory', '/sim-inventory', Icons.inventory_2_outlined,
         'Owned physical SIM stock'),
       _WorkspaceItem('SIM Management', '/sim-management', Icons.search,
@@ -531,7 +525,7 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         'Unified provider catalog',
       ),
       _WorkspaceItem(
-        'Catalog Gov',
+        'Catalog Controls',
         '/admin/governance',
         Icons.map_outlined,
         'Catalog governance',
@@ -659,6 +653,7 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Dashboard' => 'Overview',
       'Catalog' ||
       'Catalog Controls' ||
+      'Catalog Visibility' ||
       'Unified Catalog' ||
       'Catalog Gov' ||
       'Coverage' => 'Catalog',
@@ -669,6 +664,7 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Dealer Performance' => 'Partners',
       'Finance Ledger' ||
       'Dealer Wallet' ||
+      'Wallet' ||
       'Dealer Pricing' ||
       'Central Pricing Rules' ||
       'Transactions' ||
