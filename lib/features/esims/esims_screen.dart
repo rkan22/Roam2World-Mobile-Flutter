@@ -12,7 +12,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
-import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/content_state.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../shared/widgets/r2w_toast.dart';
@@ -38,6 +37,9 @@ class _EsimsScreenState extends State<EsimsScreen> {
   List<MobileEsim> _summaryEsims = const [];
   bool _summaryLoaded = false;
   int selectedTab = 0;
+  int _page = 0;
+  static const _pageSize = 10;
+  String _operator = '';
   bool _loading = true;
   String? _error;
   List<MobileEsim> _esims = const [];
@@ -82,6 +84,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
       if (!mounted || requestId != _requestId) return;
       final term = _searchController.text.trim().toLowerCase();
       final visible = result.esims.where((e) {
+        if (_operator.isNotEmpty && _publicOperator(e) != _operator) return false;
         final status = e.status.toLowerCase();
         if (selectedTab == 1 && status != 'active' && status != 'activated') return false;
         if (selectedTab == 2 && status != 'expired') return false;
@@ -94,6 +97,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
         _summaryEsims = result.esims;
         _summaryLoaded = true;
         _esims = visible;
+        _page = 0;
       });
     } on ApiException catch (error) {
       if (!mounted || requestId != _requestId) return;
@@ -113,9 +117,27 @@ class _EsimsScreenState extends State<EsimsScreen> {
 
   int get _readyCount => _summaryEsims.where((e) => e.hasQr).length;
 
+  String _publicOperator(MobileEsim esim) {
+    final name = esim.packageName.toLowerCase();
+    for (final entry in const [
+      ('masorange', 'MasOrange'), ('llamaya', 'Llamaya'),
+      ('ctexcel', 'CTExcel'), ('movistar', 'Movistar'),
+      ('vodafone', 'Vodafone'), ('kpn', 'KPN'),
+      ('telekom', 'Türk Telekom'), ('pluscell', 'Pluscell'),
+      ('orange', 'Orange'),
+    ]) {
+      if (name.contains(entry.$1)) return entry.$2;
+    }
+    return 'Other';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final operators = _summaryEsims.map(_publicOperator).toSet().toList()..sort();
+    final pageCount = (_esims.length / _pageSize).ceil();
+    final pageRows = _esims.skip(_page * _pageSize).take(_pageSize).toList();
     return Scaffold(
       bottomNavigationBar: const R2WBottomNav(selectedIndex: 2),
       body: SafeArea(
@@ -127,108 +149,153 @@ class _EsimsScreenState extends State<EsimsScreen> {
             children: [
               _header(context),
               const SizedBox(height: 10),
-              Stack(children: [
-                Positioned(right: 0, top: 0, bottom: 0,
-                  child: IgnorePointer(child: Opacity(opacity: .42,
-                    child: Image.asset('assets/images/dashboard/world_map.png',
-                      width: 110, fit: BoxFit.contain)))),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('My SIMs', style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900)),
-                  Text('Manage your eSIM cards', style: theme.textTheme.bodySmall),
-                ]),
-              ]),
+              Text('CONNECTIVITY INVENTORY', style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.primary, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('My SIMs & eSIMs', style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w900)),
+              Text('Manage purchased lines, usage and validity.', style: theme.textTheme.bodySmall),
               const SizedBox(height: 12),
-              Row(children: [
-                for (final item in [
-                  ('Loaded eSIMs', _summaryEsims.length, Icons.sim_card_rounded, AppColors.primary, AppColors.primaryLight),
-                  ('Active', _activeCount, Icons.bolt_rounded, AppColors.success, AppColors.successSoft),
-                  ('Expired', _summaryEsims.where((e) => e.status.toLowerCase() == 'expired').length,
-                    Icons.schedule_rounded, AppColors.warning, AppColors.warningSoft),
-                  ('QR Ready', _readyCount, Icons.qr_code_2_rounded, AppColors.sky, const Color(0xFFEAF7FE)),
-                ]) ...[
-                  if (item.$1 != 'Loaded eSIMs') const SizedBox(width: 5),
-                  Expanded(child: _SummaryCard(label: item.$1,
-                    value: _summaryLoaded ? '${item.$2}' : '—',
-                    icon: item.$3, color: item.$4, soft: item.$5)),
-                ],
-              ]),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: scheme.surface,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: scheme.outlineVariant)),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final item in [
+                    ('Loaded', _summaryEsims.length, AppColors.primary),
+                    ('In use', _activeCount, AppColors.success),
+                    ('QR Ready', _readyCount, AppColors.sky),
+                    ('Expired', _summaryEsims.where((e) => e.status.toLowerCase() == 'expired').length, AppColors.warning),
+                    ('Unassigned', _summaryEsims.where((e) => e.customerName.trim().isEmpty).length, scheme.onSurfaceVariant),
+                  ])
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      decoration: BoxDecoration(color: item.$3.withValues(alpha: .09),
+                        borderRadius: BorderRadius.circular(7)),
+                      child: Text('${item.$1}  ${_summaryLoaded ? item.$2 : '—'}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurface, fontWeight: FontWeight.w700)),
+                    ),
+                ]),
+              ),
               const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: TextField(
-                  controller: _searchController,
-                  onChanged: _onSearchChanged,
-                  onTapOutside: (_) => FocusScope.of(context).unfocus(),
-                  contextMenuBuilder: (context, state) => AdaptiveTextSelectionToolbar.buttonItems(
-                    anchors: state.contextMenuAnchors, buttonItems: state.contextMenuButtonItems),
-                  style: const TextStyle(fontSize: 12),
-                  decoration: const InputDecoration(
-                    hintText: 'Search customer, ICCID or package',
-                    prefixIcon: Icon(Icons.search_rounded, size: 18),
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-                  ),
-                )),
-                IconButton(tooltip: 'eSIM history', onPressed: () {
-                  FocusScope.of(context).unfocus();
-                  context.push('/esims/history');
-                }, icon: const Icon(Icons.history_rounded)),
-              ]),
-              const SizedBox(height: 8),
-              Row(children: [
-                for (var index = 0; index < tabs.length; index++) ...[
-                  if (index > 0) const SizedBox(width: 5),
-                  Expanded(child: ChoiceChip(
-                    label: Center(child: FittedBox(fit: BoxFit.scaleDown,
-                      child: Text(tabs[index]))),
-                    selected: selectedTab == index,
-                    showCheckmark: false,
-                    labelPadding: EdgeInsets.zero,
-                    selectedColor: AppColors.primary,
-                    labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
-                      color: selectedTab == index ? Colors.white : theme.colorScheme.onSurface),
-                    onSelected: (_) {
-                      FocusScope.of(context).unfocus();
-                      setState(() => selectedTab = index);
-                      _load();
-                    },
-                  )),
-                ],
-              ]),
-              const SizedBox(height: 8),
-              if (_loading)
-                const ContentLoadingState(label: 'Loading eSIMs...')
-              else if (_error != null)
-                ContentErrorState(message: _error!, onRetry: _load)
-              else if (_esims.isEmpty)
-                ContentEmptyState(
-                  icon: Icons.sim_card_outlined,
-                  title: 'No eSIMs found',
-                  message: 'Try another search or status filter.',
-                  actionLabel: 'Clear filters',
-                  onAction: () {
-                    _searchController.clear();
-                    setState(() => selectedTab = 0);
-                    _load();
-                  },
-                )
-              else
-                for (var index = 0; index < _esims.length; index++) ...[
-                  _EsimCard(
-                    esim: _esims[index],
-                    onTap: () {
-                      FocusScope.of(context).unfocus();
-                      context.push('/esims/detail', extra: _esims[index]);
-                    },
-                  ),
-                  if (index != _esims.length - 1) const SizedBox(height: 8),
-                ],
+              Material(
+                color: scheme.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: scheme.outlineVariant)),
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+                    Row(children: [
+                      Expanded(child: TextField(
+                        controller: _searchController,
+                        onChanged: _onSearchChanged,
+                        onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                        contextMenuBuilder: (context, state) => AdaptiveTextSelectionToolbar.buttonItems(
+                          anchors: state.contextMenuAnchors, buttonItems: state.contextMenuButtonItems),
+                        style: const TextStyle(fontSize: 12),
+                        decoration: const InputDecoration(
+                          hintText: 'Search ICCID, package or customer',
+                          prefixIcon: Icon(Icons.search_rounded, size: 18),
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                        ),
+                      )),
+                      IconButton(tooltip: 'eSIM history', onPressed: () {
+                        FocusScope.of(context).unfocus();
+                        context.push('/esims/history');
+                      }, icon: const Icon(Icons.history_rounded)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: _inventoryFilter<int>(
+                        value: selectedTab,
+                        items: [for (var i = 0; i < tabs.length; i++)
+                          DropdownMenuItem(value: i, child: Text(i == 0 ? 'All Status' : tabs[i]))],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => selectedTab = value);
+                          _load();
+                        })),
+                      const SizedBox(width: 8),
+                      Expanded(child: _inventoryFilter<String>(
+                        value: operators.contains(_operator) ? _operator : '',
+                        items: [
+                          const DropdownMenuItem(value: '', child: Text('All Operators')),
+                          for (final operator in operators)
+                            DropdownMenuItem(value: operator, child: Text(operator)),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _operator = value);
+                          _load();
+                        })),
+                    ]),
+                  ])),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  if (_loading)
+                    const Padding(padding: EdgeInsets.all(16),
+                      child: ContentLoadingState(label: 'Loading eSIMs...'))
+                  else if (_error != null)
+                    Padding(padding: const EdgeInsets.all(12),
+                      child: ContentErrorState(message: _error!, onRetry: _load))
+                  else if (_esims.isEmpty)
+                    Padding(padding: const EdgeInsets.all(12), child: ContentEmptyState(
+                      icon: Icons.sim_card_outlined, title: 'No eSIMs found',
+                      message: 'Try another search or status filter.',
+                      actionLabel: 'Clear filters', onAction: () {
+                        _searchController.clear();
+                        setState(() { selectedTab = 0; _operator = ''; });
+                        _load();
+                      }))
+                  else ...[
+                    for (var index = 0; index < pageRows.length; index++) ...[
+                      _EsimCard(esim: pageRows[index], onTap: () {
+                        FocusScope.of(context).unfocus();
+                        context.push('/esims/detail', extra: pageRows[index]);
+                      }),
+                      Divider(height: 1, indent: 10, endIndent: 10, color: scheme.outlineVariant),
+                    ],
+                    if (pageCount > 1)
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          OutlinedButton(onPressed: _page == 0 ? null : () => setState(() => _page--),
+                            child: const Text('Prev')),
+                          Text('${_page + 1} / $pageCount', style: theme.textTheme.labelMedium),
+                          OutlinedButton(onPressed: _page + 1 >= pageCount ? null : () => setState(() => _page++),
+                            child: const Text('Next')),
+                        ])),
+                  ],
+                  Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+                    Expanded(child: Text(_role == AppRole.dealer ? 'Dealer inventory' :
+                      _role == AppRole.reseller ? 'Reseller inventory' : 'eSIM inventory',
+                      style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w800))),
+                    Text('${_esims.length} of ${_summaryEsims.length} loaded',
+                      style: theme.textTheme.labelSmall),
+                  ])),
+                ]),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+  Widget _inventoryFilter<T>({required T value, required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged}) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: theme.colorScheme.outlineVariant)),
+      child: DropdownButtonHideUnderline(child: DropdownButton<T>(
+        value: value, items: items, onChanged: onChanged, isExpanded: true,
+        style: theme.textTheme.labelMedium, isDense: true,
+        padding: const EdgeInsets.symmetric(vertical: 9))),
+    );
+  }
+
   Widget _header(BuildContext context) {
     return Row(
       children: [
@@ -291,63 +358,6 @@ class _EsimsScreenState extends State<EsimsScreen> {
 
 }
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    required this.soft,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final Color soft;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.lg),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: theme.brightness == Brightness.light
-            ? B2BShadows.card
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 27,
-            height: 27,
-            decoration: BoxDecoration(
-              color: soft,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(fontSize: 19),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _EsimCard extends StatelessWidget {
   const _EsimCard({required this.esim, required this.onTap});
   final MobileEsim esim;
@@ -385,26 +395,23 @@ class _EsimCard extends StatelessWidget {
     final logo = _EsimOperatorLogo(packageName: esim.packageName, provider: esim.provider);
     final identity = Column(crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min, children: [
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 3),
         Row(children: [
           if (flagCode.isNotEmpty) ...[
             PackageDestinationVisual(code: flagCode,
-              destinationKey: flagCode == 'EU' ? 'europe' : '', size: 16),
+              destinationKey: flagCode == 'EU' ? 'europe' : '', size: 15),
             const SizedBox(width: 4),
           ],
-          Expanded(child: Text(duration ?? (esim.customerName.isEmpty
-            ? 'eSIM' : esim.customerName), maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall)),
+          Expanded(child: Text([if (data != null) data, if (duration != null) duration].isEmpty
+            ? 'Package details unavailable' : [if (data != null) data, if (duration != null) duration].join(' · '),
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700))),
         ]),
-        if (duration != null && esim.customerName.isNotEmpty)
-          Text(esim.customerName, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall),
       ]);
-    final amount = Text(data ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleLarge?.copyWith(fontSize: 21,
-        fontWeight: FontWeight.w900, letterSpacing: -.5));
+    final customer = Text(esim.customerName.isEmpty ? 'Customer: Not assigned' : 'Customer: ${esim.customerName}',
+      maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall);
     final iccid = Row(children: [
       Text('ICCID ', style: theme.textTheme.labelSmall),
       Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
@@ -453,9 +460,6 @@ class _EsimCard extends StatelessWidget {
     ]);
     return Material(
       color: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant)),
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -466,32 +470,33 @@ class _EsimCard extends StatelessWidget {
               return Row(children: [
                 logo, const SizedBox(width: 10),
                 Expanded(flex: 3, child: identity),
-                const SizedBox(width: 12),
-                Expanded(flex: 4, child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [amount, iccid])),
-                const SizedBox(width: 12),
-                Expanded(flex: 3, child: usageView),
                 const SizedBox(width: 10),
+                Expanded(flex: 4, child: iccid),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: customer),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: usageView),
+                const SizedBox(width: 8),
                 SizedBox(width: 108, child: Align(alignment: Alignment.centerRight, child: badge)),
                 actions,
               ]);
             }
-            return Column(children: [
-              Row(children: [
-                logo, const SizedBox(width: 9),
-                Expanded(child: identity),
-                const SizedBox(width: 6),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  amount, const SizedBox(height: 3), badge,
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 4), child: logo),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: identity),
+                  const SizedBox(width: 4),
+                  Flexible(child: badge),
                 ]),
-              ]),
-              const SizedBox(height: 2),
-              Row(children: [
-                Expanded(child: iccid), actions,
-              ]),
-              if (usage) ...[
-                const SizedBox(height: 3), usageView,
-              ],
+                iccid,
+                Row(children: [
+                  Expanded(child: customer),
+                  actions,
+                ]),
+                if (usage) usageView,
+              ])),
             ]);
           }),
         ),
