@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'sim_stock_screen.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
@@ -22,7 +23,7 @@ class SimToolsScreen extends StatelessWidget {
       _SimTool(
         title: 'eSIM History',
         description:
-            'Review lifecycle records and live TGT usage where supported.',
+            'Review historical lifecycle records.',
         icon: Icons.history_rounded,
         route: AppRoutes.esimHistory,
       ),
@@ -34,14 +35,7 @@ class SimToolsScreen extends StatelessWidget {
         route: AppRoutes.simConverter,
       ),
       _SimTool(
-        title: 'TGT Bulk Operations',
-        description:
-            'Run supported TGT bulk actions for reseller and dealer accounts.',
-        icon: Icons.playlist_add_check_circle_outlined,
-        route: AppRoutes.tgtBulkOperations,
-      ),
-      _SimTool(
-        title: 'Physical SIM Stock',
+        title: 'Physical SIM Sales',
         description: 'Order physical SIM inventory from the live B2B catalog.',
         icon: Icons.inventory_2_outlined,
         route: AppRoutes.simCards,
@@ -82,6 +76,19 @@ class SimToolsScreen extends StatelessWidget {
             style: TextStyle(color: AppColors.textSecondary),
           ),
           const SizedBox(height: B2BSpacing.lg),
+          B2BSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: const Text('SIM Stock', style: TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: const Text('Manage registered SIM inventory'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SimStockScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: B2BSpacing.sm),
           for (final tool in tools) ...[
             B2BSurface(
               padding: EdgeInsets.zero,
