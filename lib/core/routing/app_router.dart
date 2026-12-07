@@ -151,8 +151,7 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.packageDetail,
       redirect: (_, s) => s.extra is MobilePackage ? null : AppRoutes.packages,
-      builder: (_, s) =>
-          B2BWorkspace(child: PackageDetailScreen(package: s.extra! as MobilePackage)),
+      builder: (_, s) => B2BWorkspace(child: PackageDetailScreen(package: s.extra! as MobilePackage)),
     ),
     GoRoute(
       path: AppRoutes.checkout,
@@ -163,8 +162,7 @@ GoRouter createAppRouter({
       path: AppRoutes.checkoutSuccess,
       redirect: (_, s) =>
           s.extra is MobileOrderResult ? null : AppRoutes.orders,
-      builder: (_, s) =>
-          B2BWorkspace(child: OrderSuccessScreen(result: s.extra! as MobileOrderResult)),
+      builder: (_, s) => B2BWorkspace(child: OrderSuccessScreen(result: s.extra! as MobileOrderResult)),
     ),
     GoRoute(
       path: AppRoutes.customers,
@@ -180,13 +178,11 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppRoutes.adminResellers,
-      builder: (_, _) =>
-          B2BWorkspace(child: const AdminPartnersScreen(type: AdminPartnerType.resellers)),
+      builder: (_, _) => B2BWorkspace(child: const AdminPartnersScreen(type: AdminPartnerType.resellers)),
     ),
     GoRoute(
       path: AppRoutes.adminDealers,
-      builder: (_, _) =>
-          B2BWorkspace(child: const AdminPartnersScreen(type: AdminPartnerType.dealers)),
+      builder: (_, _) => B2BWorkspace(child: const AdminPartnersScreen(type: AdminPartnerType.dealers)),
     ),
     GoRoute(
       path: AppRoutes.adminCommercial,
@@ -236,10 +232,10 @@ GoRouter createAppRouter({
       path: AppRoutes.finance,
       builder: (_, _) => B2BWorkspace(child: const RoleFinanceLedgerScreen()),
     ),
-    GoRoute(path: AppRoutes.esims, builder: (_, _) => B2BWorkspace(child: const EsimsScreen()),
+    GoRoute(path: AppRoutes.esims, builder: (_, _) => B2BWorkspace(child: const EsimsScreen())),
     GoRoute(
       path: AppRoutes.esimHistory,
-      builder: (_, _) => const EsimHistoryScreen()),
+      builder: (_, _) => B2BWorkspace(child: const EsimHistoryScreen()),
     ),
     GoRoute(
       path: AppRoutes.tgtBulkOperations,
@@ -253,36 +249,35 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.orders,
       builder: (_, s) => B2BWorkspace(child: OrdersScreen(
-        initialOrderId: int.tryParse(s.uri.queryParameters['order_id'] ?? '')),
-      ),
+        initialOrderId: int.tryParse(s.uri.queryParameters['order_id'] ?? ''),
+      )),
     ),
     GoRoute(
       path: AppRoutes.orderDetail,
       redirect: (_, s) =>
           s.extra is MobileOrderSummary ? null : AppRoutes.orders,
-      builder: (_, s) =>
-          B2BWorkspace(child: OrderDetailScreen(order: s.extra! as MobileOrderSummary)),
+      builder: (_, s) => B2BWorkspace(child: OrderDetailScreen(order: s.extra! as MobileOrderSummary)),
     ),
-    GoRoute(path: AppRoutes.profile, builder: (_, _) => B2BWorkspace(child: const ProfileScreen()),
-    GoRoute(path: AppRoutes.wallet, builder: (_, _) => const WalletScreen()),
+    GoRoute(path: AppRoutes.profile, builder: (_, _) => B2BWorkspace(child: const ProfileScreen())),
+    GoRoute(path: AppRoutes.wallet, builder: (_, _) => B2BWorkspace(child: const WalletScreen())),
     GoRoute(
       path: AppRoutes.simCards,
-      builder: (_, _) => const SimCardsScreen()),
+      builder: (_, _) => B2BWorkspace(child: const SimCardsScreen()),
     ),
     GoRoute(
       path: AppRoutes.simCardOrders,
       builder: (_, _) => B2BWorkspace(child: const SimCardOrderHistoryScreen()),
     ),
-    GoRoute(path: AppRoutes.reports, builder: (_, _) => B2BWorkspace(child: const ReportsScreen()),
+    GoRoute(path: AppRoutes.reports, builder: (_, _) => B2BWorkspace(child: const ReportsScreen())),
     GoRoute(
       path: AppRoutes.notifications,
-      builder: (_, _) => const NotificationsScreen()),
+      builder: (_, _) => B2BWorkspace(child: const NotificationsScreen()),
     ),
     GoRoute(
       path: AppRoutes.roamLpa,
       builder: (_, s) => B2BWorkspace(child: RoamLpaScreen(
-        activationCode: s.extra is String ? s.extra! as String : null),
-      ),
+        activationCode: s.extra is String ? s.extra! as String : null,
+      )),
     ),
     GoRoute(
       path: AppRoutes.notificationRules,
@@ -316,6 +311,6 @@ GoRouter createAppRouter({
       path: AppRoutes.settings,
       builder: (_, _) => B2BWorkspace(child: const SettingsScreen()),
     ),
-    GoRoute(path: AppRoutes.support, builder: (_, _) => const SupportScreen()),
+    GoRoute(path: AppRoutes.support, builder: (_, _) => B2BWorkspace(child: const SupportScreen())),
   ],
 );
