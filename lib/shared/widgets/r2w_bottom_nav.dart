@@ -118,16 +118,22 @@ Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
       barrierDismissible: true,
       barrierLabel: 'Close workspace menu',
       barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 240),
+      transitionDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 340),
       pageBuilder: (dialogContext, _, _) => Align(
         alignment: Alignment.centerLeft,
         child: _WorkspaceSidebar(role: role, name: session?.displayName ?? '', items: visible, currentPath: currentPath),
       ),
-      transitionBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero)
-          .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-        child: child,
-      ),
+      transitionBuilder: (transitionContext, animation, _, child) {
+        if (MediaQuery.disableAnimationsOf(transitionContext)) return child;
+        final slide = animation.drive(CurveTween(curve: Curves.easeInOutCubic));
+        return SlideTransition(
+          position: slide.drive(Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero)),
+          child: FadeTransition(
+            opacity: animation.drive(Tween<double>(begin: .72, end: 1)),
+            child: child,
+          ),
+        );
+      },
     );
     if (!context.mounted || !AuthState.instance.isAuthenticated || destination == null) return;
     final latest = await repository.readStoredProfile();
@@ -275,18 +281,29 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
                       title: Text(group.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                       trailing: AnimatedRotation(
                         turns: _expandedGroup == group.$1 ? .5 : 0,
-                        duration: const Duration(milliseconds: 160),
+                        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 240),
+                        curve: Curves.easeInOutCubic,
                         child: const Icon(Icons.expand_more_rounded, size: 19)),
                       onTap: () => setState(() => _expandedGroup = _expandedGroup == group.$1 ? null : group.$1),
                     ),
                   ),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeInOut,
-                    alignment: Alignment.topCenter,
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previous.map((child) => IgnorePointer(ignoring: true, child: ExcludeSemantics(child: child))), if (current != null) current],
+                    ),
+                    transitionBuilder: (child, animation) => SizeTransition(
+                      sizeFactor: animation, axisAlignment: -1,
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
                     child: _expandedGroup == group.$1
-                      ? Column(children: [for (final item in group.$2) _row(item, nested: true)])
-                      : const SizedBox(width: double.infinity),
+                      ? Column(key: ValueKey('open-${group.$1}'), children: [
+                          for (final item in group.$2) _row(item, nested: true),
+                        ])
+                      : SizedBox(key: ValueKey('closed-${group.$1}'), width: double.infinity),
                   ),
                 ],
             ]),
