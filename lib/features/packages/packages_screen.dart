@@ -647,17 +647,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
             ])),
         ])),
-        Padding(padding: const EdgeInsets.all(7), child: LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 300 ? 4 : 2;
-          final width = (constraints.maxWidth - (columns - 1) * 5) / columns;
-          return Wrap(spacing: 5, runSpacing: 5, children: [
-            for (final p in plans)
-              SizedBox(width: width, height: width, child: _operatorPlanTile(p, accent)),
-          ]);
-        })),
-        Padding(padding: const EdgeInsets.fromLTRB(9, 0, 9, 8),
-          child: Text('${plans.length} plans', style: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant))),
+        Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+          child: _OperatorPlanCarousel(
+            key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
+            plans: plans,
+            accent: accent,
+            tileBuilder: (p) => _operatorPlanTile(p, accent),
+          )),
+
       ]),
     );
   }
@@ -678,16 +675,16 @@ class _PackagesScreenState extends State<PackagesScreen> {
         side: BorderSide(color: accent.withValues(alpha: .25))),
       child: InkWell(borderRadius: BorderRadius.circular(10),
         onTap: () => context.push('/packages/detail', extra: p),
-        child: Padding(padding: const EdgeInsets.all(4),
+        child: Padding(padding: const EdgeInsets.all(3),
           child: FittedBox(fit: BoxFit.scaleDown, child: Column(
             mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(unlimited ? '∞ Unlimited' : '$data${_isDaily(p) ? '/day' : ''}',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(p.validityLabel, style: theme.textTheme.labelSmall),
-              Text(p.packageType == 'simcard' ? 'SIM' : 'eSIM', style: theme.textTheme.labelSmall),
-              const SizedBox(height: 4),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 1),
+              Text('${p.validityLabel} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
+                style: theme.textTheme.labelSmall?.copyWith(fontSize: 9)),
+              const SizedBox(height: 2),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
                 decoration: BoxDecoration(color: dark ? scheme.primary.withValues(alpha: .15) : accent,
                   borderRadius: BorderRadius.circular(7)),
                 child: Text(price, style: theme.textTheme.labelSmall?.copyWith(
@@ -892,6 +889,106 @@ class _PackagesScreenState extends State<PackagesScreen> {
   String _regionalOperator = '';
 
 
+}
+
+class _OperatorPlanCarousel extends StatefulWidget {
+  const _OperatorPlanCarousel({
+    super.key, required this.plans, required this.accent, required this.tileBuilder,
+  });
+  final List<MobilePackage> plans;
+  final Color accent;
+  final Widget Function(MobilePackage) tileBuilder;
+
+  @override
+  State<_OperatorPlanCarousel> createState() => _OperatorPlanCarouselState();
+}
+
+class _OperatorPlanCarouselState extends State<_OperatorPlanCarousel> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(covariant _OperatorPlanCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIds = oldWidget.plans.map((p) => '${p.provider}|${p.id}|${p.packageType}').join(',');
+    final newIds = widget.plans.map((p) => '${p.provider}|${p.id}|${p.packageType}').join(',');
+    if (oldIds != newIds) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _move(double delta) {
+    if (!_scroll.hasClients) return;
+    final target = (_scroll.offset + delta).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
+    _scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const tile = 60.0;
+    const gap = 4.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final total = widget.plans.length * (tile + gap) - gap;
+      final overflow = total > constraints.maxWidth;
+      final viewport = (constraints.maxWidth - (overflow ? 32 : 0)).clamp(0.0, constraints.maxWidth).toDouble();
+      final maxExtent = (total - viewport).clamp(0.0, double.infinity).toDouble();
+      final offset = _scroll.hasClients ? _scroll.offset.clamp(0.0, maxExtent).toDouble() : 0.0;
+      final canBack = overflow && offset > 1;
+      final canNext = overflow && offset < maxExtent - 1;
+      Widget arrow(bool enabled, IconData icon, double delta, String tooltip) => SizedBox(
+        width: 16, height: tile, child: Semantics(button: true, enabled: enabled, label: tooltip,
+          child: InkWell(onTap: enabled ? () => _move(delta) : null,
+            child: Icon(icon, size: 16, color: enabled ? scheme.onSurface : scheme.outlineVariant))));
+      return Column(children: [
+        Row(children: [
+          if (overflow) arrow(canBack, Icons.chevron_left_rounded, -viewport, 'Previous plans'),
+          Expanded(child: SizedBox(height: tile, child: ListView.separated(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            primary: false,
+            padding: EdgeInsets.zero,
+            itemCount: widget.plans.length,
+            separatorBuilder: (_, _) => const SizedBox(width: gap),
+            itemBuilder: (_, i) => SizedBox(width: tile, child: widget.tileBuilder(widget.plans[i])),
+          ))),
+          if (overflow) arrow(canNext, Icons.chevron_right_rounded, viewport, 'Next plans'),
+        ]),
+        const SizedBox(height: 6),
+        SizedBox(height: 4, child: overflow ? LayoutBuilder(builder: (_, bar) {
+          final thumb = (bar.maxWidth * viewport / total).clamp(12.0, bar.maxWidth).toDouble();
+          return Stack(children: [
+            Container(decoration: BoxDecoration(color: scheme.outlineVariant,
+              borderRadius: BorderRadius.circular(3))),
+            Positioned(left: maxExtent == 0 ? 0 : (bar.maxWidth - thumb) * offset / maxExtent,
+              top: 0, bottom: 0, width: thumb, child: DecoratedBox(decoration: BoxDecoration(
+                color: widget.accent, borderRadius: BorderRadius.circular(3)))),
+          ]);
+        }) : const SizedBox.shrink()),
+        const SizedBox(height: 5),
+        Text('${widget.plans.length} plans', style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant)),
+      ]);
+    });
+  }
 }
 
 class _DestinationHero extends StatelessWidget {
