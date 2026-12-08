@@ -103,6 +103,8 @@ class PackageDetailScreen extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _ImportantNotesCard(package: package, isPhysical: physical),
+          if (_detailPhotos[_operator(package) == 'Orange Europe' ? 'worldmove' : _operator(package).toLowerCase().replaceAll(' ', '-')] != null)
+            _PhotoCredits(package: package),
         ],
       ),
     );
@@ -145,18 +147,6 @@ class _ProductCard extends StatelessWidget {
               child: _PlanOperatorLogo(operator: operator, height: 40))),
             if (package.canPurchase) const _LiveBadge(),
           ])),
-          if (photo != null)
-            Positioned(right: 10, top: 58, child: Material(
-              color: Colors.white.withValues(alpha: .85), shape: const CircleBorder(),
-              child: IconButton(icon: const Icon(Icons.info_outline, size: 16, color: Color(0xFF475569)),
-                tooltip: 'Photo credits', constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: EdgeInsets.zero,
-                onPressed: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-                  title: Text(photo.$1),
-                  content: SelectableText('Photo: ${photo.$4} / Wikimedia Commons\n${photo.$5}\n${photo.$3}\n${photo.$6}\nDisplayed with crop and gradient.'),
-                  actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
-                ))),
-            )),
           Positioned(left: 16, right: 16, bottom: 48, child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(operator, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -190,6 +180,25 @@ class _ProductCard extends StatelessWidget {
         ]),
       )),
     ]);
+  }
+}
+
+class _PhotoCredits extends StatelessWidget {
+  const _PhotoCredits({required this.package});
+  final MobilePackage package;
+  @override
+  Widget build(BuildContext context) {
+    final operator = _operator(package);
+    final photo = _detailPhotos[operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-')];
+    if (photo == null) return const SizedBox.shrink();
+    return ExpansionTile(
+      dense: true,
+      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+      title: Text('Photo credits', style: TextStyle(color: _muted(context), fontSize: 11)),
+      children: [Padding(padding: const EdgeInsets.all(8),
+        child: SelectableText('${photo.$1} — ${photo.$4} / Wikimedia Commons\n${photo.$5}\n${photo.$3}\n${photo.$6}\nDisplayed with crop and gradient.',
+          style: TextStyle(color: _muted(context), fontSize: 11)))],
+    );
   }
 }
 
