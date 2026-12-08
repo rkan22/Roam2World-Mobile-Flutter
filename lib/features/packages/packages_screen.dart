@@ -616,8 +616,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final accent = _operatorAccent(label);
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
     final name = label.toLowerCase();
-    final base = name.contains('masorange') ? const Color(0xFF111827) :
-        Color.alphaBlend(accent.withValues(alpha: .13), const Color(0xFF071321));
+    final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
+        Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
     return Material(
       clipBehavior: Clip.antiAlias,
       color: dark ? const Color(0xFF0C1422) : Colors.white,
@@ -628,12 +628,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
         AspectRatio(aspectRatio: 1.65, child: Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [base, Color.alphaBlend(accent.withValues(alpha: .30), base), base],
+            colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
             stops: const [0, .72, 1]))),
           Positioned(right: -24, bottom: -42, child: Container(
             width: 120, height: 120,
             decoration: BoxDecoration(shape: BoxShape.circle,
-              border: Border.all(color: accent.withValues(alpha: .28), width: 15)))),
+              border: Border.all(color: accent.withValues(alpha: .17), width: name.contains('masorange') ? 22 : 13)))),
           Positioned(right: -39, bottom: -57, child: Container(
             width: 150, height: 150,
             decoration: BoxDecoration(shape: BoxShape.circle,
@@ -641,13 +641,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
           Padding(padding: const EdgeInsets.all(10), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: _CatalogOperatorLogo(operator: label, height: 34, onDarkHeader: true))),
+                child: _CatalogOperatorLogo(operator: label, height: 34))),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                style: const TextStyle(color: Color(0xFF18283D), fontSize: 13, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
               Text('$_selectedCountryLabel · $types', maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                style: const TextStyle(color: Color(0xFF475569), fontSize: 10, fontWeight: FontWeight.w600)),
             ])),
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
@@ -671,7 +671,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final unlimited = data.toLowerCase().contains('unlimited');
     final price = p.isPriceAvailable
         ? CurrencyController.instance.format(p.price, fromCurrency: p.currency)
-        : 'On request';
+        : 'Quote';
     return Material(
       color: dark ? const Color(0xFF111D2C) : Color.alphaBlend(accent.withValues(alpha: .045), Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
@@ -681,17 +681,17 @@ class _PackagesScreenState extends State<PackagesScreen> {
         child: Padding(padding: const EdgeInsets.all(3),
           child: FittedBox(fit: BoxFit.scaleDown, child: Column(
             mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(unlimited ? '∞ Unlimited' : '$data${_isDaily(p) ? '/day' : ''}',
-                style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w800)),
+              Text(unlimited ? '∞' : '$data${_isDaily(p) ? '/day' : ''}',
+                style: theme.textTheme.labelMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w800)),
               const SizedBox(height: 1),
-              Text('${p.validityLabel.replaceAll(RegExp(r'\\s*days?', caseSensitive: false), 'd')} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
+              Text('${p.validityLabel.replaceAll(RegExp(r'\s*days?', caseSensitive: false), 'd')} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
                 style: theme.textTheme.labelSmall?.copyWith(fontSize: 8)),
               const SizedBox(height: 2),
               Container(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
                 decoration: BoxDecoration(color: dark ? scheme.primary.withValues(alpha: .15) : accent,
                   borderRadius: BorderRadius.circular(7)),
                 child: Text(price, style: theme.textTheme.labelSmall?.copyWith(
-                  color: dark ? scheme.primary : Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
+                  color: dark ? scheme.primary : Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
             ]))),
       ),
     );
@@ -938,12 +938,6 @@ class _OperatorPlanCarouselState extends State<_OperatorPlanCarousel> {
     super.dispose();
   }
 
-  void _move(double delta) {
-    if (!_scroll.hasClients) return;
-    final target = (_scroll.offset + delta).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
-    _scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -952,29 +946,19 @@ class _OperatorPlanCarouselState extends State<_OperatorPlanCarousel> {
     return LayoutBuilder(builder: (context, constraints) {
       final total = widget.plans.length * (tile + gap) - gap;
       final overflow = total > constraints.maxWidth;
-      final viewport = (constraints.maxWidth - (overflow ? 32 : 0)).clamp(0.0, constraints.maxWidth).toDouble();
+      final viewport = constraints.maxWidth;
       final maxExtent = (total - viewport).clamp(0.0, double.infinity).toDouble();
       final offset = _scroll.hasClients ? _scroll.offset.clamp(0.0, maxExtent).toDouble() : 0.0;
-      final canBack = overflow && offset > 1;
-      final canNext = overflow && offset < maxExtent - 1;
-      Widget arrow(bool enabled, IconData icon, double delta, String tooltip) => SizedBox(
-        width: 16, height: tile, child: Semantics(button: true, enabled: enabled, label: tooltip,
-          child: InkWell(onTap: enabled ? () => _move(delta) : null,
-            child: Icon(icon, size: 16, color: enabled ? scheme.onSurface : scheme.outlineVariant))));
       return Column(children: [
-        Row(children: [
-          if (overflow) arrow(canBack, Icons.chevron_left_rounded, -viewport, 'Previous plans'),
-          Expanded(child: SizedBox(height: tile, child: ListView.separated(
-            controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            primary: false,
-            padding: EdgeInsets.zero,
-            itemCount: widget.plans.length,
-            separatorBuilder: (_, _) => const SizedBox(width: gap),
-            itemBuilder: (_, i) => SizedBox(width: tile, child: widget.tileBuilder(widget.plans[i])),
-          ))),
-          if (overflow) arrow(canNext, Icons.chevron_right_rounded, viewport, 'Next plans'),
-        ]),
+        SizedBox(height: tile, child: ListView.separated(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          primary: false,
+          padding: EdgeInsets.zero,
+          itemCount: widget.plans.length,
+          separatorBuilder: (_, _) => const SizedBox(width: gap),
+          itemBuilder: (_, i) => SizedBox(width: tile, child: widget.tileBuilder(widget.plans[i])),
+        )),
         const SizedBox(height: 6),
         SizedBox(height: 5, child: overflow ? Row(
           mainAxisAlignment: MainAxisAlignment.center,
