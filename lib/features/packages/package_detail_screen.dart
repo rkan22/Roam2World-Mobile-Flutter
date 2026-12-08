@@ -43,6 +43,17 @@ String _regionLabel(MobilePackage p) {
   return p.destination;
 }
 
+const _detailPhotos = <String, (String, String, String, String, String, String)>{
+      'masorange': ('Paris', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/The_Eiffel_Tower_from_the_River_Seine.jpg/330px-The_Eiffel_Tower_from_the_River_Seine.jpg', 'https://commons.wikimedia.org/wiki/File:The_Eiffel_Tower_from_the_River_Seine.jpg', 'Eutouring', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      'worldmove': ('Amsterdam', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Amsterdam_houses.jpg/250px-Amsterdam_houses.jpg', 'https://commons.wikimedia.org/wiki/File:Amsterdam_houses.jpg', 'Rudolphous', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      'llamaya': ('Barcelona', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Sagrada_familia.jpg/330px-Sagrada_familia.jpg', 'https://commons.wikimedia.org/wiki/File:Sagrada_familia.jpg', 'Ulrich Egert', 'CC BY 2.5', 'https://creativecommons.org/licenses/by/2.5/'),
+      'orange-spain': ('Madrid', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Gran_Via%2C_Madrid.jpg/330px-Gran_Via%2C_Madrid.jpg', 'https://commons.wikimedia.org/wiki/File:Gran_Via,_Madrid.jpg', 'Nicolas Vigier', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'),
+      'vodafone': ('Berlin', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/The_Brandenburg_Gate.jpg/330px-The_Brandenburg_Gate.jpg', 'https://commons.wikimedia.org/wiki/File:The_Brandenburg_Gate.jpg', 'Nirmal Dulal', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      'ctexcel': ('London', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/London-_Tower_Bridge.jpg/330px-London-_Tower_Bridge.jpg', 'https://commons.wikimedia.org/wiki/File:London-_Tower_Bridge.jpg', 'Jorge Franganillo', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/'),
+      'o2': ('Prague', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Prague_castle_panorama.jpg/330px-Prague_castle_panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Prague_castle_panorama.jpg', 'Estec sarl.', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'),
+      'lebara': ('Lisbon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Lisbon_OldCity_Panorama.jpg/330px-Lisbon_OldCity_Panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Lisbon_OldCity_Panorama.jpg', 'Mgimelfarb', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+    };
+
 class PackageDetailScreen extends StatelessWidget {
   const PackageDetailScreen({super.key, required this.package});
   final MobilePackage package;
@@ -110,13 +121,21 @@ class _ProductCard extends StatelessWidget {
       'turkey' || 'turkiye' => 'turkey', 'asia' => 'asia',
       'usa' || 'us' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
     };
+    final photoKey = operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-');
+    final photo = region == 'europe' ? _detailPhotos[photoKey] : null;
     return Stack(children: [
       Padding(padding: const EdgeInsets.only(bottom: 55), child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: SizedBox(height: 190, child: Stack(fit: StackFit.expand, children: [
           const ColoredBox(color: Color(0xFFE2EBF2)),
-          Image.asset('assets/images/products/destination_$region.png', fit: BoxFit.cover,
-            alignment: Alignment.centerRight, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          if (photo != null)
+            Image.network(photo.$2, fit: BoxFit.cover, alignment: Alignment.centerRight,
+              cacheWidth: 720, errorBuilder: (_, _, _) => Image.asset(
+                'assets/images/products/destination_$region.png', fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink()))
+          else
+            Image.asset('assets/images/products/destination_$region.png', fit: BoxFit.cover,
+              alignment: Alignment.centerRight, errorBuilder: (_, _, _) => const SizedBox.shrink()),
           const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.centerLeft, end: Alignment.centerRight,
             colors: [Color(0xFFF7FBFF), Color(0xE6F7FBFF), Color(0x15FFFFFF)],
@@ -126,6 +145,18 @@ class _ProductCard extends StatelessWidget {
               child: _PlanOperatorLogo(operator: operator, height: 40))),
             if (package.canPurchase) const _LiveBadge(),
           ])),
+          if (photo != null)
+            Positioned(right: 10, top: 58, child: Material(
+              color: Colors.white.withValues(alpha: .85), shape: const CircleBorder(),
+              child: IconButton(icon: const Icon(Icons.info_outline, size: 16, color: Color(0xFF475569)),
+                tooltip: 'Photo credits', constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                padding: EdgeInsets.zero,
+                onPressed: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+                  title: Text(photo.$1),
+                  content: SelectableText('Photo: ${photo.$4} / Wikimedia Commons\n${photo.$5}\n${photo.$3}\n${photo.$6}\nDisplayed with crop and gradient.'),
+                  actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
+                ))),
+            )),
           Positioned(left: 16, right: 16, bottom: 48, child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(operator, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -138,6 +169,7 @@ class _ProductCard extends StatelessWidget {
       Positioned(left: 12, right: 12, bottom: 0, child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _border(context), width: 1.2),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: _dark(context) ? .18 : .07),
             blurRadius: 16, offset: const Offset(0, 5))]),
         child: Row(children: [
@@ -300,7 +332,13 @@ class _CoverageInformationRow extends StatelessWidget {
       else Row(children: [
         Expanded(child: Wrap(spacing: 5, runSpacing: 5, children: [
           for (final code in codes.take(5)) Tooltip(message: countries[code]!.name,
-            child: _PlanFlag(code: code, region: '', size: 30)),
+            child: SizedBox(width: 45, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _PlanFlag(code: code, region: '', size: 30),
+              const SizedBox(height: 3),
+              Text(code == 'GB' ? 'UK' : countries[code]!.name,
+                maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                style: TextStyle(color: _muted(context), fontSize: 9)),
+            ]))),
           if (codes.length > 5) Text('+${codes.length - 5}', style: TextStyle(color: _muted(context), fontWeight: FontWeight.w700)),
         ])),
         TextButton(onPressed: () => showModalBottomSheet<void>(context: context,
@@ -331,9 +369,15 @@ class _ImportantNotesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final voiceSmsExcluded = const {'not included', 'data only', 'data-only', 'no'}.contains(package.voiceSmsLabel.trim().toLowerCase());
 
-    return _DetailCard(
-      title: 'Important notes',
-      child: Container(
+    return Container(
+      decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: _border(context))),
+      child: ExpansionTile(
+        shape: const RoundedRectangleBorder(side: BorderSide.none),
+        collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
+        leading: const Icon(Icons.info_outline, color: _amber),
+        title: Text('Important notes', style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800)),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: Color.alphaBlend(_amber.withValues(alpha: .08), _surface(context)),
@@ -360,6 +404,7 @@ class _ImportantNotesCard extends StatelessWidget {
             ),
           ],
         ),
+      )],
       ),
     );
   }
