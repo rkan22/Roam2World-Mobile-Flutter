@@ -125,6 +125,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   @override
   void dispose() {
+    _catalogScroll.dispose();
     PackagesRepository.catalogRevision.removeListener(_onCatalogInvalidated);
     CurrencyController.instance.removeListener(_onCurrencyChanged);
     _searchTimer?.cancel();
@@ -303,6 +304,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           Expanded(child: RefreshIndicator(
           onRefresh: () => _load(forceRefresh: true),
           child: ListView(
+            controller: _catalogScroll,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: WorkspaceLayout.pagePadding(context, top: 12, bottom: 20),
             children: [
@@ -328,8 +330,22 @@ class _PackagesScreenState extends State<PackagesScreen> {
               const SizedBox(height: 12),
               _typeSelector(),
               const SizedBox(height: 16),
-              _destinations(),
-              const SizedBox(height: 14),
+              if (_filters.countryCode.isEmpty) ...[
+                _destinations(),
+                const SizedBox(height: 14),
+              ] else ...[
+                Row(children: [
+                  TextButton.icon(
+                    onPressed: () => _selectDestination(''),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('Back to destinations'),
+                  ),
+                  Expanded(child: Text(_selectedCountryLabel,
+                    textAlign: TextAlign.end, maxLines: 2,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 8),
+              ],
               _operatorSelector(),
               const SizedBox(height: 12),
               Row(
@@ -410,9 +426,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth < 620 ||
+        final columns = constraints.maxWidth < 300 ||
                 MediaQuery.textScalerOf(context).scale(12) > 16
-            ? 1 : constraints.maxWidth >= 1050 ? 3 : 2;
+            ? 1 : constraints.maxWidth >= 1050 ? 4 : constraints.maxWidth >= 700 ? 3 : 2;
         final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
         return Wrap(
           spacing: 10,
@@ -550,6 +566,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
+  final ScrollController _catalogScroll = ScrollController();
+
+  void _selectDestination(String code) {
+    setState(() => _filters = _filters.copyWith(countryCode: code));
+    if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
+  }
+
   Widget _destinations() {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
@@ -595,8 +618,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 elevation: dark ? 0 : 1,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
-                  onTap: () => setState(() => _filters = _filters.copyWith(
-                    countryCode: selected ? '' : item.$1)),
+                  onTap: () => _selectDestination(item.$1),
                   child: Padding(padding: const EdgeInsets.all(12), child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
@@ -722,56 +744,57 @@ class _OperatorPlanCard extends StatelessWidget {
     final title = premium ? '${package.destination} Premium (Daily)' : package.destination;
     const accent = Color(0xFF03A9F4);
     return Material(
-      color: scheme.surface,
+      color: theme.brightness == Brightness.dark ? const Color(0xFF030A15) : Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.all(11),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            _CatalogFlag(code: code, region: region, size: 44),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
-              Text('${premium ? '10 Mbps · 1 GB / Day' : daily ? '$data / Day' : data} · ${package.validityLabel}',
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall),
-              const SizedBox(height: 5),
-              Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _CatalogOperatorLogo(operator: package.provider.toLowerCase() == 'worldmove' &&
-                    physical && package.id.toUpperCase().startsWith('WM-TR-')
-                    ? 'Turkcell' : operator),
-                if (operator.toLowerCase() == 'pluscell lite')
-                  Text('Lite', style: theme.textTheme.labelSmall),
-                if (daily) _tag(context, premium ? 'Daily Unlimited' : 'Daily'),
-              ]),
-            ])),
-            const SizedBox(width: 7),
-            SizedBox(width: 100, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              _CatalogFlag(code: code, region: region, size: 34),
+              const Spacer(),
               _tag(context, physical ? 'SIM' : 'eSIM',
-                  icon: physical ? Icons.sim_card_outlined : Icons.memory_rounded),
-              const SizedBox(height: 4),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(price,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-              const SizedBox(height: 4),
-              SizedBox(width: double.infinity, child: FilledButton(
-                onPressed: onTap,
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent, foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                ),
-                child: Text(package.canPurchase ? 'Order' : 'Details',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-              )),
-            ])),
+                icon: physical ? Icons.sim_card_outlined : Icons.memory_rounded),
+            ]),
+            const SizedBox(height: 10),
+            SizedBox(height: 42, child: Align(alignment: Alignment.topLeft, child: Text(title,
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)))),
+            SizedBox(height: 27, child: Align(alignment: Alignment.centerLeft,
+              child: _CatalogOperatorLogo(operator: package.provider.toLowerCase() == 'worldmove' &&
+                physical && package.id.toUpperCase().startsWith('WM-TR-') ? 'Turkcell' : operator))),
+            const SizedBox(height: 8),
+            SizedBox(height: 42, child: Align(alignment: Alignment.topLeft, child: Text(
+              premium ? '1 GB / Day · 10 Mbps' : daily ? '$data / Day' : data,
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)))),
+            Text(package.validityLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall),
+            if (daily) Padding(padding: const EdgeInsets.only(top: 4),
+              child: Text(premium ? 'Daily Unlimited' : 'Daily plan', maxLines: 1,
+                overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary)))
+            else const SizedBox(height: 18),
+            const SizedBox(height: 8),
+            SizedBox(height: 30, child: Align(alignment: Alignment.centerLeft,
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(price,
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))))),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                backgroundColor: accent, foregroundColor: Colors.white,
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: Text(package.canPurchase ? 'Order' : 'Details',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            )),
           ]),
         ),
       ),
