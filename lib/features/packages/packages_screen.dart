@@ -495,7 +495,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
             padding: EdgeInsets.zero,
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              SizedBox(height: 275 + MediaQuery.paddingOf(context).top,
+              SizedBox(height: 190 + MediaQuery.paddingOf(context).top,
                 child: Stack(fit: StackFit.expand, children: [
                   const ColoredBox(color: Color(0xFF123550)),
                   Image.asset('assets/images/products/destination_$image.png',
@@ -504,18 +504,18 @@ class _PackagesScreenState extends State<PackagesScreen> {
                     begin: Alignment.topCenter, end: Alignment.bottomCenter,
                     colors: [Color(0x55000000), Colors.transparent, Color(0xE6000814)],
                     stops: [0, .35, 1]))),
-                  Positioned(top: MediaQuery.paddingOf(context).top + 8, left: 16,
+                  Positioned(top: MediaQuery.paddingOf(context).top + 4, left: 16,
                     child: Material(color: Colors.white, shape: const CircleBorder(),
                       child: IconButton(tooltip: 'Back to destinations',
                         color: const Color(0xFF101828), icon: const Icon(Icons.arrow_back_rounded),
                         onPressed: () => _selectDestination('')))),
-                  Positioned(left: 20, right: 20, bottom: 30,
+                  Positioned(left: 20, right: 20, bottom: 25,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(label, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 5),
+                      Text(label, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 3),
                       Text('SIM & eSIM plans · ${groups.length} operators · ${regionPlans.length} plans',
                         style: const TextStyle(color: Colors.white, fontSize: 14)),
-                      if (prices.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7),
+                      if (prices.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
                         child: Text('From ${fx.format(prices.first, fromCurrency: fx.selectedCurrency)}',
                           style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800))),
                     ])),
@@ -537,9 +537,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
                         _planKind = '';
                       });
                     }),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   _typeSelector(),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 6),
                   Row(children: [
                     Expanded(child: Text('Operators',
                       style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
@@ -552,7 +552,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   ]),
                   if (_catalogIncomplete || _showingStaleData)
                     const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: _StaleDataBanner()),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   if (_loading) const ContentLoadingState(label: 'Loading plans...')
                   else if (visible.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No matching plans'))
                   else LayoutBuilder(builder: (context, constraints) {
@@ -1041,7 +1041,7 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Column(children: [
-      SizedBox(height: 90, child: ListWheelScrollView.useDelegate(
+      SizedBox(height: 80, child: ListWheelScrollView.useDelegate(
         controller: _wheel,
         physics: const FixedExtentScrollPhysics(),
         itemExtent: 32,
