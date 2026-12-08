@@ -17,11 +17,12 @@ PackageCatalog parseAirhubCatalog(dynamic response) {
     final amount = double.tryParse('${row['price']}');
     final visible = row['is_price_visible'] == true && amount != null &&
         amount.isFinite && amount > 0 && row['currency'] == 'USD';
-    final text = (row['data_text'] ?? '').toString();
+    final text = '${row['data_text'] ?? ''} ${row['name'] ?? ''}';
     final unlimited = text.toLowerCase().contains('unlimited') ||
         (row['name'] ?? '').toString().toLowerCase().contains('unlimited');
     final data = RegExp(r'([0-9]+(?:\.[0-9]+)?)\s*GB', caseSensitive: false).firstMatch(text);
-    final duration = RegExp(r'\d+').firstMatch((row['validity_text'] ?? '').toString())?.group(0);
+    final duration = RegExp(r'\d+').firstMatch((row['validity_text'] ?? '').toString())?.group(0) ??
+        RegExp(r'(\d+)\s*days?', caseSensitive: false).firstMatch((row['name'] ?? '').toString())?.group(1);
     final released = visible && row['is_available'] == true && row['stock'] == true &&
         row['supplier_stock_status'] == 'available' && row['sales_status'] == 'available';
     packages.add(MobilePackage.fromJson({
