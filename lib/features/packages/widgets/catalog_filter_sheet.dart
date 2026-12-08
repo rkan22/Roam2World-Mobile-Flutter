@@ -10,6 +10,7 @@ class CatalogFilterSelection {
     this.countryCode = '',
     this.dataRange = '',
     this.validityRange = '',
+    this.planKind = '',
   });
 
   final String operatorKey;
@@ -17,6 +18,7 @@ class CatalogFilterSelection {
   final String countryCode;
   final String dataRange;
   final String validityRange;
+  final String planKind;
 
   int get activeCount => [
     operatorKey,
@@ -24,6 +26,7 @@ class CatalogFilterSelection {
     countryCode,
     dataRange,
     validityRange,
+    planKind,
   ].where((value) => value.isNotEmpty).length;
 
   CatalogFilterSelection copyWith({
@@ -32,6 +35,7 @@ class CatalogFilterSelection {
     String? countryCode,
     String? dataRange,
     String? validityRange,
+    String? planKind,
   }) {
     return CatalogFilterSelection(
       operatorKey: operatorKey ?? this.operatorKey,
@@ -39,6 +43,7 @@ class CatalogFilterSelection {
       countryCode: countryCode ?? this.countryCode,
       dataRange: dataRange ?? this.dataRange,
       validityRange: validityRange ?? this.validityRange,
+      planKind: planKind ?? this.planKind,
     );
   }
 }
@@ -65,7 +70,10 @@ class CatalogFilterToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = scheme.surfaceContainerHighest.withValues(alpha: .55);
     final labels = <String>[
+      if (selection.planKind.isNotEmpty) selection.planKind == 'daily' ? 'Daily' : 'Data',
       if (selection.operatorKey.isNotEmpty) operatorLabel,
       if (selection.packageType.isNotEmpty)
         selection.packageType == 'simcard' ? 'SIM Card' : 'eSIM',
@@ -84,27 +92,37 @@ class CatalogFilterToolbar extends StatelessWidget {
               child: TextField(
                 controller: searchController,
                 onChanged: onSearchChanged,
-                decoration: const InputDecoration(
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
                   hintText: 'Search plans',
-                  prefixIcon: Icon(Icons.search_rounded, size: 19),
+                  prefixIcon: Icon(Icons.search_rounded, size: 19, color: scheme.onSurfaceVariant),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 40),
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                  filled: true,
+                  fillColor: fill,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF03A9F4))),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Tooltip(
               message: 'Filters',
-              child: OutlinedButton(
+              child: TextButton(
                 onPressed: onFiltersPressed,
-                style: OutlinedButton.styleFrom(
+                style: TextButton.styleFrom(
+                  backgroundColor: fill,
+                  foregroundColor: const Color(0xFF03A9F4),
                   minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.filter_list_rounded, size: 20),
+                    const Icon(Icons.tune_rounded, size: 20),
                     if (selection.activeCount > 0) ...[
                       const SizedBox(width: 5),
                       Text('${selection.activeCount}'),
@@ -254,6 +272,15 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                       () => _selection = _selection.copyWith(
                         countryCode: value ?? '',
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  _FilterTitle(label: 'Plan category'),
+                  _ChoiceWrap(
+                    values: const [('', 'Any'), ('data', 'Data'), ('daily', 'Daily')],
+                    selected: _selection.planKind,
+                    onSelected: (value) => setState(
+                      () => _selection = _selection.copyWith(planKind: value),
                     ),
                   ),
                   const SizedBox(height: 24),
