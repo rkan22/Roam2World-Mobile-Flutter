@@ -7,7 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/currency/currency_controller.dart';
 import '../../core/theme/app_colors.dart';
-import '../../design_system/components/b2b_metric_card.dart';
+import 'package:intl/intl.dart';
+import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/content_state.dart';
@@ -21,7 +22,6 @@ import '../wallet/wallet_repository.dart';
 import 'package:share_plus/share_plus.dart';
 import 'report_exports.dart';
 import 'dart:typed_data';
-import 'widgets/reports_adaptive_sections.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -42,6 +42,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String? _error;
   int _request = 0;
   int _period = 30;
+  int _reportTab = 0;
+  bool _trendOrders = false;
   DateTimeRange? _customRange;
 
   bool _inPeriod(MobileOrderSummary order) {
@@ -353,6 +355,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const R2WBottomNav(selectedIndex: 4),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => _load(forceRefresh: true),
@@ -361,7 +364,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             padding: WorkspaceLayout.pagePadding(context),
             children: [
               _Header(
-                onBack: () => context.pop(),
+                onBack: () { if (context.canPop()) { context.pop(); } else { context.go('/dashboard'); } },
                 onRefresh: () => _load(forceRefresh: true),
               ),
               const SizedBox(height: B2BSpacing.lg),
@@ -375,41 +378,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   onRetry: () => _load(forceRefresh: true),
                 )
               else if (_dashboard != null) ...[
-                DropdownButtonFormField<int>(
-                  key: ValueKey(_period),
-                  initialValue: _period,
-                  decoration: const InputDecoration(labelText: 'Reporting period'),
-                  items: const [
-                    DropdownMenuItem(value: 7, child: Text('Last 7 days')),
-                    DropdownMenuItem(value: 30, child: Text('Last 30 days')),
-                    DropdownMenuItem(value: 90, child: Text('Last 90 days')),
-                    DropdownMenuItem(value: 0, child: Text('All time')),
-                    DropdownMenuItem(value: -1, child: Text('Custom dates')),
-                  ],
-                  onChanged: (value) async {
-                    if (value == null) return;
-                    if (value == -1) {
-                      final now = DateTime.now();
-                      final range = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: now, initialDateRange: _customRange);
-                      if (!mounted || range == null) return;
-                      setState(() { _customRange = range; _period = value; });
-                    } else {
-                      setState(() => _period = value);
-                    }
-                  },
-                ),
-                if (_period == -1 && _customRange != null)
-                  Text('${_customRange!.start.toIso8601String().substring(0, 10)} – ${_customRange!.end.toIso8601String().substring(0, 10)}'),
-                const SizedBox(height: B2BSpacing.md),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(onPressed: _exporting ? null : _exportCsv, icon: const Icon(Icons.share_outlined), label: const Text('Orders CSV')),
-                    OutlinedButton.icon(onPressed: _exporting || _transactions == null ? null : _exportWalletCsv, icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('Wallet CSV')),
-                    OutlinedButton.icon(onPressed: _exporting ? null : _exportPdf, icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('PDF report')),
-                  ],
-                ),
+                _toolbar(),
+                if (_period == -1) Text(_periodLabel),
+                const SizedBox(height: 12),
+                _tabs(),
                 ..._content(_dashboard!),
               ],
             ],
@@ -419,87 +391,125 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
+  Future<void> _selectPeriod(int value) async {
+    if (value == -1) {
+      final range = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: DateTime.now(), initialDateRange: _customRange);
+      if (!mounted || range == null) return;
+      setState(() { _customRange = range; _period = value; });
+    } else {
+      setState(() => _period = value);
+    }
+  }
+
+  Widget _toolbar() => Row(children: [
+    Expanded(child: PopupMenuButton<int>(
+      onSelected: _selectPeriod,
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 7, child: Text('Last 7 Days')),
+        PopupMenuItem(value: 30, child: Text('Last 30 Days')),
+        PopupMenuItem(value: 90, child: Text('Last 90 Days')),
+        PopupMenuItem(value: 0, child: Text('All time')),
+        PopupMenuItem(value: -1, child: Text('Custom dates')),
+      ],
+      child: B2BSurface(radius: 12, showShadow: false, padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          const Icon(Icons.calendar_today_outlined, size: 18), const SizedBox(width: 8),
+          Expanded(child: Text(_period == 0 ? 'All time' : _period == -1 ? 'Custom dates' : 'Last $_period Days')),
+          const Icon(Icons.expand_more, size: 20),
+        ])),
+    )),
+    const SizedBox(width: 10),
+    PopupMenuButton<String>(enabled: !_exporting,
+      onSelected: (value) {
+        if (value == 'pdf') { _exportPdf(); }
+        if (value == 'orders') { _exportCsv(); }
+        if (value == 'wallet') { _exportWalletCsv(); }
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'pdf', child: Text('PDF report')),
+        const PopupMenuItem(value: 'orders', child: Text('Orders CSV')),
+        PopupMenuItem(value: 'wallet', enabled: _transactions != null, child: const Text('Wallet CSV')),
+      ],
+      child: B2BSurface(radius: 12, showShadow: false, padding: const EdgeInsets.all(12),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.file_download_outlined, size: 20), const SizedBox(width: 6),
+          Text(_exporting ? 'Exporting…' : 'Export'),
+        ]))),
+  ]);
+
+  Widget _tabs() => B2BSurface(radius: 14, showShadow: false, padding: const EdgeInsets.all(4),
+    child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+      for (final entry in ['Overview', 'Sales', 'Orders', 'Usage', 'Wallet'].asMap().entries)
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: ChoiceChip(
+          label: Text(entry.value), selected: _reportTab == entry.key, showCheckmark: false,
+          onSelected: (_) => setState(() => _reportTab = entry.key))),
+    ])));
+
   List<Widget> _content(DashboardData data) {
-    final completed = _orders
-        .where((order) => _inPeriod(order) && _isCompleted(order.status))
-        .toList(growable: false);
+    final all = _orders.where(_inPeriod).toList();
+    final completed = all.where((o) => _isCompleted(o.status)).toList();
     final fx = CurrencyController.instance;
     final converted = <double>[];
     for (final order in completed) {
       if (!order.hasVerifiedAmount) continue;
       final amount = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
-      if (amount != null) converted.add(amount);
+      if (amount != null && amount.isFinite) converted.add(amount);
     }
-    final completeCoverage = converted.length == completed.length;
-    final approximate = !fx.hasVerifiedRate && completed.any((order) =>
-        order.currency.toUpperCase() != fx.selectedCurrency &&
-        (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
-    final averageOrder = completed.isEmpty ? 0.0 :
-        converted.fold<double>(0, (sum, amount) => sum + amount) / completed.length;
-    final periodTotal = converted.fold<double>(0, (sum, amount) => sum + amount);
-    final periodLabel = completeCoverage ? fx.format(periodTotal, fromCurrency: fx.selectedCurrency) : '—';
-    final averageLabel = completeCoverage
-        ? fx.format(averageOrder, fromCurrency: fx.selectedCurrency)
-        : '—';
-    // Keep the original currency for historical chart amounts; only
-    // aggregate homogeneous source-currency records.
-    final homogeneous = completed.every((order) =>
-        order.hasVerifiedAmount && order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
-    final trendEnd = _period == -1 ? _customRange!.end : DateTime.now();
-    final daily = homogeneous ? _dailyRevenue(completed, trendEnd) : <_DailyRevenue>[];
-    final packages = homogeneous ? _topPackages(completed) : <_PackagePerformance>[];
-
+    final covered = converted.length == completed.length;
+    final approximate = !fx.hasVerifiedRate && completed.any((o) => o.currency != fx.selectedCurrency && (o.currency == 'EUR' || fx.selectedCurrency == 'EUR'));
+    final total = converted.fold<double>(0, (sum, amount) => sum + amount);
+    String money(double amount) => '${approximate ? '≈' : ''}${fx.format(amount, fromCurrency: fx.selectedCurrency)}';
+    final currencies = completed.map((o) => o.currency).toSet();
+    final homogeneous = currencies.length <= 1 && completed.every((o) => o.hasVerifiedAmount);
+    final source = currencies.isEmpty ? data.currency : currencies.first;
+    final end = _period == -1 ? _customRange!.end : DateTime.now();
+    final start = _period == -1 ? _customRange!.start : _period == 0
+      ? all.fold<DateTime>(end, (oldest, o) => o.createdAt!.toLocal().isBefore(oldest) ? o.createdAt!.toLocal() : oldest)
+      : DateTime(end.year, end.month, end.day - _period + 1);
+    final daily = _trendOrders || homogeneous ? _dailyRevenue(_trendOrders ? all : completed, start, end, countOrders: _trendOrders) : <_DailyRevenue>[];
+    final overview = _reportTab == 0;
     return [
-      if (!completeCoverage) const Text('Some order amounts cannot be verified or converted. Period totals are hidden.'),
-      const SizedBox(height: B2BSpacing.lg),
-      ReportsKpiLayout(
-        children: [
-          B2BMetricCard(
-            label: 'Period completed sales',
-            value: approximate && completeCoverage ? '≈$periodLabel' : periodLabel,
-            icon: Icons.show_chart_rounded,
-          ),
-          B2BMetricCard(
-            label: 'Verified completed orders',
-            value: '${completed.where((order) => order.hasVerifiedAmount).length}',
-            icon: Icons.today_rounded,
-          ),
-          B2BMetricCard(
-            label: 'Completed orders',
-            value: '${completed.length}',
-            icon: Icons.task_alt_rounded,
-          ),
-          B2BMetricCard(
-            label: 'Average order',
-            value: approximate && completeCoverage ? '≈$averageLabel' : averageLabel,
-            icon: Icons.receipt_long_rounded,
-          ),
-        ],
-      ),
-      const SizedBox(height: B2BSpacing.xl),
-      if (!homogeneous)
-        const Text('Revenue trend and package ranking unavailable for mixed source currencies.')
-      else ReportsInsightsLayout(
-        primary: _RevenuePanel(daily: daily),
-        secondary: _PackagesPanel(
-          packages: packages,
-          completedOrders: completed.length,
-          currency: data.currency,
-        ),
-      ),
-      const SizedBox(height: B2BSpacing.xl),
-      _breakdown('Completed orders by operator', completed, _operator),
-      const SizedBox(height: B2BSpacing.md),
-      _breakdown('Customer payment methods', completed, _payment),
-      const SizedBox(height: B2BSpacing.md),
-      _walletReport(),
-      const SizedBox(height: B2BSpacing.md),
-      _PortfolioCard(
-        active: data.activeEsimCount,
-        expired: data.expiredEsimCount,
-      ),
+      const SizedBox(height: 14),
+      if (overview || _reportTab == 1) ...[
+        if (!covered) const Text('Unverified or unconvertible amounts: sales totals hidden.'),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(14) > 20 ? 1 : constraints.maxWidth >= 900 ? 4 : 2;
+          final width = (constraints.maxWidth - 10 * (columns - 1)) / columns;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final card in [
+              _ReportMetric('Total Orders', '${all.length}', 'orders', 'Selected period'),
+              _ReportMetric('Active eSIMs', '${data.activeEsimCount}', 'active_sims', 'Current inventory'),
+              _ReportMetric('Sales (${fx.selectedCurrency})', covered ? money(total) : '—', 'revenue', 'Completed sales'),
+              _ReportMetric('Average order', covered && completed.isNotEmpty ? money(total / completed.length) : '—', 'profit', 'Completed orders'),
+            ]) SizedBox(width: width, child: card),
+          ]);
+        }),
+        const SizedBox(height: 14),
+        _RevenuePanel(daily: daily, countOrders: _trendOrders, currency: source, onChanged: (value) => setState(() => _trendOrders = value)),
+        const SizedBox(height: 14),
+      ],
+      if (overview || _reportTab == 2) ...[
+        _OrderStatusPanel(orders: all),
+        const SizedBox(height: 14),
+      ],
+      if (overview || _reportTab == 1) ...[
+        if (homogeneous) _PackagesPanel(packages: _topPackages(completed), completedOrders: completed.length, currency: source)
+        else const Text('Package revenue ranking unavailable for mixed or unverified currencies.'),
+        const SizedBox(height: 14),
+        _breakdown('Completed orders by operator', completed, _operator),
+        const SizedBox(height: 14),
+        _breakdown('Customer payment methods', completed, _payment),
+        const SizedBox(height: 14),
+      ],
+      if (_reportTab == 2) _breakdown('Orders by package', all, (o) => o.packageName),
+      if (overview || _reportTab == 3) ...[
+        _PortfolioCard(active: data.activeEsimCount, expired: data.expiredEsimCount),
+        const SizedBox(height: 14),
+      ],
+      if (overview || _reportTab == 4) _walletReport(),
     ];
   }
+
 }
 
 class _Header extends StatelessWidget {
@@ -522,12 +532,12 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Reports',
+                'Reports & Analytics',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: B2BSpacing.xxs),
               Text(
-                'Live B2B sales intelligence',
+                'Sales, orders and usage performance',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -542,46 +552,116 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _RevenuePanel extends StatelessWidget {
-  const _RevenuePanel({required this.daily});
-
-  final List<_DailyRevenue> daily;
-
+class _ReportMetric extends StatelessWidget {
+  const _ReportMetric(this.label, this.value, this.asset, this.caption);
+  final String label, value, asset, caption;
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle(title: 'Revenue trend', caption: 'Last 7 days of period'),
-        const SizedBox(height: B2BSpacing.md),
-        B2BSurface(
-          child: SizedBox(
-            height: 220,
-            child: CustomPaint(
-              painter: _RevenueChartPainter(
-                daily.map((item) => item.amount).toList(),
-                Theme.of(context).colorScheme.outlineVariant,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 170),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: daily
-                      .map(
-                        (item) => Text(
-                          item.label,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+    final theme = Theme.of(context);
+    return B2BSurface(radius: 16, showShadow: false, padding: const EdgeInsets.all(12), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Image.asset('assets/images/dashboard/$asset.png', width: 32, height: 32, fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Icon(Icons.analytics_outlined, color: theme.colorScheme.primary)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 8),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900))),
+        const SizedBox(height: 4),
+        Text(caption, style: theme.textTheme.bodySmall),
+      ]));
   }
+}
+
+class _RevenuePanel extends StatelessWidget {
+  const _RevenuePanel({required this.daily, required this.countOrders, required this.currency, required this.onChanged});
+  final List<_DailyRevenue> daily;
+  final bool countOrders;
+  final String currency;
+  final ValueChanged<bool> onChanged;
+  @override
+  Widget build(BuildContext context) => B2BSurface(radius: 16, showShadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Text('Sales Trend', style: Theme.of(context).textTheme.titleLarge),
+      ChoiceChip(label: const Text('Sales'), selected: !countOrders, showCheckmark: false, onSelected: (_) => onChanged(false)),
+      ChoiceChip(label: const Text('Orders'), selected: countOrders, showCheckmark: false, onSelected: (_) => onChanged(true)),
+    ]),
+    Text(countOrders ? 'Order count · selected period' : 'Completed sales · $currency', style: Theme.of(context).textTheme.bodySmall),
+    const SizedBox(height: 12),
+    if (daily.isEmpty) const Text('Sales trend unavailable for mixed or unverified currencies.')
+    else ...[
+      SizedBox(height: 190, width: double.infinity, child: CustomPaint(painter: _RevenueChartPainter(daily.map((d) => d.amount).toList(), Theme.of(context).colorScheme.outlineVariant))),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(daily.first.label, style: Theme.of(context).textTheme.bodySmall),
+        if (daily.length > 2) Text(daily[daily.length ~/ 2].label, style: Theme.of(context).textTheme.bodySmall),
+        if (daily.length > 1) Text(daily.last.label, style: Theme.of(context).textTheme.bodySmall),
+      ]),
+    ],
+  ]));
+}
+
+class _OrderStatusPanel extends StatelessWidget {
+  const _OrderStatusPanel({required this.orders});
+  final List<MobileOrderSummary> orders;
+  @override
+  Widget build(BuildContext context) {
+    final counts = <String,int>{};
+    for (final o in orders) {
+      final status = o.status.trim().toLowerCase();
+      final key = _isCompleted(status) ? 'Completed' : switch (status) {
+        'pending' || 'processing' || 'confirmed' => 'Processing / pending',
+        'failed' => 'Failed',
+        'cancelled' || 'canceled' => 'Cancelled',
+        'refunded' => 'Refunded',
+        _ => 'Other',
+      };
+      counts.update(key, (n) => n + 1, ifAbsent: () => 1);
+    }
+    const colors = {'Completed': Color(0xFF22B869), 'Processing / pending': Color(0xFF268DE5), 'Failed': Color(0xFFEF5350), 'Cancelled': Color(0xFF94A3B8), 'Refunded': Color(0xFFF59E0B), 'Other': Color(0xFF8B5CF6)};
+    final entries = colors.keys.where(counts.containsKey).toList();
+    final ring = SizedBox(width: 120, height: 120, child: CustomPaint(
+      painter: _StatusPainter(entries.map((k) => counts[k]!).toList(), entries.map((k) => colors[k]!).toList()),
+      child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('${orders.length}', style: Theme.of(context).textTheme.headlineMedium), const Text('Orders'),
+      ]))));
+    final legend = Column(children: [
+      for (final key in entries) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+        Icon(Icons.circle, size: 10, color: colors[key]), const SizedBox(width: 6),
+        Expanded(child: Text(key, style: Theme.of(context).textTheme.bodySmall)),
+        Text('${counts[key]} (${(100 * counts[key]! / orders.length).toStringAsFixed(1)}%)', style: Theme.of(context).textTheme.bodySmall),
+      ])),
+    ]);
+    return B2BSurface(radius: 16, showShadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Orders by Status', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 14),
+      if (orders.isEmpty) const Text('No orders in this period.')
+      else LayoutBuilder(builder: (context, constraints) => constraints.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(14) > 19
+        ? Column(children: [ring, const SizedBox(height: 12), legend])
+        : Row(children: [ring, const SizedBox(width: 12), Expanded(child: legend)])),
+    ]));
+  }
+}
+
+class _StatusPainter extends CustomPainter {
+  const _StatusPainter(this.counts, this.colors);
+  final List<int> counts;
+  final List<Color> colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = counts.fold<int>(0, (sum, n) => sum + n);
+    if (total == 0) return;
+    final rect = (Offset.zero & size).deflate(11);
+    final paint = Paint()..style = PaintingStyle.stroke..strokeWidth = 18;
+    var start = -math.pi / 2;
+    for (var i = 0; i < counts.length; i++) {
+      final sweep = 2 * math.pi * counts[i] / total;
+      canvas.drawArc(rect, start, sweep, false, paint..color = colors[i]);
+      start += sweep;
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _StatusPainter oldDelegate) => true;
 }
 
 class _PackagesPanel extends StatelessWidget {
@@ -691,24 +771,22 @@ bool _isCompleted(String status) {
   return value == 'completed' || value == 'success';
 }
 
-List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders, DateTime now) {
-  return List.generate(7, (index) {
-    final day = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(Duration(days: 6 - index));
-    final amount = orders
-        .where((order) {
-          final date = order.createdAt?.toLocal();
-          return date != null &&
-              date.year == day.year &&
-              date.month == day.month &&
-              date.day == day.day;
-        })
-        .fold<double>(0, (sum, order) => sum + order.amount);
-    return _DailyRevenue(label: '${day.day}', amount: amount);
-  });
+List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders, DateTime start, DateTime end, {required bool countOrders}) {
+  final first = DateTime.utc(start.year, start.month, start.day);
+  final last = DateTime.utc(end.year, end.month, end.day);
+  final days = last.difference(first).inDays + 1;
+  final step = math.max(1, (days / 30).ceil());
+  final buckets = List<double>.filled((days / step).ceil(), 0);
+  for (final order in orders) {
+    final date = order.createdAt?.toLocal();
+    if (date == null) continue;
+    final day = DateTime.utc(date.year, date.month, date.day).difference(first).inDays;
+    if (day < 0 || day >= days) continue;
+    buckets[day ~/ step] += countOrders ? 1.0 : order.amount;
+  }
+  return List.generate(buckets.length, (i) => _DailyRevenue(
+    label: DateFormat('MMM d').format(first.add(Duration(days: i * step))), amount: buckets[i],
+  ));
 }
 
 List<_PackagePerformance> _topPackages(List<MobileOrderSummary> orders) {
@@ -872,6 +950,11 @@ class _RevenueChartPainter extends CustomPainter {
         path.lineTo(x, y);
       }
     }
+    final area = Path.from(path)..lineTo(size.width, size.height - 50)..lineTo(0, size.height - 50)..close();
+    canvas.drawPath(area, Paint()..shader = LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [AppColors.primary.withValues(alpha: .30), AppColors.primary.withValues(alpha: .02)],
+    ).createShader(Offset.zero & size));
     canvas.drawPath(
       path,
       Paint()
