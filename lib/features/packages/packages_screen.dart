@@ -597,13 +597,20 @@ class _PackagesScreenState extends State<PackagesScreen> {
       'o2': ('Prague', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Prague_castle_panorama.jpg/330px-Prague_castle_panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Prague_castle_panorama.jpg', 'Estec sarl.', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'),
       'lebara': ('Lisbon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Lisbon_OldCity_Panorama.jpg/330px-Lisbon_OldCity_Panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Lisbon_OldCity_Panorama.jpg', 'Mgimelfarb', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
     };
-    final photo = _filters.countryCode == 'REG-EU' ? europePhotos[_catalogOperatorKey(plans.first)] : null;
-    final coverRegion = switch (_filters.countryCode) {
-      'REG-EU' => 'europe',
-      'REG-BALKANS' => 'balkans',
-      'REG-TR' => 'turkey',
-      'REG-US' => 'usa',
-      'REG-ASIA' => 'asia',
+    final operatorKey = _catalogOperatorKey(plans.first);
+    final coverCode = _filters.countryCode.trim().toUpperCase();
+    final photo = switch (coverCode) {
+      'REG-EU' || 'EU' => europePhotos[operatorKey],
+      'REG-BALKANS' || 'BALKANS' || 'EUROPE & BALKANS' when operatorKey == 'pluscell-lite' => ('Split', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Panorama-Split.jpg/330px-Panorama-Split.jpg', 'https://commons.wikimedia.org/wiki/File:Panorama-Split.jpg', 'acediscovery', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+      'REG-TR' || 'TR' when operatorKey == 'tsim-turkiye' => ('Ortaköy', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Ortakoy-mosque-bosporus-bridge.jpg/330px-Ortakoy-mosque-bosporus-bridge.jpg', 'https://commons.wikimedia.org/wiki/File:Ortakoy-mosque-bosporus-bridge.jpg', 'Myriam Thyes', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      _ => null,
+    };
+    final coverRegion = switch (coverCode) {
+      'REG-EU' || 'EU' => 'europe',
+      'REG-BALKANS' || 'BALKANS' || 'EUROPE & BALKANS' => 'balkans',
+      'REG-TR' || 'TR' => 'turkey',
+      'REG-US' || 'US' || 'USA' => 'usa',
+      'REG-ASIA' || 'ASIA' => 'asia',
       'REG-WORLD' => 'global',
       'REG-CAUCASUS' => 'caucasus',
       _ => null,
@@ -654,7 +661,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
       shadowColor: dark ? Colors.black.withValues(alpha: .45) : const Color(0xFF64748B).withValues(alpha: .20),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: cardBorder, width: 1.5)),
+        side: BorderSide(color: cardBorder, width: 1)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(height: 96, child: Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
@@ -674,8 +681,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   errorBuilder: (_, _, _) => const SizedBox.shrink())),
             const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-                colors: [Color(0xFFFDFDFD), Color(0xF5FFFFFF), Color(0x88FFFFFF), Color(0x00FFFFFF)],
-                stops: [0, .32, .65, 1]),
+                colors: [Color(0xFFFDFDFD), Color(0xD9FFFFFF), Color(0x40FFFFFF), Color(0x00FFFFFF)],
+                stops: [0, .25, .58, 1]),
             ))),
           ] else ...[
           Positioned(right: -24, bottom: -42, child: Container(
@@ -757,7 +764,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           child: _OperatorPlanWheel(
             key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
             plans: plans,
-            accent: const Color(0xFFF59E0B),
+            accent: const Color(0xFF03A9F4),
             onOpen: (p) => context.push('/packages/detail', extra: p),
             isDaily: _isDaily,
           )),
