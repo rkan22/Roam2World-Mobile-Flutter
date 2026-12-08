@@ -312,6 +312,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final asia = key.contains('asia') || RegExp(r'\basia\b').hasMatch(label);
     switch (code) {
       case 'REG-EU':
+        final operator = p.operatorKey.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+        final brand = p.displayProvider.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+        if (const {'tsim', 'tsimturkiye', 'pluscell', 'pluscelllite', 'balcell', 'balcelllite'}.contains(operator) ||
+            brand.startsWith('pluscell') ||
+            p.provider.toLowerCase() == 'tsim' ||
+            p.id.toUpperCase().startsWith('WM-TR-') ||
+            p.id.toUpperCase().startsWith('WM-E-TR-')) return false;
         if (p.provider.toLowerCase() == 'worldmove' &&
             p.id.toUpperCase().startsWith('WM-E-J1-O-')) return true;
         if (p.operatorKey == 'movistar' &&
