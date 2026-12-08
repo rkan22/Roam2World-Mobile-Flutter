@@ -183,7 +183,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _packages = catalog.packages;
+        _packages = catalog.packages.where((package) =>
+          package.provider.trim().toLowerCase() != 'tgt').toList();
         _showingStaleData = _repository.lastFetchUsedStale;
         _catalogIncomplete = _repository.lastFetchIncomplete;
       });
