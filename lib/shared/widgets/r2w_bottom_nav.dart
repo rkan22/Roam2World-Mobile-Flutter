@@ -47,51 +47,135 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
     final theme = Theme.of(context);
     final items = _itemsFor(_role);
     final currentPath = GoRouterState.of(context).uri.path;
-    final fallbackIndex = widget.selectedIndex.clamp(0, items.length - 1);
-    final selected = _indexForPath(currentPath, items) ?? fallbackIndex;
+    final selected = _indexForPath(currentPath, items);
+    final dark = theme.brightness == Brightness.dark;
+    final surface = dark ? const Color(0xFF030A15) : Colors.white;
+    final outline = dark ? const Color(0xFF263343) : theme.colorScheme.outlineVariant;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero : const Duration(milliseconds: 300);
 
     return SafeArea(
       top: false,
-      minimum: EdgeInsets.zero,
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.zero,
-          child: NavigationBar(
-            selectedIndex: selected,
-            height: 60,
-            elevation: 0,
-            indicatorColor: Colors.transparent,
-            backgroundColor: theme.colorScheme.surface,
-            onDestinationSelected: (index) {
-              final item = items[index];
-              if (item.opensWorkspace) {
-                showR2WWorkspaceMenu(context, _role);
-                return;
-              }
-              if (index == selected) return;
-              if (_keepsBackHistory(item.route)) {
-                context.push(item.route);
-              } else {
-                context.go(item.route);
-              }
-            },
-            destinations: [
-              for (final item in items)
-                NavigationDestination(
-                  icon: Icon(item.icon),
-                  selectedIcon: Icon(item.selectedIcon),
-                  label: item.label,
+      minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      child: SizedBox(
+        height: 78,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final center = selected == null ? .5 : (selected + .5) / items.length;
+          return TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: center),
+            duration: duration,
+            curve: Curves.easeInOutCubic,
+            builder: (context, position, _) => Stack(
+              fit: StackFit.expand,
+              children: [
+                CustomPaint(painter: _NotchedNavPainter(
+                  center: position, active: selected != null,
+                  surface: surface, outline: outline,
+                )),
+                if (selected != null)
+                  Positioned(
+                    left: position * width - 4,
+                    top: 8,
+                    child: Container(width: 8, height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF03A9F4), shape: BoxShape.circle,
+                      )),
+                  ),
+                Positioned.fill(
+                  top: 25,
+                  bottom: 4,
+                  child: Row(children: [
+                    for (var index = 0; index < items.length; index++)
+                      Expanded(child: Semantics(
+                        button: true, selected: index == selected,
+                        label: items[index].label,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            final item = items[index];
+                            if (item.opensWorkspace) {
+                              showR2WWorkspaceMenu(context, _role);
+                              return;
+                            }
+                            if (index == selected || !canAccessMobileRoute(_role, item.route)) return;
+                            if (_keepsBackHistory(item.route)) {
+                              context.push(item.route);
+                            } else {
+                              context.go(item.route);
+                            }
+                          },
+                          child: ExcludeSemantics(child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              AnimatedScale(
+                                scale: index == selected ? 1.08 : 1,
+                                duration: duration,
+                                child: Icon(index == selected ? items[index].selectedIcon : items[index].icon,
+                                  size: 24,
+                                  color: index == selected ? const Color(0xFF03A9F4) : theme.colorScheme.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 4),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                child: FittedBox(fit: BoxFit.scaleDown, child: AnimatedDefaultTextStyle(
+                                  duration: duration,
+                                  style: TextStyle(fontSize: 11,
+                                    fontWeight: index == selected ? FontWeight.w800 : FontWeight.w500,
+                                    color: index == selected ? const Color(0xFF03A9F4) : theme.colorScheme.onSurfaceVariant),
+                                  child: Text(items[index].label),
+                                )),
+                              ),
+                            ],
+                          )),
+                        ),
+                      )),
+                  ]),
                 ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        }),
       ),
     );
   }
+}
+
+class _NotchedNavPainter extends CustomPainter {
+  const _NotchedNavPainter({required this.center, required this.active, required this.surface, required this.outline});
+  final double center;
+  final bool active;
+  final Color surface, outline;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w < 80 || h < 50) return;
+    final x = (center * w).clamp(23.0, w - 23.0).toDouble();
+    final p = Path()..moveTo(1, 31)..quadraticBezierTo(1, 13, 19, 13);
+    if (active) {
+      final half = (x - 19).clamp(4.0, 25.0).toDouble();
+      final right = (w - 19 - x).clamp(4.0, 25.0).toDouble();
+      p.lineTo(x - half, 13);
+      p.cubicTo(x - half * .5, 13, x - 9, 27, x, 27);
+      p.cubicTo(x + 9, 27, x + right * .5, 13, x + right, 13);
+    }
+    p.lineTo(w - 19, 13);
+    p.quadraticBezierTo(w - 1, 13, w - 1, 31);
+    p.lineTo(w - 1, h - 19);
+    p.quadraticBezierTo(w - 1, h - 1, w - 19, h - 1);
+    p.lineTo(19, h - 1);
+    p.quadraticBezierTo(1, h - 1, 1, h - 19);
+    p.close();
+    canvas.drawPath(p, Paint()..color = surface);
+    canvas.drawPath(p, Paint()..color = outline..style = PaintingStyle.stroke..strokeWidth = 1);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NotchedNavPainter oldDelegate) =>
+    center != oldDelegate.center || active != oldDelegate.active ||
+    surface != oldDelegate.surface || outline != oldDelegate.outline;
 }
 
 bool _workspaceOpen = false;
@@ -414,7 +498,7 @@ List<_NavItem> _itemsFor(AppRole role) {
       _NavItem('/packages', 'Catalog', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
       _NavItem('/esims', 'My SIMs', Icons.sim_card_outlined, Icons.sim_card_rounded),
       _NavItem('/orders', 'Orders', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-      _NavItem('/profile', 'More', Icons.grid_view_outlined, Icons.grid_view_rounded, opensWorkspace: true),
+      _NavItem('/reports', 'Reports', Icons.analytics_outlined, Icons.analytics_rounded),
     ];
   }
   return const [
