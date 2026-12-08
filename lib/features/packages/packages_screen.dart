@@ -597,7 +597,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
         if (RegExp(r'^[A-Z]{2}$').hasMatch(code)) countries.putIfAbsent(code, () => country.name);
       }
     }
-    final flags = countries.keys.where((code) => const {'TR','DE','ES','FR','GB','IT','US','NL','BE','AL','RS','BA','ME','MK','XK','CH','GR'}.contains(code)).take(4).toList();
+    final flags = countries.keys.take(4).toList();
     final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
         Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
     return Material(
@@ -1153,16 +1153,22 @@ class _CatalogFlag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final normalized = code.toLowerCase();
-    final local = const {'eu', 'tr', 'us', 'de', 'es', 'fr', 'gb', 'it'};
-    if (!local.contains(normalized)) {
+    final normalized = code.trim().toUpperCase();
+    final local = const {'EU', 'TR', 'US', 'DE', 'ES', 'FR', 'GB', 'IT'};
+    Widget fallback() {
+      if (normalized == 'EU' || RegExp(r'^[A-Z]{2}$').hasMatch(normalized)) {
+        final emoji = String.fromCharCodes(normalized.codeUnits.map((c) => c + 127397));
+        return SizedBox(width: size, height: size, child: Center(
+          child: Text(emoji, style: TextStyle(fontSize: size * .88, height: 1)),
+        ));
+      }
       return PackageDestinationVisual(code: code, destinationKey: region, size: size);
     }
+    if (!local.contains(normalized)) return fallback();
     return ClipOval(
-      child: Image.asset('assets/images/dashboard/flag_$normalized.png',
+      child: Image.asset('assets/images/dashboard/flag_${normalized.toLowerCase()}.png',
         width: size, height: size, fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => PackageDestinationVisual(
-          code: code, destinationKey: region, size: size),
+        errorBuilder: (_, _, _) => fallback(),
       ),
     );
   }
@@ -1176,6 +1182,15 @@ class _CatalogOperatorLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
+    // Local vector wordmarks; independent of remote image availability.
+    if (name == 'o2' || name == 'lebara') {
+      return SizedBox(height: height, child: Align(
+        alignment: Alignment.centerLeft,
+        child: name == 'o2'
+            ? Text('O₂', style: TextStyle(fontSize: height * .86, color: const Color(0xFF0050A4), fontWeight: FontWeight.w500, height: 1))
+            : Text('Lebara', style: TextStyle(fontSize: height * .66, color: const Color(0xFF009CDE), fontWeight: FontWeight.w800, height: 1)),
+      ));
+    }
     final raster = name.contains('llamaya') || name.contains('lyca')
         ? 'operator_llamaya.webp'
         : name.contains('turkcell') ? 'operator_turkcell.png' : null;
