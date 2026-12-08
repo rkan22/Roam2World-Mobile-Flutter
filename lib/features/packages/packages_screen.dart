@@ -588,6 +588,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final dark = theme.brightness == Brightness.dark;
     final label = _catalogOperatorLabel(plans.first);
     final accent = _operatorAccent(label);
+    final photoCover = _filters.countryCode == 'REG-EU';
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
     final name = label.toLowerCase();
     final countries = <String, String>{};
@@ -632,11 +633,23 @@ class _PackagesScreenState extends State<PackagesScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: 91, child: Stack(fit: StackFit.expand, children: [
+        SizedBox(height: 96, child: Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
             stops: const [0, .72, 1]))),
+          if (photoCover) ...[
+            Positioned.fill(child: Image.asset(
+              'assets/images/products/destination_europe.png',
+              fit: BoxFit.cover, alignment: Alignment.centerRight,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            )),
+            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
+                colors: [Color(0xFFFDFDFD), Color(0xF5FFFFFF), Color(0xBFFFFFFF), Color(0x18FFFFFF)],
+                stops: [0, .38, .68, 1]),
+            ))),
+          ] else ...[
           Positioned(right: -24, bottom: -42, child: Container(
             width: 120, height: 120,
             decoration: BoxDecoration(shape: BoxShape.circle,
@@ -645,6 +658,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
             width: 150, height: 150,
             decoration: BoxDecoration(shape: BoxShape.circle,
               border: Border.all(color: accent.withValues(alpha: .14), width: 1)))),
+          ],
           Padding(padding: const EdgeInsets.all(7), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
@@ -960,7 +974,6 @@ class _OperatorPlanWheel extends StatefulWidget {
 }
 
 class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
-  final FixedExtentScrollController _wheel = FixedExtentScrollController();
   int _selected = 0;
 
   @override
@@ -970,16 +983,16 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
     final newIds = widget.plans.map((p) => '${p.provider}|${p.id}|${p.packageType}').join(',');
     if (oldIds != newIds) {
       _selected = 0;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _wheel.hasClients) _wheel.jumpToItem(0);
-      });
+    } else if (_selected >= widget.plans.length) {
+      _selected = 0;
     }
   }
 
-  @override
-  void dispose() {
-    _wheel.dispose();
-    super.dispose();
+  void _move(int delta) {
+    final next = _selected + delta;
+    if (next >= 0 && next < widget.plans.length) {
+      setState(() => _selected = next);
+    }
   }
 
   Widget _planRow(MobilePackage p, int index) {
@@ -1010,8 +1023,8 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
             onTap: () {
               if (active) {
                 widget.onOpen(p);
-              } else if (_wheel.hasClients) {
-                _wheel.animateToItem(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+              } else {
+                setState(() => _selected = index);
               }
             },
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -1040,26 +1053,43 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (widget.plans.isEmpty) return const SizedBox.shrink();
+    final count = widget.plans.length;
+    final next = _selected + 1 < count ? _selected + 1 : _selected - 1;
     return Column(children: [
-      SizedBox(height: 80, child: ListWheelScrollView.useDelegate(
-        controller: _wheel,
-        physics: const FixedExtentScrollPhysics(),
-        itemExtent: 32,
-        diameterRatio: 2.2,
-        perspective: .003,
-        squeeze: 1,
-        overAndUnderCenterOpacity: .68,
-        onSelectedItemChanged: (index) {
-          if (mounted) setState(() => _selected = index);
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragEnd: (details) {
+          final speed = details.primaryVelocity ?? 0;
+          if (speed.abs() > 45) _move(speed < 0 ? 1 : -1);
         },
-        childDelegate: ListWheelChildBuilderDelegate(
-          childCount: widget.plans.length,
-          builder: (context, index) => _planRow(widget.plans[index], index),
-        ),
-      )),
-      const SizedBox(height: 1),
-      Text('${_selected + 1} / ${widget.plans.length} plans',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+        onHorizontalDragEnd: (details) {
+          final speed = details.primaryVelocity ?? 0;
+          if (speed.abs() > 45) _move(speed < 0 ? 1 : -1);
+        },
+        child: Column(children: [
+          SizedBox(height: 36, child: _planRow(widget.plans[_selected], _selected)),
+          if (count > 1)
+            SizedBox(height: 32, child: _planRow(widget.plans[next], next))
+          else
+            const SizedBox(height: 32),
+        ]),
+      ),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        SizedBox(width: 30, height: 24, child: IconButton(
+          padding: EdgeInsets.zero, tooltip: 'Previous plan',
+          iconSize: 17, onPressed: _selected > 0 ? () => _move(-1) : null,
+          icon: const Icon(Icons.chevron_left_rounded),
+        )),
+        Flexible(child: Text('${_selected + 1} / $count plans',
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant))),
+        SizedBox(width: 30, height: 24, child: IconButton(
+          padding: EdgeInsets.zero, tooltip: 'Next plan',
+          iconSize: 17, onPressed: _selected + 1 < count ? () => _move(1) : null,
+          icon: const Icon(Icons.chevron_right_rounded),
+        )),
+      ]),
     ]);
   }
 }
