@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../orders/orders_repository.dart';
+import '../../shared/formatters/order_package_name_formatter.dart';
 import '../../design_system/components/b2b_workspace_layout.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/routing/app_role.dart';
@@ -11,7 +14,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/currency/currency_controller.dart';
 import '../../core/theme/app_colors.dart';
-import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/package_destination_visual.dart';
 import '../../shared/widgets/content_state.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
@@ -82,6 +84,43 @@ class _PackagesScreenState extends State<PackagesScreen> {
   }
 
   String _sort = 'popular';
+  Map<String, int> _recentSales = {};
+  bool _salesReady = false;
+  bool _salesLoading = false;
+
+  String _salesKey(MobilePackage p) => '${p.provider.toLowerCase()}|${p.id}|${p.packageType}';
+
+  Future<void> _loadRecentSales() async {
+    if (_salesLoading || _salesReady) return;
+    _salesLoading = true;
+    try {
+      final history = await OrdersRepository().fetchOrders(limit: 100);
+      final counts = <String, int>{};
+      final seen = <String>{};
+      final cutoff = DateTime.now().subtract(const Duration(days: 30));
+      for (final order in history.orders) {
+        if (order.status.toLowerCase() != 'completed' || order.createdAt == null ||
+            order.createdAt!.isBefore(cutoff) || order.provider.isEmpty) continue;
+        final identity = '${order.provider}|${order.id}|${order.orderNumber}';
+        if (order.id <= 0 || !seen.add(identity)) continue;
+        final candidates = _packages.where((p) =>
+          p.provider.toLowerCase() == order.provider.toLowerCase() &&
+          (p.packageType == 'simcard') == order.isPhysical &&
+          simplifyOrderPackageName(p.name).toLowerCase() == order.packageName.toLowerCase()).toList();
+        if (candidates.length != 1) continue;
+        final key = _salesKey(candidates.single);
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      if (mounted) setState(() {
+        _recentSales = counts;
+        _salesReady = true;
+      });
+    } catch (_) {
+      // Never label an unverified catalog ranking as actual sales.
+    } finally {
+      _salesLoading = false;
+    }
+  }
   String _planKind = '';
 
   static bool _isDaily(MobilePackage p) => p.worldmoveDailyDays != null ||
@@ -204,6 +243,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
         })
         .toList();
     if (_sort == 'popular') {
+      if (_recentSales.isNotEmpty) {
+        result.sort((a, b) {
+          final sales = (_recentSales[_salesKey(b)] ?? 0).compareTo(_recentSales[_salesKey(a)] ?? 0);
+          return sales != 0 ? sales : (b.isFeatured ? 1 : 0).compareTo(a.isFeatured ? 1 : 0);
+        });
+        return result;
+      }
       final featured = result.where((p) => p.isFeatured).toList();
       return [...featured, ...result.where((p) => !p.isFeatured)];
     }
@@ -341,15 +387,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
       _filters = selected;
       _planKind = '';
     });
+    if (_filters.countryCode.isNotEmpty) unawaited(_loadRecentSales());
   }
 
   @override
   Widget build(BuildContext context) {
     final visible = _visiblePackages;
     final regionPlans = _matchingPackages(ignoreRegionalOperator: true);
-    final regionOperators = regionPlans.map(_catalogOperatorKey).toSet();
-    final showOperators = _filters.countryCode.isNotEmpty &&
-        _regionalOperator.isEmpty && regionOperators.length != 1;
+    if (_filters.countryCode.isNotEmpty) return _regionScreen(visible, regionPlans);
     return Scaffold(
       bottomNavigationBar: const R2WBottomNav(selectedIndex: 1),
       body: SafeArea(
@@ -384,76 +429,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
               const SizedBox(height: 12),
               _typeSelector(),
               const SizedBox(height: 16),
-              if (_filters.countryCode.isEmpty) ...[
-                _destinations(),
-                const SizedBox(height: 14),
-              ] else ...[
-                Row(children: [
-                  TextButton.icon(
-                    onPressed: () => _regionalOperator.isNotEmpty
-                        ? _selectRegionalOperator('') : _selectDestination(''),
-                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                    label: Text(_regionalOperator.isNotEmpty ? 'Back to operators' : 'Back to destinations'),
-                  ),
-                  Expanded(child: Text(_selectedCountryLabel,
-                    textAlign: TextAlign.end, maxLines: 2,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-                ]),
-                const SizedBox(height: 8),
-              ],
-              if (showOperators) ...[
-                _regionalOperators(regionPlans),
-              ] else if (_filters.countryCode.isNotEmpty) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Packages',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  DropdownButton<String>(
-                    value: _sort,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 'popular', child: Text('Sort: Popular')),
-                      DropdownMenuItem(value: 'data', child: Text('Most data')),
-                      DropdownMenuItem(value: 'duration', child: Text('Longest validity')),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _sort = value);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              AnimatedSwitcher(
-                duration: B2BMotion.standard,
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) {
-                  final offset = Tween<Offset>(
-                    begin: const Offset(0, .025),
-                    end: Offset.zero,
-                  ).animate(animation);
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(position: offset, child: child),
-                  );
-                },
-                child: KeyedSubtree(
-                  key: ValueKey(
-                    '${_loading}_${_filters.operatorKey}_'
-                    '${_filters.packageType}_${_filters.countryCode}_'
-                    '${_filters.validityRange}_${_filters.dataRange}_'
-                    '${_searchController.text}_${visible.length}_${_planKind}_$_sort',
-                  ),
-                  child: _buildCatalogContent(visible),
-                ),
-              ),
-              ] else if (_loading)
+              _destinations(),
+              if (_loading)
                 const ContentLoadingState(label: 'Loading destinations...')
               else if (_error != null && _packages.isEmpty)
                 ContentErrorState(message: _error!, onRetry: () => _load(forceRefresh: true)),
@@ -465,48 +442,177 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
-  Widget _buildCatalogContent(List<MobilePackage> visible) {
-    if (_loading) {
-      return const ContentLoadingState(label: 'Loading packages...');
+  Widget _regionScreen(List<MobilePackage> visible, List<MobilePackage> regionPlans) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final surface = dark ? const Color(0xFF0C1422) : Colors.white;
+    final region = _destinationsList.where((r) => r.$1 == _filters.countryCode).firstOrNull;
+    final image = region?.$4 ?? 'global';
+    final label = _selectedCountryLabel;
+    final fx = CurrencyController.instance;
+    final prices = <double>[];
+    for (final p in regionPlans) {
+      if (!p.isPriceAvailable) continue;
+      final price = fx.conversionOrNull(p.price, fromCurrency: p.currency);
+      if (price != null && price.isFinite && price > 0) prices.add(price);
     }
-    if (_error != null && _packages.isEmpty) {
-      return ContentErrorState(
-        message: _error!,
-        onRetry: () => _load(forceRefresh: true),
-      );
+    prices.sort();
+    final groups = <String, MobilePackage>{};
+    for (final p in regionPlans) {
+      groups.putIfAbsent(_catalogOperatorKey(p), () => p);
     }
-    if (visible.isEmpty) {
-      return ContentEmptyState(
-        icon: Icons.inventory_2_outlined,
-        title: 'No packages found',
-        message: 'Try changing or clearing the catalog filters.',
-        actionLabel: 'Clear filters',
-        onAction: _clearFilters,
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(12) > 16
-            ? 1 : constraints.maxWidth >= 1050 ? 4 : constraints.maxWidth >= 700 ? 3 : 2;
-        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final package in visible)
-              SizedBox(
-                width: width,
-                child: _OperatorPlanCard(
-                  key: ValueKey('${package.provider}-${package.id}-${package.packageType}'),
-                  package: package,
-                  operator: _catalogOperatorLabel(package),
-                  onTap: () => context.push('/packages/detail', extra: package),
-                ),
-              ),
-          ],
-        );
-      },
+    final ranked = _sort == 'popular' && visible.any((p) => (_recentSales[_salesKey(p)] ?? 0) > 0);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: surface,
+        bottomNavigationBar: const R2WBottomNav(selectedIndex: 1),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            await _load(forceRefresh: true);
+            _salesReady = false;
+            await _loadRecentSales();
+          },
+          child: ListView(
+            controller: _catalogScroll,
+            padding: EdgeInsets.zero,
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(height: 275 + MediaQuery.paddingOf(context).top,
+                child: Stack(fit: StackFit.expand, children: [
+                  const ColoredBox(color: Color(0xFF123550)),
+                  Image.asset('assets/images/products/destination_$image.png',
+                    fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    colors: [Color(0x55000000), Colors.transparent, Color(0xE6000814)],
+                    stops: [0, .35, 1]))),
+                  Positioned(top: MediaQuery.paddingOf(context).top + 8, left: 16,
+                    child: Material(color: Colors.white, shape: const CircleBorder(),
+                      child: IconButton(tooltip: 'Back to destinations',
+                        color: const Color(0xFF101828), icon: const Icon(Icons.arrow_back_rounded),
+                        onPressed: () => _selectDestination('')))),
+                  Positioned(left: 20, right: 20, bottom: 30,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(label, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 5),
+                      Text('SIM & eSIM plans · ${groups.length} operators · ${regionPlans.length} plans',
+                        style: const TextStyle(color: Colors.white, fontSize: 14)),
+                      if (prices.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7),
+                        child: Text('From ${fx.format(prices.first, fromCurrency: fx.selectedCurrency)}',
+                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800))),
+                    ])),
+                  Positioned(left: 0, right: 0, bottom: -1, child: Container(height: 19,
+                    decoration: BoxDecoration(color: surface,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24))))),
+                ])),
+              Padding(padding: WorkspaceLayout.pagePadding(context, top: 4, bottom: 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  CatalogFilterToolbar(searchController: _searchController,
+                    selection: _filters.copyWith(countryCode: '', operatorKey: '', packageType: ''),
+                    operatorLabel: _selectedOperatorLabel, countryLabel: label,
+                    onSearchChanged: _onSearchChanged, onFiltersPressed: _showCatalogFilters,
+                    onClearAll: () {
+                      _searchController.clear();
+                      setState(() {
+                        _filters = CatalogFilterSelection(countryCode: _filters.countryCode);
+                        _regionalOperator = '';
+                        _planKind = '';
+                      });
+                    }),
+                  const SizedBox(height: 10),
+                  _typeSelector(),
+                  const SizedBox(height: 16),
+                  Text('Popular Operators', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 12),
+                  SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+                    _operatorCircle('', 'All', selected: _regionalOperator.isEmpty),
+                    for (final group in groups.entries)
+                      _operatorCircle(group.key, _catalogOperatorLabel(group.value),
+                        selected: _regionalOperator == group.key),
+                  ])),
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    Expanded(child: Text(ranked ? 'Popular Plans' : 'Plans',
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
+                    DropdownButton<String>(value: _sort, underline: const SizedBox.shrink(),
+                      items: [
+                        DropdownMenuItem(value: 'popular', child: Text(ranked ? 'Recent sales' : 'Recommended')),
+                        const DropdownMenuItem(value: 'data', child: Text('Most data')),
+                        const DropdownMenuItem(value: 'duration', child: Text('Longest validity')),
+                      ], onChanged: (value) { if (value != null) setState(() => _sort = value); }),
+                  ]),
+                  if (ranked) Text('Matched completed orders in your recent 30-day history',
+                    style: theme.textTheme.bodySmall),
+                  if (_catalogIncomplete || _showingStaleData)
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: _StaleDataBanner()),
+                  const SizedBox(height: 8),
+                  if (_loading) const ContentLoadingState(label: 'Loading plans...')
+                  else if (visible.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No matching plans'))
+                  else for (final p in visible) Padding(padding: const EdgeInsets.only(bottom: 8),
+                    child: _regionalPlanRow(p)),
+                ])),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _operatorCircle(String key, String label, {required bool selected}) {
+    final theme = Theme.of(context);
+    return Padding(padding: const EdgeInsets.only(right: 10),
+      child: Semantics(button: true, selected: selected, label: label,
+        child: InkWell(borderRadius: BorderRadius.circular(32),
+          onTap: () => _selectRegionalOperator(key),
+          child: SizedBox(width: 74, child: Column(children: [
+            Container(width: 64, height: 64, padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(shape: BoxShape.circle,
+                color: theme.brightness == Brightness.dark ? const Color(0xFF030A15) : Colors.white,
+                border: Border.all(color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
+                  width: selected ? 2 : 1)),
+              child: Center(child: key.isEmpty ? const Icon(Icons.apps_rounded) :
+                _CatalogOperatorLogo(operator: label, height: 36))),
+            const SizedBox(height: 5),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall),
+          ])),
+        )));
+  }
+
+  Widget _regionalPlanRow(MobilePackage p) {
+    final theme = Theme.of(context);
+    final price = p.isPriceAvailable ? CurrencyController.instance.format(p.price, fromCurrency: p.currency) : 'Contact Admin';
+    final operator = _catalogOperatorLabel(p);
+    final daily = _isDaily(p);
+    final data = p.dataLabel;
+    return Material(
+      color: theme.brightness == Brightness.dark ? const Color(0xFF030A15) : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.colorScheme.outlineVariant)),
+      child: InkWell(borderRadius: BorderRadius.circular(16),
+        onTap: () => context.push('/packages/detail', extra: p),
+        child: Padding(padding: const EdgeInsets.all(11), child: Row(children: [
+          Container(width: 62, height: 62, padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: theme.colorScheme.outlineVariant)),
+            child: Center(child: _CatalogOperatorLogo(operator: operator, height: 36))),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$_selectedCountryLabel · $data${daily ? ' / Day' : ''}',
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('${p.validityLabel} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
+              style: theme.textTheme.bodySmall),
+            if (_sort == 'popular' && (_recentSales[_salesKey(p)] ?? 0) > 0)
+              Text('${_recentSales[_salesKey(p)]} matched recent sales', style: theme.textTheme.labelSmall),
+          ])),
+          const SizedBox(width: 5),
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 90), child: Text(price, maxLines: 2,
+            overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary, fontWeight: FontWeight.w900))),
+          Icon(Icons.chevron_right_rounded, color: theme.colorScheme.primary, size: 20),
+        ])),
+      ),
     );
   }
 
@@ -618,6 +724,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
       _filters = _filters.copyWith(countryCode: code, operatorKey: '');
     });
     if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
+    if (code.isNotEmpty) unawaited(_loadRecentSales());
   }
 
   Widget _destinations() {
@@ -699,76 +806,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
     if (p.operatorKey == 'caucasus') return 'Pluscell Caucasus';
     return _operators.where((item) => item.$2 == p.operatorKey)
         .firstOrNull?.$1 ?? _publicOperator(p);
-  }
-
-  Widget _regionalOperators(List<MobilePackage> plans) {
-    if (_loading) return const ContentLoadingState(label: 'Loading operators...');
-    if (_error != null && _packages.isEmpty) {
-      return ContentErrorState(message: _error!, onRetry: () => _load(forceRefresh: true));
-    }
-    if (plans.isEmpty) {
-      return ContentEmptyState(icon: Icons.cell_tower_rounded,
-        title: 'No operators found', message: 'Try changing the catalog filters.',
-        actionLabel: 'Clear filters', onAction: _clearFilters);
-    }
-    final groups = <String, List<MobilePackage>>{};
-    for (final p in plans) {
-      groups.putIfAbsent(_catalogOperatorKey(p), () => []).add(p);
-    }
-    final theme = Theme.of(context);
-    final fx = CurrencyController.instance;
-    final dark = theme.brightness == Brightness.dark;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Select operator', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-      const SizedBox(height: 12),
-      LayoutBuilder(builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 850 ? 4 : constraints.maxWidth >= 290 ? 2 : 1;
-        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
-        return Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final entry in groups.entries)
-            SizedBox(width: width, child: Builder(builder: (context) {
-              final label = _catalogOperatorLabel(entry.value.first);
-              final prices = <double>[];
-              for (final p in entry.value) {
-                if (!p.isPriceAvailable) continue;
-                final value = fx.conversionOrNull(p.price, fromCurrency: p.currency);
-                if (value != null && value.isFinite && value > 0) prices.add(value);
-              }
-              prices.sort();
-              final price = prices.isEmpty ? 'Price on request' :
-                'From ${fx.format(prices.first, fromCurrency: fx.selectedCurrency)}';
-              return Material(
-                color: dark ? const Color(0xFF030A15) : Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant)),
-                child: InkWell(borderRadius: BorderRadius.circular(18),
-                  onTap: () => _selectRegionalOperator(entry.key),
-                  child: Padding(padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(height: 62, width: double.infinity, child: Center(
-                        child: _CatalogOperatorLogo(operator: label, height: 44))),
-                      const SizedBox(height: 8),
-                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 5),
-                      Text('${entry.value.length} plans', style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 8),
-                      Text(price, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        Expanded(child: Text('See plans', style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
-                        Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.primary),
-                      ]),
-                    ]),
-                  ),
-                ),
-              );
-            })),
-        ]);
-      }),
-    ]);
   }
 
   String _regionalOperator = '';
@@ -860,108 +897,6 @@ class _StaleDataBanner extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _OperatorPlanCard extends StatelessWidget {
-  const _OperatorPlanCard({super.key, required this.package,
-      required this.operator, required this.onTap});
-  final MobilePackage package;
-  final String operator;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final physical = package.packageType == 'simcard';
-    final region = package.destinationKey.toLowerCase();
-    final code = region == 'europe' ? 'EU' : region == 'turkey' ? 'TR' :
-        region == 'global' || package.supportedCountries.length > 1 ? '' : package.countryCode;
-    final price = package.isPriceAvailable
-        ? CurrencyController.instance.format(package.price, fromCurrency: package.currency)
-        : 'Contact Admin';
-    final data = package.dataLabel.replaceAllMapped(
-        RegExp(r'(GB|MB)\s+\1\b', caseSensitive: false), (m) => m[1]!)
-        .replaceAllMapped(RegExp(r'(\d)(GB|MB)\b', caseSensitive: false),
-          (m) => '${m[1]} ${m[2]}');
-    final daily = _PackagesScreenState._isDaily(package);
-    final premium = package.id.toUpperCase().contains('10MAX');
-    final sku = package.id.toUpperCase();
-    final americaPlus = package.operatorKey == 'movistar' &&
-        sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-');
-    final title = americaPlus ? 'USA – America Plus' :
-        premium ? '${package.destination} Premium (Daily)' : package.destination;
-    final dark = theme.brightness == Brightness.dark;
-    final operatorLabel = package.provider.toLowerCase() == 'worldmove' &&
-        physical && package.id.toUpperCase().startsWith('WM-TR-') ? 'Turkcell' : operator;
-    return Material(
-      color: dark ? const Color(0xFF030A15) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      elevation: dark ? 0 : 1,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              _CatalogFlag(code: americaPlus ? 'US' : code, region: americaPlus ? 'usa' : region, size: 36),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-            ]),
-            const SizedBox(height: 9),
-            Text(premium ? '1 GB / Day · 10 Mbps' : daily ? '$data / Day' : data,
-              maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            Text(package.validityLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: _CatalogOperatorLogo(operator: operatorLabel))),
-              const SizedBox(width: 4),
-              _tag(context, physical ? 'SIM' : 'eSIM'),
-            ]),
-            if (daily) ...[
-              const SizedBox(height: 4),
-              Text(premium ? 'Daily Unlimited' : 'Daily plan', maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary)),
-            ],
-            const SizedBox(height: 7),
-            Text(price, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-            const SizedBox(height: 9),
-            Row(children: [
-              Expanded(child: Text(package.canPurchase ? 'Order' : 'Details',
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700))),
-              Icon(Icons.chevron_right_rounded, size: 18, color: scheme.primary),
-            ]),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _tag(BuildContext context, String text, {IconData? icon}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: .10),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 13, color: scheme.primary), const SizedBox(width: 3)],
-        Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: scheme.primary)),
-      ]),
-    );
-  }
 }
 
 class _SquareIconButton extends StatelessWidget {
