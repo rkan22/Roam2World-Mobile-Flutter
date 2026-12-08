@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/routing/app_role.dart';
 import '../../core/routing/role_access.dart';
@@ -93,120 +94,146 @@ class _R2WBottomNavState extends State<R2WBottomNav> {
   }
 }
 
+bool _workspaceOpen = false;
+
 Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
-  // Never trust a dashboard-supplied role for workspace visibility.
+  if (_workspaceOpen) return;
+  _workspaceOpen = true;
   try {
-    final session = await AuthRepository().readStoredProfile();
-    role = AuthState.instance.isAuthenticated
-        ? parseAppRole(session?.role) : AppRole.unknown;
+    final repository = AuthRepository();
+    final session = await repository.readStoredProfile();
+    if (!context.mounted || !AuthState.instance.isAuthenticated) return;
+    role = parseAppRole(session?.role);
+    final currentPath = GoRouterState.of(context).uri.path;
+    final items = <_WorkspaceItem>[
+      const _WorkspaceItem('Dashboard', '/dashboard', Icons.home_outlined, ''),
+      ..._itemsFor(role).where((item) => !item.opensWorkspace && item.route != '/dashboard').map(
+        (item) => _WorkspaceItem(item.label, item.route, item.icon, '')),
+      ..._workspaceItemsFor(role),
+    ];
+    final seen = <String>{};
+    final visible = items.where((item) => canAccessMobileRoute(role, item.route) && seen.add(item.route)).toList();
+    final destination = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close workspace menu',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (dialogContext, _, _) => Align(
+        alignment: Alignment.centerLeft,
+        child: _WorkspaceSidebar(role: role, name: session?.displayName ?? '', items: visible, currentPath: currentPath),
+      ),
+      transitionBuilder: (_, animation, _, child) => SlideTransition(
+        position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero)
+          .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+        child: child,
+      ),
+    );
+    if (!context.mounted || !AuthState.instance.isAuthenticated || destination == null) return;
+    final latest = await repository.readStoredProfile();
+    if (!context.mounted || !AuthState.instance.isAuthenticated) return;
+    final latestRole = parseAppRole(latest?.role);
+    if (latest?.userId != session?.userId || latestRole != role) return;
+    if (destination == 'logout') {
+      await _confirmAndLogout(context);
+    } else if (destination != currentPath && canAccessMobileRoute(latestRole, destination)) {
+      context.push(destination);
+    }
   } catch (_) {
-    role = AppRole.unknown;
+    // No privileged menu or navigation when the session cannot be verified.
+  } finally {
+    _workspaceOpen = false;
   }
-  if (!context.mounted || !AuthState.instance.isAuthenticated) return;
-  final items = _workspaceItemsFor(role)
-      .where((item) => canAccessMobileRoute(role, item.route))
-      .toList(growable: false);
-  await showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheetContext) {
-      final theme = Theme.of(sheetContext);
-      return SafeArea(
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: .78,
-          minChildSize: .45,
-          maxChildSize: .94,
-          builder: (_, controller) => ListView(
-            controller: controller,
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
-            children: [
-              Text(
-                role == AppRole.dealer
-                    ? 'Dealer Workspace'
-                    : role == AppRole.reseller
-                    ? 'Reseller Workspace'
-                    : role == AppRole.admin
-                    ? 'Admin Workspace'
-                    : 'Workspace',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Web panel navigation is available here so mobile does not hide partner features.',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              for (final group in _groupWorkspaceItems(items)) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-                  child: Text(
-                    group.$1.toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-                for (final item in group.$2)
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: theme.colorScheme.primaryContainer,
-                      child: Icon(
-                        item.icon,
-                        color: theme.colorScheme.primary,
-                        size: 20,
+}
+
+class _WorkspaceSidebar extends StatelessWidget {
+  const _WorkspaceSidebar({required this.role, required this.name, required this.items, required this.currentPath});
+  final AppRole role;
+  final String name, currentPath;
+  final List<_WorkspaceItem> items;
+
+  String? _asset(String route) => switch (route) {
+    '/orders' => 'orders',
+    '/reports' => 'usage',
+    '/wallet' || '/finance' => 'revenue',
+    '/esims' => 'active_sims',
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final groups = _groupWorkspaceItems(items);
+    return SizedBox(
+      width: MediaQuery.sizeOf(context).width * .86 > 340 ? 340 : MediaQuery.sizeOf(context).width * .86,
+      height: double.infinity,
+      child: Material(
+        color: dark ? const Color(0xFF050D19) : theme.colorScheme.surface,
+        elevation: 16,
+        child: SafeArea(child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 8, 12), child: Row(children: [
+            Expanded(child: SvgPicture.asset(
+              dark ? 'assets/branding/logo-dark-outlined.svg' : 'assets/branding/logo-light-outlined.svg',
+              height: 34, alignment: Alignment.centerLeft)),
+            IconButton(tooltip: 'Close menu', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
+          ])),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: dark ? const Color(0xFF102C49) : theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              const Icon(Icons.account_circle_outlined, size: 34),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name.trim().isEmpty ? role.label : name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text('${role.label} Workspace', style: theme.textTheme.bodySmall),
+              ])),
+            ]))),
+          const Divider(height: 1),
+          Expanded(child: GestureDetector(
+            onHorizontalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0) < -250) Navigator.of(context).pop();
+            },
+            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), children: [
+              for (final group in groups)
+                ExpansionTile(
+                  key: PageStorageKey('workspace-${group.$1}'),
+                  initiallyExpanded: group.$2.any((item) => item.route == currentPath) || group.$1 == 'Overview',
+                  maintainState: true,
+                  shape: const Border(), collapsedShape: const Border(),
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+                  title: Text(group.$1, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  children: [
+                    for (final item in group.$2)
+                      ListTile(
+                        dense: true,
+                        minTileHeight: 46,
+                        contentPadding: const EdgeInsets.only(left: 16, right: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        selected: item.route == currentPath,
+                        selectedColor: const Color(0xFF03A9F4),
+                        selectedTileColor: const Color(0xFF03A9F4).withValues(alpha: .12),
+                        leading: _asset(item.route) == null
+                          ? Icon(item.icon, size: 23)
+                          : Image.asset('assets/images/dashboard/${_asset(item.route)}.png', width: 26, height: 26,
+                              errorBuilder: (_, _, _) => Icon(item.icon, size: 23)),
+                        title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        onTap: () => Navigator.of(context).pop(item.route),
                       ),
-                    ),
-                    title: Text(
-                      item.label,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: item.description.isEmpty
-                        ? null
-                        : Text(item.description),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      context.push(item.route);
-                    },
-                  ),
-              ],
-              if (role == AppRole.admin) ...[
-                const SizedBox(height: 12),
-                const Divider(),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: theme.colorScheme.errorContainer,
-                    child: Icon(
-                      Icons.logout_rounded,
-                      color: theme.colorScheme.error,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    'Log out',
-                    style: TextStyle(
-                      color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  subtitle: const Text('End the admin session on this device'),
-                  onTap: () async {
-                    Navigator.of(sheetContext).pop();
-                    await _confirmAndLogout(context);
-                  },
+                  ],
                 ),
-              ],
-            ],
-          ),
-        ),
-      );
-    },
-  );
+            ]),
+          )),
+          const Divider(height: 1),
+          ListTile(leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
+            title: Text('Log out', style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).pop('logout')),
+        ])),
+      ),
+    );
+  }
 }
 
 Future<void> _confirmAndLogout(BuildContext context) async {
@@ -215,7 +242,7 @@ Future<void> _confirmAndLogout(BuildContext context) async {
     builder: (dialogContext) => AlertDialog(
       title: const Text('Log out?'),
       content: const Text(
-        'Your secure admin session will be removed from this device.',
+        'Your secure session will be removed from this device.',
       ),
       actions: [
         TextButton(
@@ -674,7 +701,7 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Credit Management' ||
       'Profitability' => 'Finance',
       'SIM Converter' || 'SIM Management' || 'Physical SIM Stock' || 'Bulk Top-up' => 'Physical SIM',
-      'My SIMs & eSIMs' || 'My SIMs Inventory' => 'My SIMs & eSIMs',
+      'My SIMs' || 'eSIMs' || 'Activation Queue' || 'My SIMs & eSIMs' || 'My SIMs Inventory' => 'My SIMs & eSIMs',
       'Orders' || 'Reports' => 'Sales',
       'Operations' ||
       'Provider Ops' ||
