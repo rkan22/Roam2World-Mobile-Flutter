@@ -174,17 +174,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
             return false;
           }
           if (_filters.countryCode.isNotEmpty &&
-              !(_filters.countryCode == 'EU' && item.destinationKey == 'europe') &&
-              !(_filters.countryCode == 'TR' && item.destinationKey == 'turkey') &&
-              item.countryCode.toUpperCase() !=
-                  _filters.countryCode.toUpperCase() &&
-              !item.supportedCountries.any(
-                (country) =>
-                    country.code.toUpperCase() ==
-                    _filters.countryCode.toUpperCase(),
-              )) {
-            return false;
-          }
+              !_matchesDestination(item, _filters.countryCode)) return false;
           if (!matchesValidityRange(
             item.validityDays,
             _filters.validityRange,
@@ -237,8 +227,51 @@ class _PackagesScreenState extends State<PackagesScreen> {
     });
   }
 
+  static const _destinationsList = [
+    ('REG-EU', 'Europe', 'EU', 'europe'),
+    ('REG-BALKANS', 'Europe & Balkans', 'EU', 'balkans'),
+    ('REG-WORLD', 'World', '', 'global'),
+    ('REG-TR', 'Türkiye', 'TR', 'turkey'),
+    ('REG-CAUCASUS', 'Caucasus', '', 'caucasus'),
+    ('REG-ASIA', 'Asia', '', 'asia'),
+    ('REG-US', 'USA', 'US', 'usa'),
+  ];
+
+  static bool _matchesDestination(MobilePackage p, String code) {
+    final key = p.destinationKey.toLowerCase().trim();
+    final label = '${p.destination} ${p.name} ${p.displayProvider}'.toLowerCase();
+    final country = p.countryCode.toUpperCase();
+    final global = key == 'global' || key == 'world' ||
+      p.operatorKey == 'orange-world' || RegExp(r'\b(global|worldwide|world)\b').hasMatch(label);
+    final balkans = key.contains('balkan') || label.contains('balkan');
+    final caucasus = key.contains('caucas') || p.operatorKey == 'caucasus' || label.contains('caucas');
+    final asia = key.contains('asia') || RegExp(r'\basia\b').hasMatch(label);
+    switch (code) {
+      case 'REG-EU':
+        return !global && !balkans && !caucasus && !asia &&
+          (key == 'europe' || country == 'EU' || RegExp(r'\beurope\b').hasMatch(label));
+      case 'REG-BALKANS': return !global && balkans;
+      case 'REG-WORLD': return global;
+      case 'REG-TR':
+        return !global && !balkans && !caucasus && !asia &&
+          (key == 'turkey' || (country == 'TR' && p.supportedCountries.length <= 1));
+      case 'REG-CAUCASUS': return !global && caucasus;
+      case 'REG-ASIA': return !global && !caucasus && asia;
+      case 'REG-US':
+        return !global && (key == 'usa' || key == 'united-states' ||
+          (country == 'US' && p.supportedCountries.length <= 1));
+      default:
+        return (code == 'EU' && key == 'europe') ||
+          (code == 'TR' && key == 'turkey') ||
+          country == code.toUpperCase() ||
+          p.supportedCountries.any((country) => country.code.toUpperCase() == code.toUpperCase());
+    }
+  }
+
   List<PackageCountry> get _countryOptions {
-    final countries = <String, PackageCountry>{};
+    final countries = <String, PackageCountry>{
+      for (final region in _destinationsList) region.$1: PackageCountry(name: region.$2, code: region.$1),
+    };
 
     for (final package in _packages) {
       final code = package.destinationKey == 'europe' ? 'EU' :
@@ -576,16 +609,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
   Widget _destinations() {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final available = _countryOptions.map((c) => c.code).toSet();
-    final destinations = const [('EU', 'Europe'), ('TR', 'Türkiye'),
-      ('ES', 'Spain'), ('GB', 'United Kingdom'), ('US', 'United States'),
-      ('DE', 'Germany'), ('CA', 'Canada')]
-        .where((item) => available.contains(item.$1)).toList();
-    if (destinations.isEmpty) return const SizedBox.shrink();
+    const destinations = _destinationsList;
     final fx = CurrencyController.instance;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: Text('Popular Destinations',
+        Expanded(child: Text('Destinations',
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
         TextButton(onPressed: _showCatalogFilters, child: const Text('View all')),
       ]),
@@ -597,10 +625,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
             SizedBox(width: width, child: Builder(builder: (context) {
               final plans = _packages.where((p) =>
                 (_filters.packageType.isEmpty || p.packageType == _filters.packageType) &&
-                (p.countryCode.toUpperCase() == item.$1 ||
-                  (item.$1 == 'EU' && p.destinationKey == 'europe') ||
-                  (item.$1 == 'TR' && p.destinationKey == 'turkey') ||
-                  p.supportedCountries.any((country) => country.code.toUpperCase() == item.$1))).toList();
+                _matchesDestination(p, item.$1)).toList();
               final prices = <double>[];
               for (final p in plans) {
                 if (!p.canPurchase || !p.isPriceAvailable) continue;
@@ -622,7 +647,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   child: Padding(padding: const EdgeInsets.all(12), child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        _CatalogFlag(code: item.$1, region: '', size: 36),
+                        _CatalogFlag(code: item.$3, region: item.$4, size: 36),
                         const SizedBox(width: 8),
                         Expanded(child: Text(item.$2, maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
