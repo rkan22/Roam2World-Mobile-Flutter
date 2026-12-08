@@ -320,8 +320,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
         if (operator == 'orange-spain') return !global;
         if (provider == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return true;
         if (provider == 'airhub' && operator == 'vodafone') return true;
+        if (const {'masorange', 'ctexcel', 'o2', 'lebara'}.contains(operator)) {
+          return !global && !turkey && !caucasus;
+        }
         return !global && !turkey && !caucasus && european &&
-            const {'llamaya', 'vodafone'}.contains(operator);
+            const {'llamaya', 'vodafone', 'masorange', 'ctexcel', 'o2', 'lebara'}.contains(operator);
       case 'REG-WORLD':
         return provider == 'worldmove' && sku.startsWith('WM-E-J1-WLD-O-');
       case 'REG-TR':
@@ -840,6 +843,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
     if (provider == 'worldmove') {
       if (sku.startsWith('WM-E-J1-WLD-O-')) return 'orange-world';
       if (sku.startsWith('WM-E-J1-O-')) return 'worldmove';
+      if (sku.startsWith('WM-E-J1-O2EU-')) return 'o2';
+      if (sku.startsWith('WM-E-J1-LBES-')) return 'lebara';
       if (sku.startsWith('WM-TR-') || sku.startsWith('WM-E-TR-')) return 'catalog-turkcell';
     }
     if (provider == 'tsim' && (key == 'tsim-turkiye' || key == 'turkey' ||
@@ -848,6 +853,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
     if (const {'balcell-lite', 'pluscell-lite'}.contains(key) || text.contains('pluscell lite')) return 'pluscell-lite';
     if (const {'balcell', 'pluscell', 'tsim'}.contains(key)) return 'pluscell';
     if (key == 'llamaya' || text.contains('llamaya') || text.contains('llamya')) return 'llamaya';
+    if (const {'masorange', 'tiekom', 'mas-orange'}.contains(key) || text.contains('masorange')) return 'masorange';
+    if (key == 'ctexcel' || text.contains('ctexcel')) return 'ctexcel';
+    if (key == 'o2' || key.startsWith('o2-') || RegExp(r'\bo2\b').hasMatch(text)) return 'o2';
+    if (key.startsWith('lebara') || text.contains('lebara')) return 'lebara';
     if (key == 'vodafone' || key.startsWith('vodafone-') || text.contains('vodafone')) return 'vodafone';
     return key.isEmpty ? 'catalog-other' : key;
   }
@@ -865,6 +874,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
       'caucasus' => 'Pluscell Caucasus',
       'llamaya' => 'Llamaya',
       'vodafone' => 'Vodafone',
+      'masorange' => 'MasOrange',
+      'ctexcel' => 'CTExcel',
+      'o2' => 'O2',
+      'lebara' => 'Lebara',
       _ => _operators.where((item) => item.$2 == p.operatorKey).firstOrNull?.$1 ?? _publicOperator(p),
     };
   }
