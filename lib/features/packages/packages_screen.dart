@@ -258,8 +258,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
       case 'REG-CAUCASUS': return !global && caucasus;
       case 'REG-ASIA': return !global && !caucasus && asia;
       case 'REG-US':
-        return !global && (key == 'usa' || key == 'united-states' ||
-          (country == 'US' && p.supportedCountries.length <= 1));
+        if (p.operatorKey != 'movistar') return false;
+        final sku = p.id.toUpperCase();
+        return sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-') ||
+          key == 'usa' || key == 'united-states' || country == 'US' ||
+          p.supportedCountries.any((c) => c.code.toUpperCase() == 'US');
       default:
         return (code == 'EU' && key == 'europe') ||
           (code == 'TR' && key == 'turkey') ||
