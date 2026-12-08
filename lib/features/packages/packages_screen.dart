@@ -543,28 +543,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Widget _catalogTitle() {
     final theme = Theme.of(context);
-    return Stack(
-      children: [
-        Positioned(
-          right: 0, top: 0, bottom: 0,
-          child: IgnorePointer(child: Opacity(
-            opacity: theme.brightness == Brightness.dark ? .35 : .45,
-            child: Image.asset('assets/images/dashboard/world_map.png',
-                width: 145, fit: BoxFit.contain),
-          )),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Catalog', style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w900, letterSpacing: -.5)),
-              Text('Browse eSIM & SIM plans', style: theme.textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Catalog', style: theme.textTheme.headlineSmall?.copyWith(
+          fontWeight: FontWeight.w900, letterSpacing: -.5)),
+        Text('Browse eSIM & SIM plans', style: theme.textTheme.bodySmall),
+      ]),
     );
   }
 
@@ -633,9 +618,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 _matchesDestination(p, item.$1)).toList();
               final prices = <double>[];
               for (final p in plans) {
-                if (!p.canPurchase || !p.isPriceAvailable) continue;
+                if (!p.isPriceAvailable) continue;
                 final value = fx.conversionOrNull(p.price, fromCurrency: p.currency);
-                if (value != null && value.isFinite && value >= 0) prices.add(value);
+                if (value != null && value.isFinite && value > 0) prices.add(value);
               }
               prices.sort();
               final operators = plans.map(_publicOperator).toSet();
@@ -651,9 +636,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   onTap: () => _selectDestination(item.$1),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     _DestinationHero(label: item.$2, code: item.$3, region: item.$4),
-                    Padding(padding: const EdgeInsets.fromLTRB(11, 9, 11, 12),
+                    Padding(padding: const EdgeInsets.fromLTRB(11, 8, 11, 9),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(price == null ? 'View prices' : 'From $price',
+                        Text(price == null ? 'Price on request' : 'From $price',
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
                         const SizedBox(height: 5),
@@ -730,7 +715,7 @@ class _DestinationHero extends StatelessWidget {
           errorBuilder: (_, _, _) => const SizedBox.shrink());
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
-      child: AspectRatio(aspectRatio: 1, child: Stack(fit: StackFit.expand, children: [
+      child: AspectRatio(aspectRatio: 1.25, child: Stack(fit: StackFit.expand, children: [
         const ColoredBox(color: Color(0xFF123550)),
         Image.asset('assets/images/products/destination_$region.png',
           fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
@@ -739,7 +724,22 @@ class _DestinationHero extends StatelessWidget {
           colors: [Colors.transparent, Colors.transparent, Color(0xEB000814)],
           stops: [0, .5, 1]))),
         Positioned(left: 10, right: 10, bottom: 10, child: Row(children: [
-          _CatalogFlag(code: code, region: region, size: 28),
+          if (const ['balkans', 'global', 'caucasus', 'asia'].contains(region))
+            Container(
+              width: 28, height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle, color: const Color(0xFF07558C),
+                border: Border.all(color: Colors.white70),
+              ),
+              child: Icon(switch (region) {
+                'balkans' => Icons.terrain_rounded,
+                'caucasus' => Icons.landscape_rounded,
+                'asia' => Icons.temple_buddhist_rounded,
+                _ => Icons.language_rounded,
+              }, color: Colors.white, size: 17),
+            )
+          else
+            _CatalogFlag(code: code, region: region, size: 28),
           const SizedBox(width: 7),
           Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800))),
