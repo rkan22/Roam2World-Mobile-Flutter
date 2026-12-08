@@ -600,25 +600,25 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
     return Material(
       color: dark ? const Color(0xFF030A15) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: scheme.outlineVariant)),
-      child: Padding(padding: const EdgeInsets.all(12),
+      child: Padding(padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            SizedBox(width: 58, height: 45, child: Center(
-              child: _CatalogOperatorLogo(operator: label, height: 42))),
+            SizedBox(width: 76, height: 60, child: Center(
+              child: _CatalogOperatorLogo(operator: label, height: 54))),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+              Text(label, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
               Text('$_selectedCountryLabel · $types', style: theme.textTheme.bodySmall),
             ])),
             Text('${plans.length} plans', style: theme.textTheme.labelMedium?.copyWith(
               color: scheme.primary, fontWeight: FontWeight.w700)),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 320 ? 4 : constraints.maxWidth >= 220 ? 3 : 2;
-            final width = (constraints.maxWidth - (columns - 1) * 6) / columns;
+            final columns = (constraints.maxWidth / 72).floor().clamp(1, 12).toInt();
+            final width = ((constraints.maxWidth - (columns - 1) * 6) / columns).clamp(0.0, 76.0).toDouble();
             return Wrap(spacing: 6, runSpacing: 6, children: [
               for (final p in plans)
                 SizedBox(width: width, height: width,
