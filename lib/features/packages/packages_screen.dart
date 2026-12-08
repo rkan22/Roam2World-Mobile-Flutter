@@ -651,49 +651,15 @@ class _PackagesScreenState extends State<PackagesScreen> {
             ])),
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-          child: _OperatorPlanCarousel(
+          child: _OperatorPlanWheel(
             key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
             plans: plans,
             accent: accent,
-            tileBuilder: (p) => _operatorPlanTile(p, accent),
+            onOpen: (p) => context.push('/packages/detail', extra: p),
+            isDaily: _isDaily,
           )),
 
       ]),
-    );
-  }
-
-  Widget _operatorPlanTile(MobilePackage p, Color accent) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final data = p.dataLabel.replaceAll(RegExp(r'(GB)\s+GB\b', caseSensitive: false), 'GB')
-        .replaceAllMapped(RegExp(r'(\d)GB', caseSensitive: false), (m) => '${m[1]} GB');
-    final unlimited = data.toLowerCase().contains('unlimited');
-    final price = p.isPriceAvailable
-        ? CurrencyController.instance.format(p.price, fromCurrency: p.currency)
-        : 'Quote';
-    return Material(
-      color: dark ? const Color(0xFF111D2C) : Color.alphaBlend(accent.withValues(alpha: .045), Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: accent.withValues(alpha: .20), width: .7)),
-      child: InkWell(borderRadius: BorderRadius.circular(10),
-        onTap: () => context.push('/packages/detail', extra: p),
-        child: Padding(padding: const EdgeInsets.all(3),
-          child: FittedBox(fit: BoxFit.scaleDown, child: Column(
-            mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(unlimited ? '∞' : '$data${_isDaily(p) ? '/day' : ''}',
-                style: theme.textTheme.labelMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 1),
-              Text('${p.validityLabel.replaceAll(RegExp(r'\s*days?', caseSensitive: false), 'd')} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
-                style: theme.textTheme.labelSmall?.copyWith(fontSize: 8)),
-              const SizedBox(height: 2),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                decoration: BoxDecoration(color: dark ? scheme.primary.withValues(alpha: .15) : accent,
-                  borderRadius: BorderRadius.circular(7)),
-                child: Text(price, style: theme.textTheme.labelSmall?.copyWith(
-                  color: dark ? scheme.primary : Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
-            ]))),
-      ),
     );
   }
 
@@ -894,87 +860,122 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
 }
 
-class _OperatorPlanCarousel extends StatefulWidget {
-  const _OperatorPlanCarousel({
-    super.key, required this.plans, required this.accent, required this.tileBuilder,
+class _OperatorPlanWheel extends StatefulWidget {
+  const _OperatorPlanWheel({
+    super.key, required this.plans, required this.accent,
+    required this.onOpen, required this.isDaily,
   });
   final List<MobilePackage> plans;
   final Color accent;
-  final Widget Function(MobilePackage) tileBuilder;
+  final void Function(MobilePackage) onOpen;
+  final bool Function(MobilePackage) isDaily;
 
   @override
-  State<_OperatorPlanCarousel> createState() => _OperatorPlanCarouselState();
+  State<_OperatorPlanWheel> createState() => _OperatorPlanWheelState();
 }
 
-class _OperatorPlanCarouselState extends State<_OperatorPlanCarousel> {
-  final ScrollController _scroll = ScrollController();
+class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
+  final FixedExtentScrollController _wheel = FixedExtentScrollController();
+  int _selected = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-  }
-
-  void _onScroll() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void didUpdateWidget(covariant _OperatorPlanCarousel oldWidget) {
+  void didUpdateWidget(covariant _OperatorPlanWheel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final oldIds = oldWidget.plans.map((p) => '${p.provider}|${p.id}|${p.packageType}').join(',');
     final newIds = widget.plans.map((p) => '${p.provider}|${p.id}|${p.packageType}').join(',');
     if (oldIds != newIds) {
+      _selected = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+        if (mounted && _wheel.hasClients) _wheel.jumpToItem(0);
       });
     }
   }
 
   @override
   void dispose() {
-    _scroll.removeListener(_onScroll);
-    _scroll.dispose();
+    _wheel.dispose();
     super.dispose();
+  }
+
+  Widget _planRow(MobilePackage p, int index) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final active = index == _selected;
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? scheme.primary : widget.accent;
+    final data = p.dataLabel.replaceAll(RegExp(r'(GB)\s+GB\b', caseSensitive: false), 'GB')
+        .replaceAllMapped(RegExp(r'(\d)GB', caseSensitive: false), (m) => '${m[1]} GB');
+    final shortData = data.toLowerCase().contains('unlimited') ? '∞ Unlimited' :
+        '$data${widget.isDaily(p) ? '/day' : ''}';
+    final validity = p.validityLabel.replaceAll(RegExp(r'\s*days?', caseSensitive: false), 'd');
+    final type = p.packageType == 'simcard' ? 'SIM' : 'eSIM';
+    final price = p.isPriceAvailable
+        ? CurrencyController.instance.format(p.price, fromCurrency: p.currency) : 'Quote';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Semantics(
+        button: true, selected: active,
+        label: '$shortData, ${p.validityLabel}, $type, $price',
+        child: Material(
+          color: active ? Color.alphaBlend(accent.withValues(alpha: .10), scheme.surface) : Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9),
+            side: BorderSide(color: active ? accent.withValues(alpha: .8) : Colors.transparent)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: () {
+              if (active) {
+                widget.onOpen(p);
+              } else if (_wheel.hasClients) {
+                _wheel.animateToItem(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+              }
+            },
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Row(children: [
+                Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  size: 12, color: active ? accent : scheme.outline),
+                const SizedBox(width: 4),
+                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(shortData, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w800)),
+                    Text('$validity · $type', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 9)),
+                  ])),
+                const SizedBox(width: 3),
+                Text(price, style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10, fontWeight: FontWeight.w800,
+                  color: active ? scheme.onSurface : scheme.onSurfaceVariant)),
+              ])),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const tile = 48.0;
-    const gap = 4.0;
-    return LayoutBuilder(builder: (context, constraints) {
-      final total = widget.plans.length * (tile + gap) - gap;
-      final overflow = total > constraints.maxWidth;
-      final viewport = constraints.maxWidth;
-      final maxExtent = (total - viewport).clamp(0.0, double.infinity).toDouble();
-      final offset = _scroll.hasClients ? _scroll.offset.clamp(0.0, maxExtent).toDouble() : 0.0;
-      return Column(children: [
-        SizedBox(height: tile, child: ListView.separated(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          primary: false,
-          padding: EdgeInsets.zero,
-          itemCount: widget.plans.length,
-          separatorBuilder: (_, _) => const SizedBox(width: gap),
-          itemBuilder: (_, i) => SizedBox(width: tile, child: widget.tileBuilder(widget.plans[i])),
-        )),
-        const SizedBox(height: 6),
-        SizedBox(height: 5, child: overflow ? Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < 5; i++)
-              Container(width: 5, height: 5, margin: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(shape: BoxShape.circle,
-                  color: i == (maxExtent <= 0 ? 0 : (offset / maxExtent * 4).round())
-                    ? widget.accent : scheme.outlineVariant)),
-          ],
-        ) : const SizedBox.shrink()),
-        const SizedBox(height: 5),
-        Text('${widget.plans.length} plans', style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: scheme.onSurfaceVariant)),
-      ]);
-    });
+    return Column(children: [
+      SizedBox(height: 108, child: ListWheelScrollView.useDelegate(
+        controller: _wheel,
+        physics: const FixedExtentScrollPhysics(),
+        itemExtent: 36,
+        diameterRatio: 2.2,
+        perspective: .003,
+        squeeze: 1,
+        overAndUnderCenterOpacity: .42,
+        onSelectedItemChanged: (index) {
+          if (mounted) setState(() => _selected = index);
+        },
+        childDelegate: ListWheelChildBuilderDelegate(
+          childCount: widget.plans.length,
+          builder: (context, index) => _planRow(widget.plans[index], index),
+        ),
+      )),
+      const SizedBox(height: 3),
+      Text('${_selected + 1} / ${widget.plans.length} plans',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+    ]);
   }
 }
 
