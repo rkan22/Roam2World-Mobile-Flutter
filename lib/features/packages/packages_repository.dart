@@ -29,7 +29,7 @@ class PackagesRepository {
     lastFetchUsedStale = false;
     lastFetchIncomplete = false;
     final profile = await TokenStorage().readProfile();
-    final role = profile?['role']?.toString() ?? '';
+    final role = (profile?['role']?.toString() ?? '').trim().toLowerCase();
     final account = profile?['id'] ?? profile?['user_id'] ?? profile?['email'];
     final normalizedSearch = search?.trim() ?? '';
     final normalizedDestination = destination?.trim() ?? '';
@@ -109,6 +109,18 @@ class PackagesRepository {
 
       final partnerCatalogs = await partnerCatalogsFuture;
       final externalCatalogs = await externalCatalogsFuture;
+      if (kDebugMode) {
+        for (var i = 0; i < partnerCatalogs.length; i++) {
+          final rows = partnerCatalogs[i].packages;
+          debugPrint('[catalog] partner source $i: ${rows.length} rows');
+          for (final p in rows) {
+            debugPrint('[catalog] partner: ${p.provider} | ${p.id} | ${p.operatorKey} | ${p.packageType}');
+          }
+        }
+        for (final p in externalCatalogs.expand((catalog) => catalog.packages)) {
+          debugPrint('[catalog] external: ${p.provider} | ${p.id} | ${p.operatorKey}');
+        }
+      }
       // Prefer account-priced partner DTOs over legacy curated rows.
       for (final catalog in partnerCatalogs) {
         for (final package in catalog.packages) {
@@ -198,6 +210,15 @@ class PackagesRepository {
             return a.name.toLowerCase().compareTo(b.name.toLowerCase());
           });
 
+      if (kDebugMode) {
+        debugPrint('[catalog] role=$role, merged=${packages.length}, visible=${filtered.length}, incomplete=$lastFetchIncomplete');
+        for (final p in packages) {
+          final rule = governance[p.id];
+          if (rule?['hidden'] == true || rule?['available'] == false) {
+            debugPrint('[catalog] governance excluded: ${p.provider} | ${p.id}');
+          }
+        }
+      }
       final catalog = PackageCatalog(packages: filtered, hasMore: hasMore);
       if (!lastFetchIncomplete) cache.set(catalog);
       return catalog;
@@ -452,7 +473,8 @@ class PackagesRepository {
         parser: (response) => PackageCatalog.fromPartnerResponse(response,
           provider: provider, displayProvider: label,
           physicalOta: physicalOta, movistar: movistar, cxtravel: cxtravel));
-    } catch (_) {
+    } catch (error) {
+      if (kDebugMode) debugPrint('[catalog] partner failure: $provider $path (${error.runtimeType})');
       lastFetchIncomplete = true;
       return const PackageCatalog(packages: [], hasMore: false);
     }
