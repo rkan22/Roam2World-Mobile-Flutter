@@ -255,7 +255,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
       case 'REG-TR':
         return !global && !balkans && !caucasus && !asia &&
           (key == 'turkey' || (country == 'TR' && p.supportedCountries.length <= 1));
-      case 'REG-CAUCASUS': return !global && caucasus;
+      case 'REG-CAUCASUS':
+        return caucasus && (p.provider.toLowerCase() == 'tsim' ||
+          const ['tsim', 'pluscell', 'balcell', 'caucasus'].contains(p.operatorKey));
       case 'REG-ASIA':
         if (p.operatorKey != 'movistar') return false;
         return p.id.toUpperCase().startsWith('MOVISTAR-UNL-ASIA-') ||
