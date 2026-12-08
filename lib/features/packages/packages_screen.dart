@@ -600,6 +600,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   Color _operatorAccent(String label) {
     final name = label.toLowerCase();
     if (name.contains('vodafone')) return const Color(0xFFC40016);
+    if (name.contains('masorange')) return const Color(0xFFEF7900);
     if (name.contains('orange')) return const Color(0xFFC65300);
     if (name.contains('llamaya')) return const Color(0xFF65308C);
     if (name.contains('kpn') || name.contains('pluscell')) return const Color(0xFF237846);
@@ -614,31 +615,33 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final label = _catalogOperatorLabel(plans.first);
     final accent = _operatorAccent(label);
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
-    final region = _destinationsList.where((r) => r.$1 == _filters.countryCode).firstOrNull;
-    final image = region?.$4 ?? 'global';
+    final name = label.toLowerCase();
+    final base = name.contains('masorange') ? const Color(0xFF111827) :
+        Color.alphaBlend(accent.withValues(alpha: .13), const Color(0xFF071321));
     return Material(
       clipBehavior: Clip.antiAlias,
       color: dark ? const Color(0xFF0C1422) : Colors.white,
-      elevation: dark ? 0 : 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant)),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AspectRatio(aspectRatio: 1.65, child: Stack(fit: StackFit.expand, children: [
-          ColoredBox(color: accent),
-          Image.asset('assets/images/products/destination_$image.png',
-            fit: BoxFit.cover, filterQuality: FilterQuality.high,
-            errorBuilder: (_, _, _) => const SizedBox.shrink()),
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [accent, accent.withValues(alpha: .93), accent.withValues(alpha: .40)],
-            stops: const [0, .48, 1]))),
+            colors: [base, Color.alphaBlend(accent.withValues(alpha: .30), base), base],
+            stops: const [0, .72, 1]))),
+          Positioned(right: -24, bottom: -42, child: Container(
+            width: 120, height: 120,
+            decoration: BoxDecoration(shape: BoxShape.circle,
+              border: Border.all(color: accent.withValues(alpha: .28), width: 15)))),
+          Positioned(right: -39, bottom: -57, child: Container(
+            width: 150, height: 150,
+            decoration: BoxDecoration(shape: BoxShape.circle,
+              border: Border.all(color: accent.withValues(alpha: .14), width: 1)))),
           Padding(padding: const EdgeInsets.all(10), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: Container(padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: Colors.white,
-                    borderRadius: BorderRadius.circular(10)),
-                  child: _CatalogOperatorLogo(operator: label, height: 32)))),
+                child: _CatalogOperatorLogo(operator: label, height: 34, onDarkHeader: true))),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
@@ -668,27 +671,27 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final unlimited = data.toLowerCase().contains('unlimited');
     final price = p.isPriceAvailable
         ? CurrencyController.instance.format(p.price, fromCurrency: p.currency)
-        : 'Price on request';
+        : 'On request';
     return Material(
       color: dark ? const Color(0xFF111D2C) : Color.alphaBlend(accent.withValues(alpha: .045), Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: accent.withValues(alpha: .25))),
+        side: BorderSide(color: accent.withValues(alpha: .20), width: .7)),
       child: InkWell(borderRadius: BorderRadius.circular(10),
         onTap: () => context.push('/packages/detail', extra: p),
         child: Padding(padding: const EdgeInsets.all(3),
           child: FittedBox(fit: BoxFit.scaleDown, child: Column(
             mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(unlimited ? '∞ Unlimited' : '$data${_isDaily(p) ? '/day' : ''}',
-                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900)),
+                style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w800)),
               const SizedBox(height: 1),
-              Text('${p.validityLabel} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
-                style: theme.textTheme.labelSmall?.copyWith(fontSize: 9)),
+              Text('${p.validityLabel.replaceAll(RegExp(r'\\s*days?', caseSensitive: false), 'd')} · ${p.packageType == 'simcard' ? 'SIM' : 'eSIM'}',
+                style: theme.textTheme.labelSmall?.copyWith(fontSize: 8)),
               const SizedBox(height: 2),
               Container(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
                 decoration: BoxDecoration(color: dark ? scheme.primary.withValues(alpha: .15) : accent,
                   borderRadius: BorderRadius.circular(7)),
                 child: Text(price, style: theme.textTheme.labelSmall?.copyWith(
-                  color: dark ? scheme.primary : Colors.white, fontWeight: FontWeight.w800))),
+                  color: dark ? scheme.primary : Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
             ]))),
       ),
     );
@@ -944,7 +947,7 @@ class _OperatorPlanCarouselState extends State<_OperatorPlanCarousel> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const tile = 60.0;
+    const tile = 48.0;
     const gap = 4.0;
     return LayoutBuilder(builder: (context, constraints) {
       final total = widget.plans.length * (tile + gap) - gap;
@@ -973,16 +976,16 @@ class _OperatorPlanCarouselState extends State<_OperatorPlanCarousel> {
           if (overflow) arrow(canNext, Icons.chevron_right_rounded, viewport, 'Next plans'),
         ]),
         const SizedBox(height: 6),
-        SizedBox(height: 4, child: overflow ? LayoutBuilder(builder: (_, bar) {
-          final thumb = (bar.maxWidth * viewport / total).clamp(12.0, bar.maxWidth).toDouble();
-          return Stack(children: [
-            Container(decoration: BoxDecoration(color: scheme.outlineVariant,
-              borderRadius: BorderRadius.circular(3))),
-            Positioned(left: maxExtent == 0 ? 0 : (bar.maxWidth - thumb) * offset / maxExtent,
-              top: 0, bottom: 0, width: thumb, child: DecoratedBox(decoration: BoxDecoration(
-                color: widget.accent, borderRadius: BorderRadius.circular(3)))),
-          ]);
-        }) : const SizedBox.shrink()),
+        SizedBox(height: 5, child: overflow ? Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < 5; i++)
+              Container(width: 5, height: 5, margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(shape: BoxShape.circle,
+                  color: i == (maxExtent <= 0 ? 0 : (offset / maxExtent * 4).round())
+                    ? widget.accent : scheme.outlineVariant)),
+          ],
+        ) : const SizedBox.shrink()),
         const SizedBox(height: 5),
         Text('${widget.plans.length} plans', style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: scheme.onSurfaceVariant)),
@@ -1151,7 +1154,8 @@ class _CatalogFlag extends StatelessWidget {
 }
 
 class _CatalogOperatorLogo extends StatelessWidget {
-  const _CatalogOperatorLogo({required this.operator, this.height = 22});
+  const _CatalogOperatorLogo({required this.operator, this.height = 22, this.onDarkHeader = false});
+  final bool onDarkHeader;
   final double height;
   final String operator;
   @override
@@ -1190,6 +1194,7 @@ class _CatalogOperatorLogo extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: SvgPicture.asset('assets/branding/operator_$asset.svg',
         fit: BoxFit.contain, alignment: Alignment.centerLeft,
+        colorFilter: onDarkHeader ? const ColorFilter.mode(Colors.white, BlendMode.srcIn) : null,
         semanticsLabel: operator),
     );
   }
