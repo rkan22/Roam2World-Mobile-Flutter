@@ -12,6 +12,7 @@ bool canAccessMobileRoute(AppRole role, String path) {
   if (path == '/dealers' || path.startsWith('/dealers/')) {
     return role == AppRole.reseller || role == AppRole.admin;
   }
+  if (path == '/customers/register') return role.isPartner;
   if (path == '/pricing/customer') return role.isPartner;
   if (path == '/monthly-statements') {
     return role.isPartner;

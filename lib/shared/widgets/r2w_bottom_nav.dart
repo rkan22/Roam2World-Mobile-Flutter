@@ -553,6 +553,7 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         Icons.groups_outlined,
         'Client management',
       ),
+      _WorkspaceItem('Register Customer', '/customers/register', Icons.person_add_alt_1_outlined, 'Create customer profile'),
       _WorkspaceItem(
         'Dealers',
         '/dealers',
@@ -673,6 +674,7 @@ List<_WorkspaceItem> _workspaceItemsFor(AppRole role) {
         Icons.groups_outlined,
         'Dealer clients',
       ),
+      _WorkspaceItem('Register Customer', '/customers/register', Icons.person_add_alt_1_outlined, 'Create customer profile'),
       _WorkspaceItem(
         'Customer Pricing',
         '/pricing/customer',
@@ -888,7 +890,7 @@ List<(String, List<_WorkspaceItem>)> _groupWorkspaceItems(
       'Unified Catalog' ||
       'Catalog Gov' ||
       'Coverage' => 'Catalog',
-      'Clients' || 'Customer Pricing' => 'Customers',
+      'Clients' || 'Register Customer' || 'Customer Pricing' => 'Customers',
       'Dealers' ||
       'Resellers' ||
       'Customers & Orders' ||

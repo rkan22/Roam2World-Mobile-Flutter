@@ -12,6 +12,7 @@ import '../../features/auth/login_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
 import '../../features/checkout/order_success_screen.dart';
 import '../../features/customers/customers_screen.dart';
+import '../../features/customers/register_customer_screen.dart';
 import '../../features/dashboard/role_dashboard_screen.dart';
 import '../../features/esims/esim_catalog.dart';
 import '../../features/esims/esim_detail_screen.dart';
@@ -68,6 +69,7 @@ abstract final class AppRoutes {
   static const checkout = '/checkout';
   static const checkoutSuccess = '/checkout/success';
   static const customers = '/customers';
+  static const registerCustomer = '/customers/register';
   static const clients = '/clients';
   static const dealerNetwork = '/dealers';
   static const adminResellers = '/admin/resellers';
@@ -188,6 +190,10 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.customers,
       builder: (_, _) => B2BWorkspace(child: const CustomersScreen()),
+    ),
+    GoRoute(
+      path: AppRoutes.registerCustomer,
+      builder: (_, state) => B2BWorkspace(child: RegisterCustomerScreen(returnToCaller: state.extra == true)),
     ),
     GoRoute(
       path: AppRoutes.clients,

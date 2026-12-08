@@ -277,6 +277,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _submitting ? null : () async {
+              final saved = await context.push<bool>('/customers/register', extra: true);
+              if (!mounted || saved != true) return;
+              setState(() {
+                _customer = null;
+                _customersFuture = CustomersRepository().fetchCustomers();
+              });
+            },
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            label: const Text('Register Customer'),
+          ),
+        ),
         FutureBuilder<CustomerDirectory>(
           future: _customersFuture,
           builder: (context, snapshot) {

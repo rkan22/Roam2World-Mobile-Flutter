@@ -111,9 +111,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _loading ? null : () => _editCustomer(),
+        onPressed: () async {
+          final saved = await context.push<bool>('/customers/register', extra: true);
+          if (mounted && saved == true) await _load();
+        },
         icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('New customer'),
+        label: const Text('Register Customer'),
       ),
       body: SafeArea(
         child: RefreshIndicator(
