@@ -113,9 +113,18 @@ class PackageCatalog {
       final amount = double.tryParse('$rawPrice');
       final visible = amount != null && amount.isFinite && amount > 0 &&
           (cxtravel || row['is_price_visible'] == true);
+      // Both priced previews and released commercial DTOs are valid catalog
+      // entries. Checkout remains independently guarded below.
       if (cxtravel && (!visible || row['kind'] != 'esim' ||
-          row['catalog_visible'] != false || row['checkout_enabled'] != false)) {
+          row['test_order'] == true)) {
         continue;
+      }
+      if (cxtravel && key.isEmpty) {
+        final operator = (row['operator'] ?? brand).toString().toLowerCase();
+        if (operator == 'orange-es') key = 'orange-spain';
+        if (operator == 'llamaya-es') key = 'llamaya';
+        if (operator == 'ctexcel-uk') key = 'ctexcel';
+        if (operator.startsWith('vodafone')) key = 'vodafone';
       }
       packages.add(MobilePackage.fromJson({
         ...row,
@@ -128,6 +137,12 @@ class PackageCatalog {
         'name': row['name'] ?? row['product_name'] ?? row['channel_dataplan_name'] ?? id,
         'package_type': physicalOta ? 'simcard' : row['package_type'] ?? row['type'] ?? 'esim',
         'validity_days': row['validity_days'] ?? row['validityDays'] ?? row['duration_days'],
+        if (cxtravel && const {'orange-spain', 'llamaya', 'ctexcel', 'vodafone'}.contains(key))
+          'destination_key': 'europe',
+        if (cxtravel && const {'orange-spain', 'llamaya', 'ctexcel', 'vodafone'}.contains(key))
+          'destination': 'Europe',
+        if (cxtravel && row['supported_countries'] == null && row['network_details'] is Map)
+          'supported_countries': (row['network_details'] as Map)['countries'],
         'data_gb': row['data_gb'] ?? row['dataGb'],
         'data_unlimited': movistar || row['data_unlimited'] == true,
         'currency': cxtravel || movistar ? 'EUR' : row['currency'] ?? 'USD',
