@@ -53,6 +53,8 @@ String _regionLabel(MobilePackage p) {
 }
 
 const _detailPhotos = <String, (String, String, String, String, String, String)>{
+  'pluscell-lite': ('Split', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Panorama-Split.jpg/330px-Panorama-Split.jpg', 'https://commons.wikimedia.org/wiki/File:Panorama-Split.jpg', 'acediscovery', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+  'turkish-telekom': ('Ortaköy', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Ortakoy-mosque-bosporus-bridge.jpg/330px-Ortakoy-mosque-bosporus-bridge.jpg', 'https://commons.wikimedia.org/wiki/File:Ortakoy-mosque-bosporus-bridge.jpg', 'Myriam Thyes', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
       'masorange': ('Paris', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/The_Eiffel_Tower_from_the_River_Seine.jpg/330px-The_Eiffel_Tower_from_the_River_Seine.jpg', 'https://commons.wikimedia.org/wiki/File:The_Eiffel_Tower_from_the_River_Seine.jpg', 'Eutouring', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
       'worldmove': ('Amsterdam', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Amsterdam_houses.jpg/250px-Amsterdam_houses.jpg', 'https://commons.wikimedia.org/wiki/File:Amsterdam_houses.jpg', 'Rudolphous', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
       'llamaya': ('Barcelona', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Sagrada_familia.jpg/330px-Sagrada_familia.jpg', 'https://commons.wikimedia.org/wiki/File:Sagrada_familia.jpg', 'Ulrich Egert', 'CC BY 2.5', 'https://creativecommons.org/licenses/by/2.5/'),
@@ -112,12 +114,25 @@ class PackageDetailScreen extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _ImportantNotesCard(package: package, isPhysical: physical),
-          if (_detailPhotos[_operator(package) == 'Orange Europe' ? 'worldmove' : _operator(package).toLowerCase().replaceAll(' ', '-')] != null)
+          if (_photoForPackage(package) != null)
             _PhotoCredits(package: package),
         ],
       ),
     );
   }
+}
+
+(String, String, String, String, String, String)? _photoForPackage(MobilePackage package) {
+    final operator = _operator(package);
+    final region = switch (_regionLabel(package).toLowerCase()) {
+      'europe' || 'eu' => 'europe', 'balkans' || 'europe & balkans' => 'balkans',
+      'turkey' || 'turkiye' || 'türkiye' => 'turkey', 'asia' => 'asia',
+      'usa' || 'us' || 'united states' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
+    };
+    final photoKey = operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-');
+    return region == 'europe' ? _detailPhotos[photoKey] :
+        region == 'balkans' && photoKey == 'pluscell-lite' ? _detailPhotos['pluscell-lite'] :
+        region == 'turkey' && (package.operatorKey.toLowerCase().replaceAll('_', '-') == 'tsim-turkiye' || operator.toLowerCase().contains('telekom')) ? _detailPhotos['turkish-telekom'] : null;
 }
 
 class _ProductCard extends StatelessWidget {
@@ -132,8 +147,7 @@ class _ProductCard extends StatelessWidget {
       'turkey' || 'turkiye' || 'türkiye' => 'turkey', 'asia' => 'asia',
       'usa' || 'us' || 'united states' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
     };
-    final photoKey = operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-');
-    final photo = region == 'europe' ? _detailPhotos[photoKey] : null;
+    final photo = _photoForPackage(package);
     return Stack(children: [
       Padding(padding: const EdgeInsets.only(bottom: 55), child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -197,8 +211,7 @@ class _PhotoCredits extends StatelessWidget {
   final MobilePackage package;
   @override
   Widget build(BuildContext context) {
-    final operator = _operator(package);
-    final photo = _detailPhotos[operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-')];
+    final photo = _photoForPackage(package);
     if (photo == null) return const SizedBox.shrink();
     return ExpansionTile(
       dense: true,
