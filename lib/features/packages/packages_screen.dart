@@ -1153,23 +1153,22 @@ class _CatalogFlag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final normalized = code.trim().toUpperCase();
-    final local = const {'EU', 'TR', 'US', 'DE', 'ES', 'FR', 'GB', 'IT'};
-    Widget fallback() {
-      if (normalized == 'EU' || RegExp(r'^[A-Z]{2}$').hasMatch(normalized)) {
-        final emoji = String.fromCharCodes(normalized.codeUnits.map((c) => c + 127397));
-        return SizedBox(width: size, height: size, child: Center(
-          child: Text(emoji, style: TextStyle(fontSize: size * .88, height: 1)),
-        ));
-      }
-      return PackageDestinationVisual(code: code, destinationKey: region, size: size);
-    }
-    if (!local.contains(normalized)) return fallback();
+    final normalized = code.trim().toLowerCase();
+    const local = {'eu', 'tr', 'us', 'de', 'es', 'fr', 'gb', 'it'};
+    Widget placeholder() => SizedBox(width: size, height: size,
+      child: Icon(Icons.public, size: size, color: Theme.of(context).colorScheme.outline));
+    Widget png() => Image.asset(
+      'icons/flags/png100px/$normalized.png',
+      package: 'country_icons', width: size, height: size, fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => placeholder(),
+    );
+    if (!RegExp(r'^[a-z]{2}$').hasMatch(normalized)) return placeholder();
     return ClipOval(
-      child: Image.asset('assets/images/dashboard/flag_${normalized.toLowerCase()}.png',
-        width: size, height: size, fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback(),
-      ),
+      child: local.contains(normalized)
+        ? Image.asset('assets/images/dashboard/flag_$normalized.png',
+            width: size, height: size, fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => png())
+        : png(),
     );
   }
 }
