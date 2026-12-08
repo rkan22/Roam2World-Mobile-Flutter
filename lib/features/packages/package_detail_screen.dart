@@ -30,6 +30,19 @@ String _operator(MobilePackage p) {
   return switch (key) { 'ctexcel' => 'CTExcel', 'vodafone' => 'Vodafone', 'llamaya' => 'Llamaya', 'masorange' => 'MasOrange', 'o2' => 'O2', 'lebara' => 'Lebara', _ => p.displayProvider };
 }
 
+String _dataDisplay(MobilePackage p) {
+  final value = p.dataLabel.replaceAllMapped(
+    RegExp(r'(GB|MB)\s+\1\b', caseSensitive: false), (m) => m[1]!);
+  return value.replaceAllMapped(RegExp(r'(\d)(GB|MB)\b', caseSensitive: false),
+    (m) => '${m[1]} ${m[2]!.toUpperCase()}');
+}
+
+String _regionLabel(MobilePackage p) {
+  final sku = p.id.toUpperCase();
+  if (p.provider.toLowerCase() == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return 'Europe';
+  return p.destination;
+}
+
 class PackageDetailScreen extends StatelessWidget {
   const PackageDetailScreen({super.key, required this.package});
   final MobilePackage package;
@@ -43,11 +56,11 @@ class PackageDetailScreen extends StatelessWidget {
         backgroundColor: _dark(context) ? const Color(0xFF0C1422) : const Color(0xFFF3F6FA),
         foregroundColor: _ink(context)),
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(color: _surface(context), border: Border(top: BorderSide(color: _border(context)))),
+        decoration: BoxDecoration(color: _surface(context), borderRadius: const BorderRadius.vertical(top: Radius.circular(22)), border: Border(top: BorderSide(color: _border(context)))),
         child: SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           child: Row(children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Price', style: TextStyle(color: _muted(context), fontSize: 12)),
+              Text('Total price', style: TextStyle(color: _muted(context), fontSize: 12)),
               Text(_price(package), maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: _ink(context), fontWeight: FontWeight.w900, fontSize: package.isPriceAvailable ? 22 : 14)),
               if (!package.isPriceAvailable)
@@ -56,7 +69,7 @@ class PackageDetailScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(flex: 2, child: SizedBox(height: 49, child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25))),
               onPressed: package.canPurchase ? () => context.push('/checkout', extra: package) : null,
               icon: Icon(package.canPurchase ? Icons.shopping_cart_outlined : Icons.lock_outline, size: 19),
               label: Text(package.canPurchase ? 'Add to cart' : 'Unavailable',
@@ -70,7 +83,7 @@ class PackageDetailScreen extends StatelessWidget {
         children: [
           _ProductCard(package: package, typeLabel: type),
           const SizedBox(height: 12),
-          _DetailCard(title: 'Coverage', child: _CoverageInformationRow(package: package)),
+          _CoverageInformationRow(package: package),
           const SizedBox(height: 12),
           _PlanInformationCard(package: package, typeLabel: type),
           if (package.description.trim().isNotEmpty || !package.canPurchase) ...[
@@ -92,51 +105,59 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final operator = _operator(package);
-    final region = switch (package.destinationKey.toLowerCase()) {
+    final region = switch (_regionLabel(package) == 'Europe' ? 'europe' : package.destinationKey.toLowerCase()) {
       'europe' || 'eu' => 'europe', 'balkans' => 'balkans',
       'turkey' || 'turkiye' => 'turkey', 'asia' => 'asia',
       'usa' || 'us' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
     };
-    return Material(
-      color: _surface(context), elevation: _dark(context) ? 1 : 2,
-      surfaceTintColor: Colors.transparent, clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: _border(context), width: 1.5)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: 112, child: Stack(fit: StackFit.expand, children: [
+    return Stack(children: [
+      Padding(padding: const EdgeInsets.only(bottom: 55), child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(height: 190, child: Stack(fit: StackFit.expand, children: [
           const ColoredBox(color: Color(0xFFE2EBF2)),
-          Image.asset('assets/images/products/destination_$region.png',
-            fit: BoxFit.cover, alignment: Alignment.centerRight,
-            errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          Image.asset('assets/images/products/destination_$region.png', fit: BoxFit.cover,
+            alignment: Alignment.centerRight, errorBuilder: (_, _, _) => const SizedBox.shrink()),
           const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.centerLeft, end: Alignment.centerRight,
-            colors: [Color(0xFFFFFFFF), Color(0xEFFFFFFF), Color(0x22FFFFFF)],
-            stops: [0, .38, 1]))),
-          Positioned(left: 14, top: 14, right: 14, child: Row(children: [
-            Expanded(child: Align(alignment: Alignment.centerLeft, child: _PlanOperatorLogo(operator: operator, height: 30))),
+            colors: [Color(0xFFF7FBFF), Color(0xE6F7FBFF), Color(0x15FFFFFF)],
+            stops: [0, .40, 1]))),
+          Positioned(left: 16, right: 16, top: 18, child: Row(children: [
+            Expanded(child: Align(alignment: Alignment.centerLeft,
+              child: _PlanOperatorLogo(operator: operator, height: 40))),
             if (package.canPurchase) const _LiveBadge(),
           ])),
-          Positioned(left: 14, bottom: 12, right: 14, child: Text(operator,
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFF18283D), fontSize: 20, fontWeight: FontWeight.w900))),
-        ])),
-        Divider(height: 1, color: _border(context)),
-        Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(package.dataLabel, style: TextStyle(color: _ink(context), fontSize: 30, fontWeight: FontWeight.w900)),
-            Text('${package.destination} · $typeLabel', style: TextStyle(color: _muted(context), fontWeight: FontWeight.w600)),
-          ])),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(color: Color.alphaBlend(_amber.withValues(alpha: .12), _surface(context)),
-              borderRadius: BorderRadius.circular(10), border: Border.all(color: _amber)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.calendar_month_outlined, size: 18, color: _amber),
-              const SizedBox(width: 5),
-              Text(package.validityLabel, style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800)),
+          Positioned(left: 16, right: 16, bottom: 48, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(operator, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF102238), fontSize: 24, fontWeight: FontWeight.w900)),
+              Text('$typeLabel · ${_regionLabel(package)}',
+                style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w600)),
             ])),
         ])),
-      ]),
-    );
+      )),
+      Positioned(left: 12, right: 12, bottom: 0, child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: _dark(context) ? .18 : .07),
+            blurRadius: 16, offset: const Offset(0, 5))]),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_dataDisplay(package), maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _ink(context), fontSize: 32, fontWeight: FontWeight.w900, height: 1.1)),
+            if (package.isPriceAvailable) Text(_price(package),
+              style: const TextStyle(color: _blue, fontSize: 22, fontWeight: FontWeight.w900)),
+          ])),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(color: Color.alphaBlend(_amber.withValues(alpha: .14), _surface(context)),
+              borderRadius: BorderRadius.circular(22)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.calendar_month_outlined, color: _amber, size: 19),
+              const SizedBox(width: 5),
+              Text(package.validityLabel, style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800, fontSize: 12)),
+            ])),
+        ]),
+      )),
+    ]);
   }
 }
 
@@ -149,8 +170,8 @@ class _OverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback =
-        '${package.name} provides ${package.dataLabel} of high-speed data '
-        'for ${package.validityLabel} across ${package.destination}.';
+        '${package.name} provides ${_dataDisplay(package)} of high-speed data '
+        'for ${package.validityLabel} across ${_regionLabel(package)}.';
 
     return _DetailCard(
       title: 'Overview',
@@ -206,45 +227,55 @@ class _PlanInformationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DetailCard(
-      title: 'Plan Information',
-      child: Column(
-        children: [
-          _IconDataRow(
-            icon: Icons.sim_card_outlined,
-            label: 'Type',
-            value: typeLabel,
-          ),
-          const Divider(height: 1),
-          _IconDataRow(
-            icon: Icons.storage_rounded,
-            label: 'Data',
-            value: package.dataLabel,
-          ),
-          const Divider(height: 1),
-          _IconDataRow(
-            icon: Icons.calendar_month_outlined,
-            label: 'Validity',
-            value: package.validityLabel,
-          ),
-          const Divider(height: 1),
-          _IconDataRow(
-            icon: Icons.autorenew_rounded,
-            label: 'Renewal',
-            value: package.renewalLabel,
-          ),
-          const Divider(height: 1),
-          _IconDataRow(
-            icon: Icons.phone_in_talk_outlined,
-            label: 'Voice / SMS',
-            value: package.voiceSmsLabel,
-          ),
-        ],
-      ),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Plan Information', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _FeatureTile(icon: Icons.sim_card_outlined, label: 'SIM Type', value: typeLabel, accent: _blue)),
+        const SizedBox(width: 8),
+        Expanded(child: _FeatureTile(icon: Icons.storage_rounded, label: 'Data', value: _dataDisplay(package), accent: const Color(0xFF10B981))),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: _FeatureTile(icon: Icons.calendar_month_outlined, label: 'Validity', value: package.validityLabel, accent: _amber)),
+        const SizedBox(width: 8),
+        Expanded(child: _FeatureTile(icon: Icons.language_rounded, label: 'Coverage', value: _regionLabel(package), accent: const Color(0xFF8B5CF6))),
+      ]),
+      const SizedBox(height: 10),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          _IconDataRow(icon: Icons.autorenew_rounded, label: 'Renewal', value: package.renewalLabel),
+          Divider(height: 1, color: _border(context).withValues(alpha: .45)),
+          _IconDataRow(icon: Icons.phone_in_talk_outlined, label: 'Voice / SMS', value: package.voiceSmsLabel),
+        ])),
+    ]);
   }
 }
 
+
+class _FeatureTile extends StatelessWidget {
+  const _FeatureTile({required this.icon, required this.label, required this.value, required this.accent});
+  final IconData icon;
+  final String label, value;
+  final Color accent;
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 66, padding: const EdgeInsets.symmetric(horizontal: 9),
+    decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(16)),
+    child: Row(children: [
+      Container(width: 34, height: 34,
+        decoration: BoxDecoration(shape: BoxShape.circle,
+          color: Color.alphaBlend(accent.withValues(alpha: .16), _surface(context))),
+        child: Icon(icon, color: accent, size: 20)),
+      const SizedBox(width: 8),
+      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _muted(context), fontSize: 11)),
+        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800, fontSize: 13)),
+      ])),
+    ]),
+  );
+}
 
 class _CoverageInformationRow extends StatelessWidget {
   const _CoverageInformationRow({required this.package});
@@ -263,13 +294,13 @@ class _CoverageInformationRow extends StatelessWidget {
       return rank == 0 ? a.compareTo(b) : rank;
     });
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(package.destination, style: TextStyle(color: _ink(context), fontWeight: FontWeight.w700)),
+      Text('Coverage', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900)),
       const SizedBox(height: 8),
       if (codes.isEmpty) Text('Country coverage not specified', style: TextStyle(color: _muted(context)))
       else Row(children: [
         Expanded(child: Wrap(spacing: 5, runSpacing: 5, children: [
           for (final code in codes.take(5)) Tooltip(message: countries[code]!.name,
-            child: _PlanFlag(code: code, region: '', size: 24)),
+            child: _PlanFlag(code: code, region: '', size: 30)),
           if (codes.length > 5) Text('+${codes.length - 5}', style: TextStyle(color: _muted(context), fontWeight: FontWeight.w700)),
         ])),
         TextButton(onPressed: () => showModalBottomSheet<void>(context: context,
