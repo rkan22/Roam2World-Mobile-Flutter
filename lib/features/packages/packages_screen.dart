@@ -598,7 +598,17 @@ class _PackagesScreenState extends State<PackagesScreen> {
       'lebara': ('Lisbon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Lisbon_OldCity_Panorama.jpg/330px-Lisbon_OldCity_Panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Lisbon_OldCity_Panorama.jpg', 'Mgimelfarb', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
     };
     final photo = _filters.countryCode == 'REG-EU' ? europePhotos[_catalogOperatorKey(plans.first)] : null;
-    final photoCover = photo != null;
+    final coverRegion = switch (_filters.countryCode) {
+      'REG-EU' => 'europe',
+      'REG-BALKANS' => 'balkans',
+      'REG-TR' => 'turkey',
+      'REG-US' => 'usa',
+      'REG-ASIA' => 'asia',
+      'REG-WORLD' => 'global',
+      'REG-CAUCASUS' => 'caucasus',
+      _ => null,
+    };
+    final photoCover = coverRegion != null;
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
     final name = label.toLowerCase();
     final countries = <String, String>{};
@@ -652,15 +662,16 @@ class _PackagesScreenState extends State<PackagesScreen> {
             colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
             stops: const [0, .72, 1]))),
           if (photoCover) ...[
-            Positioned.fill(child: Image.network(
-              photo!.$2, fit: BoxFit.cover, alignment: Alignment.centerRight,
-              cacheWidth: 480,
-              errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/products/destination_europe.png',
-                fit: BoxFit.cover, alignment: Alignment.centerRight,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            )),
+            Positioned.fill(child: photo != null
+              ? Image.network(photo.$2, fit: BoxFit.cover, alignment: Alignment.centerRight,
+                  cacheWidth: 480, errorBuilder: (_, _, _) => Image.asset(
+                    'assets/images/products/destination_$coverRegion.png', fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink()))
+              : Image.asset('assets/images/products/destination_$coverRegion.png',
+                  fit: BoxFit.cover,
+                  alignment: name.contains('lite') || name.contains('telekom')
+                      ? Alignment.centerLeft : Alignment.centerRight,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink())),
             const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
                 colors: [Color(0xFFFDFDFD), Color(0xF5FFFFFF), Color(0x88FFFFFF), Color(0x00FFFFFF)],
