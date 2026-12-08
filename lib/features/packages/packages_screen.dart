@@ -607,7 +607,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AspectRatio(aspectRatio: 1.65, child: Stack(fit: StackFit.expand, children: [
+        AspectRatio(aspectRatio: 1.35, child: Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
@@ -630,6 +630,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
               Text('$_selectedCountryLabel · $types', maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xFF475569), fontSize: 10, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 5),
+              SizedBox(height: 19, child: Row(children: [
+                for (final code in flags) Padding(padding: const EdgeInsets.only(right: 3),
+                  child: Tooltip(message: countries[code] ?? code,
+                    child: _CatalogFlag(code: code, region: '', size: 18))),
+                if (countries.length > flags.length) Flexible(child: Text('+${countries.length - flags.length}',
+                  maxLines: 1, style: const TextStyle(fontSize: 9, color: Color(0xFF475569)))),
+              ])),
             ])),
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
