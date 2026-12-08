@@ -594,63 +594,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
     for (final p in plans) {
       for (final country in p.supportedCountries) {
         final code = country.code.trim().toUpperCase();
-        if (RegExp(r'^[A-Z]{2}
-    final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
-        Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
-    return Material(
-      clipBehavior: Clip.antiAlias,
-      color: dark ? const Color(0xFF0C1422) : Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AspectRatio(aspectRatio: 1.35, child: Stack(fit: StackFit.expand, children: [
-          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
-            stops: const [0, .72, 1]))),
-          Positioned(right: -24, bottom: -42, child: Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(shape: BoxShape.circle,
-              border: Border.all(color: accent.withValues(alpha: .17), width: name.contains('masorange') ? 22 : 13)))),
-          Positioned(right: -39, bottom: -57, child: Container(
-            width: 150, height: 150,
-            decoration: BoxDecoration(shape: BoxShape.circle,
-              border: Border.all(color: accent.withValues(alpha: .14), width: 1)))),
-          Padding(padding: const EdgeInsets.all(10), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: _CatalogOperatorLogo(operator: label, height: 34))),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF18283D), fontSize: 13, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text('$_selectedCountryLabel · $types', maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF475569), fontSize: 10, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 5),
-              SizedBox(height: 19, child: Row(children: [
-                for (final code in flags) Padding(padding: const EdgeInsets.only(right: 3),
-                  child: Tooltip(message: countries[code] ?? code,
-                    child: _CatalogFlag(code: code, region: '', size: 18))),
-                if (countries.length > flags.length) Flexible(child: Text('+${countries.length - flags.length}',
-                  maxLines: 1, style: const TextStyle(fontSize: 9, color: Color(0xFF475569)))),
-              ])),
-            ])),
-        ])),
-        Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-          child: _OperatorPlanWheel(
-            key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
-            plans: plans,
-            accent: const Color(0xFF03A9F4),
-            onOpen: (p) => context.push('/packages/detail', extra: p),
-            isDaily: _isDaily,
-          )),
-
-      ]),
-    );
-  }
-
-).hasMatch(code)) countries.putIfAbsent(code, () => country.name);
+        if (RegExp(r'^[A-Z]{2}$').hasMatch(code)) countries.putIfAbsent(code, () => country.name);
       }
     }
     final flags = countries.keys.where((code) => const {'TR','DE','ES','FR','GB','IT','US','NL','BE','AL','RS','BA','ME','MK','XK','CH','GR'}.contains(code)).take(4).toList();
