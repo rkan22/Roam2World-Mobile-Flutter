@@ -379,6 +379,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 ]),
                 const SizedBox(height: 8),
               ],
+              if (_filters.countryCode.isNotEmpty) ...[
               _operatorSelector(),
               const SizedBox(height: 12),
               Row(
@@ -430,6 +431,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   child: _buildCatalogContent(visible),
                 ),
               ),
+              ] else if (_loading)
+                const ContentLoadingState(label: 'Loading destinations...')
+              else if (_error != null && _packages.isEmpty)
+                ContentErrorState(message: _error!, onRetry: () => _load(forceRefresh: true)),
             ],
           ),
         )),
