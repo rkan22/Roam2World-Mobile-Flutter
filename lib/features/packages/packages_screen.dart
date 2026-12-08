@@ -253,8 +253,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
       case 'REG-BALKANS': return !global && balkans;
       case 'REG-WORLD': return global;
       case 'REG-TR':
+        final provider = p.provider.toLowerCase().trim();
+        if (provider != 'tsim' && provider != 'worldmove') return false;
         return !global && !balkans && !caucasus && !asia &&
-          (key == 'turkey' || (country == 'TR' && p.supportedCountries.length <= 1));
+          (key == 'turkey' || key == 'turkiye' ||
+            (country == 'TR' && p.supportedCountries.length <= 1));
       case 'REG-CAUCASUS':
         return caucasus && (p.provider.toLowerCase() == 'tsim' ||
           const ['tsim', 'pluscell', 'balcell', 'caucasus'].contains(p.operatorKey));
