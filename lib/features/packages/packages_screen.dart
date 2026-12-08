@@ -629,10 +629,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
       clipBehavior: Clip.antiAlias,
       color: dark ? const Color(0xFF0C1422) : Colors.white,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AspectRatio(aspectRatio: 1.35, child: Stack(fit: StackFit.expand, children: [
+        SizedBox(height: 91, child: Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
@@ -645,17 +645,17 @@ class _PackagesScreenState extends State<PackagesScreen> {
             width: 150, height: 150,
             decoration: BoxDecoration(shape: BoxShape.circle,
               border: Border.all(color: accent.withValues(alpha: .14), width: 1)))),
-          Padding(padding: const EdgeInsets.all(10), child: Column(
+          Padding(padding: const EdgeInsets.all(7), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: _CatalogOperatorLogo(operator: label, height: 34))),
+                child: _CatalogOperatorLogo(operator: label, height: 26))),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xFF18283D), fontSize: 13, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
+              const SizedBox(height: 1),
               Text('$_selectedCountryLabel · $types', maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xFF475569), fontSize: 10, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
               SizedBox(height: 19, child: Row(children: [
                 for (final code in flags) Padding(padding: const EdgeInsets.only(right: 3),
                   child: Tooltip(message: countries[code] ?? code,
@@ -695,7 +695,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
               ])),
             ])),
         ])),
-        Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+        Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 5),
           child: _OperatorPlanWheel(
             key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
             plans: plans,
@@ -997,7 +997,7 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
     final price = p.isPriceAvailable
         ? CurrencyController.instance.format(p.price, fromCurrency: p.currency) : 'Quote';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Semantics(
         button: true, selected: active,
         label: '$shortData, ${p.validityLabel}, $type, $price',
@@ -1041,10 +1041,10 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Column(children: [
-      SizedBox(height: 108, child: ListWheelScrollView.useDelegate(
+      SizedBox(height: 90, child: ListWheelScrollView.useDelegate(
         controller: _wheel,
         physics: const FixedExtentScrollPhysics(),
-        itemExtent: 36,
+        itemExtent: 32,
         diameterRatio: 2.2,
         perspective: .003,
         squeeze: 1,
@@ -1057,7 +1057,7 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
           builder: (context, index) => _planRow(widget.plans[index], index),
         ),
       )),
-      const SizedBox(height: 3),
+      const SizedBox(height: 1),
       Text('${_selected + 1} / ${widget.plans.length} plans',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
     ]);
