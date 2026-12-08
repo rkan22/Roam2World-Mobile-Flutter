@@ -746,7 +746,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           child: _OperatorPlanWheel(
             key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
             plans: plans,
-            accent: const Color(0xFF03A9F4),
+            accent: const Color(0xFFF59E0B),
             onOpen: (p) => context.push('/packages/detail', extra: p),
             isDaily: _isDaily,
           )),
@@ -1033,7 +1033,7 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
     final scheme = theme.colorScheme;
     final active = index == _selected;
     final dark = theme.brightness == Brightness.dark;
-    final accent = dark ? scheme.primary : widget.accent;
+    final accent = widget.accent;
     final data = p.dataLabel.replaceAll(RegExp(r'(GB)\s+GB\b', caseSensitive: false), 'GB')
         .replaceAllMapped(RegExp(r'(\d)GB', caseSensitive: false), (m) => '${m[1]} GB');
     final shortData = data.toLowerCase().contains('unlimited') ? '∞ Unlimited' :
@@ -1048,9 +1048,9 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
         button: true, selected: active,
         label: '$shortData, ${p.validityLabel}, $type, $price',
         child: Material(
-          color: active ? Color.alphaBlend(accent.withValues(alpha: .10), scheme.surface) : Colors.transparent,
+          color: active ? Color.alphaBlend(accent.withValues(alpha: dark ? .16 : .11), scheme.surface) : Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9),
-            side: BorderSide(color: active ? accent.withValues(alpha: .8) : Colors.transparent)),
+            side: BorderSide(color: active ? accent : Colors.transparent, width: active ? 1.3 : 1)),
           child: InkWell(
             borderRadius: BorderRadius.circular(9),
             onTap: () {
