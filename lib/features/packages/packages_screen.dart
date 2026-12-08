@@ -121,7 +121,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
       _salesLoading = false;
     }
   }
-  String _planKind = '';
 
   static bool _isDaily(MobilePackage p) => p.worldmoveDailyDays != null ||
       RegExp(r'10MAX|(?:/|per\s+)day|daily', caseSensitive: false)
@@ -206,8 +205,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
         .where((item) {
           if (!ignoreRegionalOperator && _regionalOperator.isNotEmpty &&
               _catalogOperatorKey(item) != _regionalOperator) return false;
-          if (_planKind == 'daily' && !_isDaily(item)) return false;
-          if (_planKind == 'data' && _isDaily(item)) return false;
+          if (_filters.planKind == 'daily' && !_isDaily(item)) return false;
+          if (_filters.planKind == 'data' && _isDaily(item)) return false;
           if (_filters.operatorKey.isNotEmpty &&
               item.operatorKey != _filters.operatorKey) {
             return false;
@@ -273,7 +272,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
     setState(() {
       _regionalOperator = '';
       _filters = const CatalogFilterSelection();
-      _planKind = '';
       _sort = 'popular';
     });
   }
@@ -398,7 +396,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
     setState(() {
       _regionalOperator = '';
       _filters = selected;
-      _planKind = '';
     });
     if (_filters.countryCode.isNotEmpty) unawaited(_loadRecentSales());
   }
@@ -432,7 +429,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
               const SizedBox(height: 12),
               CatalogFilterToolbar(
                 searchController: _searchController,
-                selection: _filters.copyWith(operatorKey: '', packageType: ''),
+                selection: _filters.copyWith(packageType: ''),
                 operatorLabel: _selectedOperatorLabel,
                 countryLabel: _selectedCountryLabel,
                 onSearchChanged: _onSearchChanged,
@@ -526,7 +523,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
               Padding(padding: WorkspaceLayout.pagePadding(context, top: 4, bottom: 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   CatalogFilterToolbar(searchController: _searchController,
-                    selection: _filters.copyWith(countryCode: '', operatorKey: '', packageType: ''),
+                    selection: _filters.copyWith(countryCode: '', packageType: ''),
                     operatorLabel: _selectedOperatorLabel, countryLabel: label,
                     onSearchChanged: _onSearchChanged, onFiltersPressed: _showCatalogFilters,
                     onClearAll: () {
@@ -534,21 +531,44 @@ class _PackagesScreenState extends State<PackagesScreen> {
                       setState(() {
                         _filters = CatalogFilterSelection(countryCode: _filters.countryCode);
                         _regionalOperator = '';
-                        _planKind = '';
                       });
                     }),
                   const SizedBox(height: 8),
                   _typeSelector(),
                   const SizedBox(height: 6),
                   Row(children: [
-                    Expanded(child: Text('Operators',
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
-                    DropdownButton<String>(value: _sort, underline: const SizedBox.shrink(),
-                      items: [
-                        DropdownMenuItem(value: 'popular', child: Text(ranked ? 'Recent sales' : 'Recommended')),
-                        const DropdownMenuItem(value: 'data', child: Text('Most data')),
-                        const DropdownMenuItem(value: 'duration', child: Text('Longest validity')),
-                      ], onChanged: (value) { if (value != null) setState(() => _sort = value); }),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Operators', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                      Text('${groupedPlans.length} operators · ${visible.length} plans',
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    ])),
+                    Material(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .55),
+                      borderRadius: BorderRadius.circular(10),
+                      child: PopupMenuButton<String>(
+                        tooltip: 'Sort plans',
+                        initialValue: _sort,
+                        onSelected: (value) => setState(() => _sort = value),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'popular', child: Text(ranked ? 'Recent sales' : 'Recommended')),
+                          const PopupMenuItem(value: 'data', child: Text('Most data')),
+                          const PopupMenuItem(value: 'duration', child: Text('Longest validity')),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.swap_vert_rounded, size: 17, color: theme.colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 5),
+                            Text(switch (_sort) {
+                              'data' => 'Most data', 'duration' => 'Validity',
+                              _ => ranked ? 'Recent sales' : 'Recommended',
+                            }, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+                          ]),
+                        ),
+                      ),
+                    ),
                   ]),
                   if (_catalogIncomplete || _showingStaleData)
                     const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: _StaleDataBanner()),
@@ -857,37 +877,40 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Widget _typeSelector() {
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(children: [
-        for (final type in const [
-          ('All', '', Icons.grid_view_rounded),
-          ('eSIM', 'esim', Icons.memory_rounded),
-          ('SIM', 'simcard', Icons.sim_card_outlined),
-          ('Data', 'data', Icons.layers_outlined),
-          ('Daily', 'daily', Icons.calendar_today_outlined),
-        ]) ...[
-          ChoiceChip(
-            avatar: Icon(type.$3, size: 16,
-                color: (_planKind.isNotEmpty ? _planKind : _filters.packageType) == type.$2
-                    ? Colors.white : scheme.onSurfaceVariant),
-            label: Text(type.$1),
-            selected: (_planKind.isNotEmpty ? _planKind : _filters.packageType) == type.$2,
-            selectedColor: const Color(0xFF03A9F4),
-            backgroundColor: scheme.surface,
-            labelStyle: TextStyle(fontWeight: FontWeight.w700,
-                color: (_planKind.isNotEmpty ? _planKind : _filters.packageType) == type.$2
-                    ? Colors.white : scheme.onSurface),
-            showCheckmark: false,
-            shape: const StadiumBorder(),
-            onSelected: (_) => setState(() {
-              _planKind = const ['data', 'daily'].contains(type.$2) ? type.$2 : '';
-              _filters = _filters.copyWith(packageType: _planKind.isEmpty ? type.$2 : '');
-            }),
-          ),
-          const SizedBox(width: 6),
-        ],
-      ]),
+    const blue = Color(0xFF03A9F4);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(children: [
+          for (final type in const [('', 'All plans'), ('esim', 'eSIM'), ('simcard', 'SIM')])
+            Expanded(
+              child: Semantics(
+                selected: _filters.packageType == type.$1,
+                button: true,
+                child: Material(
+                  color: _filters.packageType == type.$1 ? blue : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() {
+                      _filters = _filters.copyWith(packageType: type.$1);
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+                      child: Text(type.$2, textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                          color: _filters.packageType == type.$1 ? Colors.white : scheme.onSurfaceVariant)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 
