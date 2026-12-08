@@ -310,25 +310,37 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final balkans = key.contains('balkan') || label.contains('balkan');
     final caucasus = key.contains('caucas') || p.operatorKey == 'caucasus' || label.contains('caucas');
     final asia = key.contains('asia') || RegExp(r'\basia\b').hasMatch(label);
+    // Balkan coverage here means the Western Balkans travel-market group.
+    // EU member states such as Greece and Croatia remain in Europe.
+    const extendedCodes = {'TR', 'AL', 'BA', 'XK', 'ME', 'MK', 'RS', 'KV'};
+    final coverage = p.supportedCountries
+        .map((c) => c.code.trim().toUpperCase())
+        .where((c) => RegExp(r'^[A-Z]{2}$').hasMatch(c))
+        .toSet();
+    final extended = coverage.any(extendedCodes.contains) ||
+        p.supportedCountries.any((c) => RegExp(
+          r'\b(turkey|türkiye|turkiye|albania|bosnia|kosovo|montenegro|macedonia|serbia)\b',
+          caseSensitive: false,
+        ).hasMatch(c.name));
+    final european = key == 'europe' || country == 'EU' ||
+        RegExp(r'\beurope\b').hasMatch(label);
+    final turkeyOnly = key == 'turkey' || key == 'turkiye' ||
+        (coverage.length == 1 && coverage.contains('TR')) ||
+        p.id.toUpperCase().startsWith('WM-TR-') ||
+        p.id.toUpperCase().startsWith('WM-E-TR-');
+    final explicitBalkans = balkans ||
+        p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D';
     switch (code) {
       case 'REG-EU':
-        final operator = p.operatorKey.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-        final brand = p.displayProvider.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-        if (const {'tsim', 'tsimturkiye', 'pluscell', 'pluscelllite', 'balcell', 'balcelllite'}.contains(operator) ||
-            brand.startsWith('pluscell') ||
-            p.provider.toLowerCase() == 'tsim' ||
-            p.id.toUpperCase().startsWith('WM-TR-') ||
-            p.id.toUpperCase().startsWith('WM-E-TR-')) return false;
-        if (p.provider.toLowerCase() == 'worldmove' &&
-            p.id.toUpperCase().startsWith('WM-E-J1-O-')) return true;
-        if (p.operatorKey == 'movistar' &&
-            p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D') return true;
-        return !global && !balkans && !caucasus && !asia &&
-          (key == 'europe' || country == 'EU' || RegExp(r'\beurope\b').hasMatch(label));
+        if (global || caucasus || asia || turkeyOnly || explicitBalkans || extended) return false;
+        // Do not infer coverage from an operator name or an empty country list.
+        return european && coverage.isNotEmpty &&
+            p.provider.toLowerCase() != 'tsim' &&
+            !p.displayProvider.toLowerCase().startsWith('pluscell') &&
+            !const {'pluscell', 'pluscell-lite', 'balcell', 'balcell-lite'}.contains(p.operatorKey);
       case 'REG-BALKANS':
-        if (p.operatorKey == 'movistar' &&
-            p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D') return true;
-        return !global && balkans;
+        return !global && !caucasus && !asia && !turkeyOnly &&
+            (explicitBalkans || (european && extended));
       case 'REG-WORLD': return global;
       case 'REG-TR':
         final provider = p.provider.toLowerCase().trim();
