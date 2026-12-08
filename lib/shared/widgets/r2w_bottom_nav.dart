@@ -146,49 +146,109 @@ Future<void> showR2WWorkspaceMenu(BuildContext context, AppRole role) async {
   }
 }
 
-class _WorkspaceSidebar extends StatelessWidget {
+class _WorkspaceSidebar extends StatefulWidget {
   const _WorkspaceSidebar({required this.role, required this.name, required this.items, required this.currentPath});
   final AppRole role;
   final String name, currentPath;
   final List<_WorkspaceItem> items;
 
+  @override
+  State<_WorkspaceSidebar> createState() => _WorkspaceSidebarState();
+}
+
+class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
+  String? _expandedGroup;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final group in _groupWorkspaceItems(widget.items)) {
+      if (group.$2.length > 1 && group.$2.any(_selected)) {
+        _expandedGroup = group.$1;
+        break;
+      }
+    }
+  }
+
+  bool _selected(_WorkspaceItem item) =>
+      widget.currentPath == item.route ||
+      widget.currentPath.startsWith('${item.route}/');
+
   String? _asset(String route) => switch (route) {
     '/orders' => 'orders',
     '/reports' => 'usage',
     '/wallet' || '/finance' => 'revenue',
-    '/esims' => 'active_sims',
+    '/esims' || '/sim-inventory' => 'active_sims',
     _ => null,
   };
+
+  String? _groupAsset(String name) => switch (name) {
+    'Sales' || 'Reports' => 'usage',
+    'Finance' => 'revenue',
+    'My SIMs & eSIMs' => 'active_sims',
+    'Physical SIM' => 'sim_esim',
+    _ => null,
+  };
+
+  Widget _icon(String? asset, IconData fallback, {double size = 23}) {
+    if (asset == null) return Icon(fallback, size: size);
+    return Image.asset('assets/images/dashboard/$asset.png',
+      width: size, height: size, fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => Icon(fallback, size: size));
+  }
+
+  Widget _row(_WorkspaceItem item, {bool nested = false}) {
+    final active = _selected(item);
+    return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -3),
+      minTileHeight: 36,
+      minLeadingWidth: 26,
+      horizontalTitleGap: 10,
+      contentPadding: EdgeInsets.only(left: nested ? 34 : 12, right: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      selected: active,
+      selectedColor: const Color(0xFF03A9F4),
+      selectedTileColor: const Color(0xFF03A9F4).withValues(alpha: .12),
+      leading: _icon(_asset(item.route), item.icon),
+      title: Text(item.label, style: TextStyle(fontSize: 13,
+        fontWeight: active ? FontWeight.w800 : FontWeight.w600)),
+      onTap: () => Navigator.of(context).pop(item.route),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final groups = _groupWorkspaceItems(items);
+    final groups = _groupWorkspaceItems(widget.items);
     return SizedBox(
       width: MediaQuery.sizeOf(context).width * .86 > 340 ? 340 : MediaQuery.sizeOf(context).width * .86,
       height: double.infinity,
       child: Material(
-        color: dark ? const Color(0xFF050D19) : theme.colorScheme.surface,
+        color: dark ? const Color(0xFF030A15) : theme.colorScheme.surface,
         elevation: 16,
         child: SafeArea(child: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 8, 12), child: Row(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(14, 4, 6, 4), child: Row(children: [
             Expanded(child: SvgPicture.asset(
               dark ? 'assets/branding/logo-dark-outlined.svg' : 'assets/branding/logo-light-outlined.svg',
-              height: 34, alignment: Alignment.centerLeft)),
+              height: 28, alignment: Alignment.centerLeft)),
             IconButton(tooltip: 'Close menu', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
           ])),
-          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: dark ? const Color(0xFF102C49) : theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(14)),
+          Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 10), child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: dark ? const Color(0xFF030A15) : theme.colorScheme.primary.withValues(alpha: .07),
+              border: Border.all(color: dark ? const Color(0xFF253243) : theme.colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
-              const Icon(Icons.account_circle_outlined, size: 34),
+              Image.asset('assets/images/profile/profile.png', width: 38, height: 38,
+                fit: BoxFit.contain, errorBuilder: (_, _, _) => Icon(Icons.account_circle_outlined, size: 34, color: theme.colorScheme.primary)),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name.trim().isEmpty ? role.label : name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                Text('${role.label} Workspace', style: theme.textTheme.bodySmall),
+                Text(widget.name.trim().isEmpty ? widget.role.label : widget.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                Text('${widget.role.label} Workspace', style: theme.textTheme.bodySmall),
               ])),
             ]))),
           const Divider(height: 1),
@@ -196,38 +256,44 @@ class _WorkspaceSidebar extends StatelessWidget {
             onHorizontalDragEnd: (details) {
               if ((details.primaryVelocity ?? 0) < -250) Navigator.of(context).pop();
             },
-            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), children: [
+            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), children: [
               for (final group in groups)
-                ExpansionTile(
-                  key: PageStorageKey('workspace-${group.$1}'),
-                  initiallyExpanded: group.$2.any((item) => item.route == currentPath) || group.$1 == 'Overview',
-                  maintainState: true,
-                  shape: const Border(), collapsedShape: const Border(),
-                  tilePadding: const EdgeInsets.symmetric(horizontal: 10),
-                  title: Text(group.$1, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  children: [
-                    for (final item in group.$2)
-                      ListTile(
-                        dense: true,
-                        minTileHeight: 46,
-                        contentPadding: const EdgeInsets.only(left: 16, right: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        selected: item.route == currentPath,
-                        selectedColor: const Color(0xFF03A9F4),
-                        selectedTileColor: const Color(0xFF03A9F4).withValues(alpha: .12),
-                        leading: _asset(item.route) == null
-                          ? Icon(item.icon, size: 23)
-                          : Image.asset('assets/images/dashboard/${_asset(item.route)}.png', width: 26, height: 26,
-                              errorBuilder: (_, _, _) => Icon(item.icon, size: 23)),
-                        title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        onTap: () => Navigator.of(context).pop(item.route),
-                      ),
-                  ],
-                ),
+                if (group.$2.length == 1)
+                  _row(group.$2.single)
+                else ...[
+                  Semantics(
+                    expanded: _expandedGroup == group.$1,
+                    button: true,
+                    child: ListTile(
+                      dense: true,
+                      minTileHeight: 40,
+                      visualDensity: const VisualDensity(vertical: -2),
+                      minLeadingWidth: 26,
+                      horizontalTitleGap: 10,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                      leading: _icon(_groupAsset(group.$1), group.$2.first.icon),
+                      title: Text(group.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                      trailing: AnimatedRotation(
+                        turns: _expandedGroup == group.$1 ? .5 : 0,
+                        duration: const Duration(milliseconds: 160),
+                        child: const Icon(Icons.expand_more_rounded, size: 19)),
+                      onTap: () => setState(() => _expandedGroup = _expandedGroup == group.$1 ? null : group.$1),
+                    ),
+                  ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeInOut,
+                    alignment: Alignment.topCenter,
+                    child: _expandedGroup == group.$1
+                      ? Column(children: [for (final item in group.$2) _row(item, nested: true)])
+                      : const SizedBox(width: double.infinity),
+                  ),
+                ],
             ]),
           )),
           const Divider(height: 1),
-          ListTile(leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
+          ListTile(dense: true, minTileHeight: 44,
+            leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
             title: Text('Log out', style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w700)),
             onTap: () => Navigator.of(context).pop('logout')),
         ])),
