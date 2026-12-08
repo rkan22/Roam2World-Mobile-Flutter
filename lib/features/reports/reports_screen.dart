@@ -12,7 +12,6 @@ import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/content_state.dart';
-import '../../shared/widgets/product_pack_image.dart';
 import '../dashboard/dashboard_data.dart';
 import '../dashboard/dashboard_repository.dart';
 import '../orders/order_history.dart';
@@ -44,6 +43,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _period = 30;
   int _reportTab = 0;
   bool _trendOrders = false;
+  String? _trendCurrency;
   DateTimeRange? _customRange;
 
   bool _inPeriod(MobileOrderSummary order) {
@@ -259,7 +259,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ));
   }
 
-  Widget _breakdown(String title, List<MobileOrderSummary> orders, String Function(MobileOrderSummary) key) {
+  Widget _breakdown(String title, List<MobileOrderSummary> orders, String Function(MobileOrderSummary) key, {int? limit}) {
     final counts = <String, int>{};
     for (final order in orders) {
       final label = key(order);
@@ -268,7 +268,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final entries = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: Theme.of(context).textTheme.titleLarge),
-      for (final entry in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(entry.key), trailing: Text('${entry.value}')),
+      for (final entry in entries.take(limit ?? entries.length)) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [Expanded(child: Text(entry.key)), const SizedBox(width: 8), Text('${entry.value}', style: const TextStyle(fontWeight: FontWeight.w700))])),
       if (entries.isEmpty) const Text('No completed orders in this period.'),
     ]));
   }
@@ -300,7 +300,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (rows.isEmpty) const Text('No completed wallet movements.'),
       for (final txn in rows.take(20))
         ListTile(dense: true, contentPadding: EdgeInsets.zero,
-          title: Text(txn.type), subtitle: Text(txn.createdAt?.toLocal().toString() ?? ''),
+          title: Text(txn.type), subtitle: Text(txn.createdAt == null ? 'Date unavailable' : DateFormat('d MMM, HH:mm').format(txn.createdAt!.toLocal())),
           trailing: Text('${txn.currency} ${txn.amount.toStringAsFixed(2)}')),
     ]));
   }
@@ -438,12 +438,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
   ]);
 
   Widget _tabs() => B2BSurface(radius: 14, showShadow: false, padding: const EdgeInsets.all(4),
-    child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+    child: Row(children: [
       for (final entry in ['Overview', 'Sales', 'Orders', 'Usage', 'Wallet'].asMap().entries)
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: ChoiceChip(
-          label: Text(entry.value), selected: _reportTab == entry.key, showCheckmark: false,
-          onSelected: (_) => setState(() => _reportTab = entry.key))),
-    ])));
+        Expanded(child: Semantics(selected: _reportTab == entry.key, button: true,
+          child: InkWell(borderRadius: BorderRadius.circular(10),
+            onTap: () => setState(() => _reportTab = entry.key),
+            child: Container(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+              decoration: BoxDecoration(
+                color: _reportTab == entry.key ? const Color(0xFF07569D) : Colors.transparent,
+                borderRadius: BorderRadius.circular(10)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(entry.value,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                  color: _reportTab == entry.key ? Colors.white : Theme.of(context).colorScheme.onSurface))))))),
+    ]));
 
   List<Widget> _content(DashboardData data) {
     final all = _orders.where(_inPeriod).toList();
@@ -459,19 +466,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final approximate = !fx.hasVerifiedRate && completed.any((o) => o.currency != fx.selectedCurrency && (o.currency == 'EUR' || fx.selectedCurrency == 'EUR'));
     final total = converted.fold<double>(0, (sum, amount) => sum + amount);
     String money(double amount) => '${approximate ? '≈' : ''}${fx.format(amount, fromCurrency: fx.selectedCurrency)}';
-    final currencies = completed.map((o) => o.currency).toSet();
-    final homogeneous = currencies.length <= 1 && completed.every((o) => o.hasVerifiedAmount);
-    final source = currencies.isEmpty ? data.currency : currencies.first;
+    final verified = completed.where((o) => o.hasVerifiedAmount).toList();
+    final currencies = verified.map((o) => o.currency).toSet().toList()..sort();
+    final source = currencies.contains(_trendCurrency) ? _trendCurrency! :
+      currencies.contains(fx.selectedCurrency) ? fx.selectedCurrency :
+      currencies.isNotEmpty ? currencies.first : '';
+    final sourceOrders = verified.where((o) => o.currency == source).toList();
+    final unknown = completed.length - verified.length;
+    final sourceTotal = sourceOrders.fold<double>(0, (sum, o) => sum + o.amount);
+    final profitCovered = _period == 30 && data.period == '30d' &&
+        data.role.toLowerCase() != 'admin' && data.successfulOrders > 0 &&
+        data.successfulOrders == completed.length && data.pricedOrders == data.successfulOrders &&
+        unknown == 0 && currencies.length == 1 && currencies.first == data.currency &&
+        data.grossProfit.isFinite;
     final end = _period == -1 ? _customRange!.end : DateTime.now();
     final start = _period == -1 ? _customRange!.start : _period == 0
       ? all.fold<DateTime>(end, (oldest, o) => o.createdAt!.toLocal().isBefore(oldest) ? o.createdAt!.toLocal() : oldest)
       : DateTime(end.year, end.month, end.day - _period + 1);
-    final daily = _trendOrders || homogeneous ? _dailyRevenue(_trendOrders ? all : completed, start, end, countOrders: _trendOrders) : <_DailyRevenue>[];
+    final daily = _trendOrders || source.isNotEmpty ? _dailyRevenue(_trendOrders ? all : sourceOrders, start, end, countOrders: _trendOrders) : <_DailyRevenue>[];
     final overview = _reportTab == 0;
     return [
       const SizedBox(height: 14),
       if (overview || _reportTab == 1) ...[
-        if (!covered) const Text('Unverified or unconvertible amounts: sales totals hidden.'),
+
         LayoutBuilder(builder: (context, constraints) {
           final columns = constraints.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(14) > 20 ? 1 : constraints.maxWidth >= 900 ? 4 : 2;
           final width = (constraints.maxWidth - 10 * (columns - 1)) / columns;
@@ -479,12 +496,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
             for (final card in [
               _ReportMetric('Total Orders', '${all.length}', 'orders', 'Selected period'),
               _ReportMetric('Active eSIMs', '${data.activeEsimCount}', 'active_sims', 'Current inventory'),
-              _ReportMetric('Sales (${fx.selectedCurrency})', covered ? money(total) : '—', 'revenue', 'Completed sales'),
-              _ReportMetric('Average order', covered && completed.isNotEmpty ? money(total / completed.length) : '—', 'profit', 'Completed orders'),
+              _ReportMetric(covered ? 'Sales (${fx.selectedCurrency})' : 'Verified sales', covered ? money(total) : source.isEmpty ? '—' : '$source ${sourceTotal.toStringAsFixed(2)}', 'revenue', covered ? 'Completed sales' : source.isEmpty ? 'No verified amounts' : 'Partial · $source only'),
+              _ReportMetric('Gross Profit', profitCovered ? '${data.currency} ${data.grossProfit.toStringAsFixed(2)}' : '—', 'profit', profitCovered ? 'Last 30 days' : 'Coverage unavailable'),
             ]) SizedBox(width: width, child: card),
           ]);
         }),
         const SizedBox(height: 14),
+        if (!covered) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('$unknown completed orders without verified amounts. Full sales total unavailable.', style: Theme.of(context).textTheme.bodySmall)),
+        if (!_trendOrders && currencies.length > 1)
+          Wrap(spacing: 6, children: [
+            for (final code in currencies) ChoiceChip(label: Text(code), selected: source == code,
+              onSelected: (_) => setState(() => _trendCurrency = code)),
+          ]),
         _RevenuePanel(daily: daily, countOrders: _trendOrders, currency: source, onChanged: (value) => setState(() => _trendOrders = value)),
         const SizedBox(height: 14),
       ],
@@ -493,8 +516,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         const SizedBox(height: 14),
       ],
       if (overview || _reportTab == 1) ...[
-        if (homogeneous) _PackagesPanel(packages: _topPackages(completed), completedOrders: completed.length, currency: source)
-        else const Text('Package revenue ranking unavailable for mixed or unverified currencies.'),
+        _breakdown('Top Packages · completed order count', completed, (o) => o.packageName, limit: 5),
         const SizedBox(height: 14),
         _breakdown('Completed orders by operator', completed, _operator),
         const SizedBox(height: 14),
@@ -558,15 +580,15 @@ class _ReportMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return B2BSurface(radius: 16, showShadow: false, padding: const EdgeInsets.all(12), child: Column(
+    return B2BSurface(radius: 16, showShadow: false, padding: const EdgeInsets.all(10), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Image.asset('assets/images/dashboard/$asset.png', width: 32, height: 32, fit: BoxFit.contain,
+          Image.asset('assets/images/dashboard/$asset.png', width: 28, height: 28, fit: BoxFit.contain,
             errorBuilder: (_, _, _) => Icon(Icons.analytics_outlined, color: theme.colorScheme.primary)),
           const SizedBox(width: 8),
           Expanded(child: Text(label, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700))),
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 5),
         FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900))),
         const SizedBox(height: 4),
         Text(caption, style: theme.textTheme.bodySmall),
@@ -587,9 +609,9 @@ class _RevenuePanel extends StatelessWidget {
       ChoiceChip(label: const Text('Sales'), selected: !countOrders, showCheckmark: false, onSelected: (_) => onChanged(false)),
       ChoiceChip(label: const Text('Orders'), selected: countOrders, showCheckmark: false, onSelected: (_) => onChanged(true)),
     ]),
-    Text(countOrders ? 'Order count · selected period' : 'Completed sales · $currency', style: Theme.of(context).textTheme.bodySmall),
+    Text(countOrders ? 'Order count · selected period' : 'Verified completed sales · $currency', style: Theme.of(context).textTheme.bodySmall),
     const SizedBox(height: 12),
-    if (daily.isEmpty) const Text('Sales trend unavailable for mixed or unverified currencies.')
+    if (daily.isEmpty) const Text('No verified sales in this period. Select Orders to view order activity.')
     else ...[
       SizedBox(height: 190, width: double.infinity, child: CustomPaint(painter: _RevenueChartPainter(daily.map((d) => d.amount).toList(), Theme.of(context).colorScheme.outlineVariant))),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -662,54 +684,6 @@ class _StatusPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant _StatusPainter oldDelegate) => true;
-}
-
-class _PackagesPanel extends StatelessWidget {
-  const _PackagesPanel({
-    required this.packages,
-    required this.completedOrders,
-    required this.currency,
-  });
-
-  final List<_PackagePerformance> packages;
-  final int completedOrders;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitle(
-          title: 'Top packages',
-          caption: '$completedOrders completed orders',
-        ),
-        const SizedBox(height: B2BSpacing.md),
-        B2BSurface(
-          child: packages.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: B2BSpacing.xl),
-                  child: Text('Completed order data will appear here.'),
-                )
-              : Column(
-                  children: [
-                    for (var index = 0; index < packages.length; index++) ...[
-                      _PackageRow(
-                        rank: index + 1,
-                        name: packages[index].name,
-                        orders: packages[index].orders,
-                        revenue:
-                            CurrencyController.instance.format(packages[index].revenue, fromCurrency: currency),
-                      ),
-                      if (index != packages.length - 1)
-                        const Divider(height: B2BSpacing.xl),
-                    ],
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
 }
 
 class _PortfolioCard extends StatelessWidget {
@@ -787,106 +761,6 @@ List<_DailyRevenue> _dailyRevenue(List<MobileOrderSummary> orders, DateTime star
   return List.generate(buckets.length, (i) => _DailyRevenue(
     label: DateFormat('MMM d').format(first.add(Duration(days: i * step))), amount: buckets[i],
   ));
-}
-
-List<_PackagePerformance> _topPackages(List<MobileOrderSummary> orders) {
-  final grouped = <String, _PackagePerformance>{};
-  for (final order in orders) {
-    final key = order.packageName.trim().isEmpty
-        ? 'eSIM package'
-        : order.packageName.trim();
-    final current = grouped[key];
-    grouped[key] = _PackagePerformance(
-      name: key,
-      orders: (current?.orders ?? 0) + 1,
-      revenue: (current?.revenue ?? 0) + order.amount,
-    );
-  }
-  final items = grouped.values.toList()
-    ..sort((a, b) => b.revenue.compareTo(a.revenue));
-  return items.take(5).toList(growable: false);
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.caption});
-
-  final String title;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-      ),
-      Text(caption, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  );
-}
-
-class _PackageRow extends StatelessWidget {
-  const _PackageRow({
-    required this.rank,
-    required this.name,
-    required this.orders,
-    required this.revenue,
-  });
-
-  final int rank;
-  final String name;
-  final int orders;
-  final String revenue;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            ProductPackImage(label: name, width: 38, height: 50),
-            Positioned(
-              right: -5,
-              bottom: -3,
-              child: CircleAvatar(
-                radius: 9,
-                backgroundColor: scheme.primary,
-                child: Text(
-                  '$rank',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: B2BSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '$orders orders',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        Text(revenue, style: const TextStyle(fontWeight: FontWeight.w800)),
-      ],
-    );
-  }
 }
 
 class _PortfolioValue extends StatelessWidget {
@@ -977,14 +851,3 @@ class _DailyRevenue {
   final double amount;
 }
 
-class _PackagePerformance {
-  const _PackagePerformance({
-    required this.name,
-    required this.orders,
-    required this.revenue,
-  });
-
-  final String name;
-  final int orders;
-  final double revenue;
-}
