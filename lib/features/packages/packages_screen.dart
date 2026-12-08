@@ -597,7 +597,32 @@ class _PackagesScreenState extends State<PackagesScreen> {
         if (RegExp(r'^[A-Z]{2}$').hasMatch(code)) countries.putIfAbsent(code, () => country.name);
       }
     }
-    final flags = countries.keys.take(4).toList();
+    // Orange Spain coverage is verified for these three supplier SKUs.
+    if (_catalogOperatorKey(plans.first) == 'orange-spain' &&
+        plans.every((p) => _orangeSpainSkus.contains(p.id.toUpperCase()))) {
+      const verified = {
+        'AT':'Austria','BE':'Belgium','BG':'Bulgaria','CY':'Cyprus',
+        'HR':'Croatia','CZ':'Czechia','DK':'Denmark','EE':'Estonia',
+        'FI':'Finland','FR':'France','DE':'Germany','GR':'Greece',
+        'HU':'Hungary','IE':'Ireland','IT':'Italy','LV':'Latvia',
+        'LT':'Lithuania','LU':'Luxembourg','MT':'Malta','NL':'Netherlands',
+        'PL':'Poland','PT':'Portugal','RO':'Romania','SK':'Slovakia',
+        'SI':'Slovenia','ES':'Spain','SE':'Sweden',
+      };
+      if (countries.isEmpty) countries.addAll(verified);
+    }
+    const preferred = ['DE', 'FR', 'ES', 'IT', 'GB', 'TR', 'NL', 'CH', 'US'];
+    final sortedCodes = countries.keys.toList()..sort((a, b) {
+      final ai = preferred.indexOf(a);
+      final bi = preferred.indexOf(b);
+      final rank = (ai < 0 ? preferred.length : ai)
+          .compareTo(bi < 0 ? preferred.length : bi);
+      return rank != 0 ? rank : a.compareTo(b);
+    });
+    if (name == 'orange spain' && sortedCodes.remove('ES')) {
+      sortedCodes.insert(0, 'ES');
+    }
+    final flags = sortedCodes.take(4).toList();
     final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
         Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
     return Material(
@@ -635,8 +660,38 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 for (final code in flags) Padding(padding: const EdgeInsets.only(right: 3),
                   child: Tooltip(message: countries[code] ?? code,
                     child: _CatalogFlag(code: code, region: '', size: 18))),
-                if (countries.length > flags.length) Flexible(child: Text('+${countries.length - flags.length}',
-                  maxLines: 1, style: const TextStyle(fontSize: 9, color: Color(0xFF475569)))),
+                if (countries.length > flags.length)
+                  Flexible(child: InkWell(
+                    onTap: () => showModalBottomSheet<void>(
+                      context: context, isScrollControlled: true,
+                      showDragHandle: true,
+                      builder: (sheetContext) => SafeArea(
+                        child: SizedBox(
+                          height: MediaQuery.sizeOf(sheetContext).height * .60,
+                          child: Column(children: [
+                            Padding(padding: const EdgeInsets.all(16),
+                              child: Text('$label · ${countries.length} countries',
+                                style: Theme.of(sheetContext).textTheme.titleMedium)),
+                            Expanded(child: ListView.builder(
+                              itemCount: sortedCodes.length,
+                              itemBuilder: (_, index) {
+                                final code = sortedCodes[index];
+                                return ListTile(
+                                  dense: true,
+                                  leading: _CatalogFlag(code: code, region: '', size: 28),
+                                  title: Text(countries[code] ?? code),
+                                  trailing: Text(code),
+                                );
+                              },
+                            )),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    child: Text('+${countries.length - flags.length}',
+                      maxLines: 1, style: const TextStyle(fontSize: 9,
+                        color: Color(0xFF475569), fontWeight: FontWeight.w700)),
+                  )),
               ])),
             ])),
         ])),
@@ -993,7 +1048,7 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
         diameterRatio: 2.2,
         perspective: .003,
         squeeze: 1,
-        overAndUnderCenterOpacity: .42,
+        overAndUnderCenterOpacity: .68,
         onSelectedItemChanged: (index) {
           if (mounted) setState(() => _selected = index);
         },
@@ -1188,8 +1243,8 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name == 'lebara' ? 'operator_lebara.png' : null;
     if (raster != null) {
       return Container(
-        height: height,
-        constraints: BoxConstraints(maxWidth: height * 4.8),
+        height: name == 'lebara' ? 24 : height,
+        constraints: BoxConstraints(maxWidth: name == 'lebara' ? 90 : height * 4.8),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Image.asset('assets/branding/$raster',
           fit: BoxFit.contain, semanticLabel: operator,
