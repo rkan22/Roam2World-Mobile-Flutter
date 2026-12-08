@@ -810,7 +810,11 @@ class _OperatorPlanCard extends StatelessWidget {
           (m) => '${m[1]} ${m[2]}');
     final daily = _PackagesScreenState._isDaily(package);
     final premium = package.id.toUpperCase().contains('10MAX');
-    final title = premium ? '${package.destination} Premium (Daily)' : package.destination;
+    final sku = package.id.toUpperCase();
+    final americaPlus = package.operatorKey == 'movistar' &&
+        sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-');
+    final title = americaPlus ? 'USA – America Plus' :
+        premium ? '${package.destination} Premium (Daily)' : package.destination;
     final dark = theme.brightness == Brightness.dark;
     final operatorLabel = package.provider.toLowerCase() == 'worldmove' &&
         physical && package.id.toUpperCase().startsWith('WM-TR-') ? 'Turkcell' : operator;
@@ -828,7 +832,7 @@ class _OperatorPlanCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _CatalogFlag(code: code, region: region, size: 36),
+              _CatalogFlag(code: americaPlus ? 'US' : code, region: americaPlus ? 'usa' : region, size: 36),
               const SizedBox(width: 8),
               Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
