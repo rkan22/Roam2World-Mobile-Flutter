@@ -650,7 +650,18 @@ class _PackagesScreenState extends State<PackagesScreen> {
     if (name == 'orange spain' && sortedCodes.remove('ES')) {
       sortedCodes.insert(0, 'ES');
     }
-    final flags = sortedCodes.take(4).toList();
+    // Operator cover badges are commercial region markers, not package coverage.
+    // Keep the API country list unchanged for the coverage details.
+    final coverFlags = switch (operatorKey) {
+      'pluscell-lite' => const ['EU', 'TR', 'RS'],
+      'pluscell' => const ['EU', 'TR', 'RS', 'BA', 'MK', 'AL'],
+      _ => null,
+    };
+    final flags = coverFlags ?? sortedCodes.take(4).toList();
+    const coverFlagNames = {
+      'EU': 'Europe', 'TR': 'Türkiye', 'RS': 'Serbia',
+      'BA': 'Bosnia and Herzegovina', 'MK': 'North Macedonia', 'AL': 'Albania',
+    };
     final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
         Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
     final cardBorder = dark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
@@ -706,10 +717,17 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 style: const TextStyle(color: Color(0xFF475569), fontSize: 10, fontWeight: FontWeight.w600)),
               const SizedBox(height: 3),
               SizedBox(height: 19, child: Row(children: [
-                for (final code in flags) Padding(padding: const EdgeInsets.only(right: 3),
-                  child: Tooltip(message: countries[code] ?? code,
-                    child: _CatalogFlag(code: code, region: '', size: 18))),
-                if (countries.length > flags.length)
+                for (final code in flags)
+                  if (coverFlags != null)
+                    Flexible(child: Padding(padding: const EdgeInsets.only(right: 2),
+                      child: FittedBox(fit: BoxFit.scaleDown,
+                        child: Tooltip(message: coverFlagNames[code] ?? code,
+                          child: _CatalogFlag(code: code, region: '', size: 17)))))
+                  else
+                    Padding(padding: const EdgeInsets.only(right: 3),
+                      child: Tooltip(message: countries[code] ?? code,
+                        child: _CatalogFlag(code: code, region: '', size: 18))),
+                if (coverFlags == null && countries.length > flags.length)
                   Flexible(child: InkWell(
                     onTap: () => showModalBottomSheet<void>(
                       context: context, isScrollControlled: true,
