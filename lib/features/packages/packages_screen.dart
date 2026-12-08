@@ -552,43 +552,86 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Widget _destinations() {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final available = _countryOptions.map((c) => c.code).toSet();
     final destinations = const [('EU', 'Europe'), ('TR', 'Türkiye'),
-      ('ES', 'Spain'), ('GB', 'UK'), ('US', 'USA')]
+      ('ES', 'Spain'), ('GB', 'United Kingdom'), ('US', 'United States'),
+      ('DE', 'Germany'), ('CA', 'Canada')]
         .where((item) => available.contains(item.$1)).toList();
+    if (destinations.isEmpty) return const SizedBox.shrink();
+    final fx = CurrencyController.instance;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('Popular Destinations',
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
         TextButton(onPressed: _showCatalogFilters, child: const Text('View all')),
       ]),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final item in destinations) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() => _filters = _filters.copyWith(
-                countryCode: _filters.countryCode == item.$1 ? '' : item.$1)),
-              child: Container(
-                width: 64, padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _filters.countryCode == item.$1
-                      ? theme.colorScheme.primary : theme.colorScheme.outlineVariant),
+      LayoutBuilder(builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 850 ? 4 : constraints.maxWidth >= 290 ? 2 : 1;
+        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final item in destinations)
+            SizedBox(width: width, child: Builder(builder: (context) {
+              final plans = _packages.where((p) =>
+                (_filters.packageType.isEmpty || p.packageType == _filters.packageType) &&
+                (p.countryCode.toUpperCase() == item.$1 ||
+                  (item.$1 == 'EU' && p.destinationKey == 'europe') ||
+                  (item.$1 == 'TR' && p.destinationKey == 'turkey') ||
+                  p.supportedCountries.any((country) => country.code.toUpperCase() == item.$1))).toList();
+              final prices = <double>[];
+              for (final p in plans) {
+                if (!p.canPurchase || !p.isPriceAvailable) continue;
+                final value = fx.conversionOrNull(p.price, fromCurrency: p.currency);
+                if (value != null && value.isFinite && value >= 0) prices.add(value);
+              }
+              prices.sort();
+              final operators = plans.map(_publicOperator).toSet();
+              final selected = _filters.countryCode == item.$1;
+              final price = prices.isEmpty ? null : fx.format(prices.first, fromCurrency: fx.selectedCurrency);
+              return Material(
+                color: dark ? const Color(0xFF030A15) : Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant)),
+                elevation: dark ? 0 : 1,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => setState(() => _filters = _filters.copyWith(
+                    countryCode: selected ? '' : item.$1)),
+                  child: Padding(padding: const EdgeInsets.all(12), child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        _CatalogFlag(code: item.$1, region: '', size: 36),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(item.$2, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                      ]),
+                      const SizedBox(height: 9),
+                      Text('${plans.length} available plans', style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 14),
+                      Row(children: [
+                        Icon(Icons.cell_tower_rounded, size: 15, color: theme.colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 5),
+                        Expanded(child: Text(operators.length == 1 ? operators.first :
+                          operators.isEmpty ? 'Travel plans' : '${operators.length} operators',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall)),
+                      ]),
+                      const SizedBox(height: 7),
+                      Text(price == null ? 'View available prices' : 'From $price',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 9),
+                      Row(children: [
+                        Expanded(child: Text(selected ? 'Show all plans' : 'See plans',
+                          style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.primary),
+                      ]),
+                    ],
+                  )),
                 ),
-                child: Column(children: [
-                  _CatalogFlag(code: item.$1, region: '', size: 36),
-                  const SizedBox(height: 4),
-                  Text(item.$2, style: theme.textTheme.labelSmall),
-                ]),
-              ),
-            ),
-            const SizedBox(width: 7),
-          ],
-        ]),
-      ),
+              );
+            })),
+        ]);
+      }),
     ]);
   }
 
