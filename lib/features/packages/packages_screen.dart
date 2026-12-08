@@ -588,7 +588,18 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final dark = theme.brightness == Brightness.dark;
     final label = _catalogOperatorLabel(plans.first);
     final accent = _operatorAccent(label);
-    final photoCover = _filters.countryCode == 'REG-EU';
+    const europePhotos = <String, (String, String, String, String, String, String)>{
+      'masorange': ('Paris', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/The_Eiffel_Tower_from_the_River_Seine.jpg/330px-The_Eiffel_Tower_from_the_River_Seine.jpg', 'https://commons.wikimedia.org/wiki/File:The_Eiffel_Tower_from_the_River_Seine.jpg', 'Eutouring', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      'worldmove': ('Amsterdam', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Amsterdam_houses.jpg/250px-Amsterdam_houses.jpg', 'https://commons.wikimedia.org/wiki/File:Amsterdam_houses.jpg', 'Rudolphous', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      'llamaya': ('Barcelona', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Sagrada_familia.jpg/330px-Sagrada_familia.jpg', 'https://commons.wikimedia.org/wiki/File:Sagrada_familia.jpg', 'Ulrich Egert', 'CC BY 2.5', 'https://creativecommons.org/licenses/by/2.5/'),
+      'orange-spain': ('Madrid', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Gran_Via%2C_Madrid.jpg/330px-Gran_Via%2C_Madrid.jpg', 'https://commons.wikimedia.org/wiki/File:Gran_Via,_Madrid.jpg', 'Nicolas Vigier', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'),
+      'vodafone': ('Berlin', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/The_Brandenburg_Gate.jpg/330px-The_Brandenburg_Gate.jpg', 'https://commons.wikimedia.org/wiki/File:The_Brandenburg_Gate.jpg', 'Nirmal Dulal', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+      'ctexcel': ('London', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/London-_Tower_Bridge.jpg/330px-London-_Tower_Bridge.jpg', 'https://commons.wikimedia.org/wiki/File:London-_Tower_Bridge.jpg', 'Jorge Franganillo', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/'),
+      'o2': ('Prague', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Prague_castle_panorama.jpg/330px-Prague_castle_panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Prague_castle_panorama.jpg', 'Estec sarl.', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'),
+      'lebara': ('Lisbon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Lisbon_OldCity_Panorama.jpg/330px-Lisbon_OldCity_Panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Lisbon_OldCity_Panorama.jpg', 'Mgimelfarb', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+    };
+    final photo = _filters.countryCode == 'REG-EU' ? europePhotos[_catalogOperatorKey(plans.first)] : null;
+    final photoCover = photo != null;
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
     final name = label.toLowerCase();
     final countries = <String, String>{};
@@ -639,10 +650,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
             colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
             stops: const [0, .72, 1]))),
           if (photoCover) ...[
-            Positioned.fill(child: Image.asset(
-              'assets/images/products/destination_europe.png',
-              fit: BoxFit.cover, alignment: Alignment.centerRight,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            Positioned.fill(child: Image.network(
+              photo!.$2, fit: BoxFit.cover, alignment: Alignment.centerRight,
+              cacheWidth: 480,
+              errorBuilder: (_, _, _) => Image.asset(
+                'assets/images/products/destination_europe.png',
+                fit: BoxFit.cover, alignment: Alignment.centerRight,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             )),
             const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
@@ -708,6 +723,21 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   )),
               ])),
             ])),
+          if (photo != null)
+            Positioned(top: 2, right: 2, child: Semantics(
+              button: true, label: 'Photo credits',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => showDialog<void>(context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(photo.$1),
+                    content: SelectableText('Photo: ${photo.$4} / Wikimedia Commons\n${photo.$5}\n${photo.$3}\n${photo.$6}\nDisplayed with crop and gradient.'),
+                    actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
+                  )),
+                child: const Padding(padding: EdgeInsets.all(3),
+                  child: Icon(Icons.info_outline, size: 12, color: Color(0xFF475569))),
+              ),
+            )),
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 5),
           child: _OperatorPlanWheel(
@@ -1090,6 +1120,22 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
           icon: const Icon(Icons.chevron_right_rounded),
         )),
       ]),
+      SizedBox(
+        width: double.infinity, height: 29,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            backgroundColor: const Color(0xFF03A9F4),
+            foregroundColor: Colors.white,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          onPressed: () => widget.onOpen(widget.plans[_selected]),
+          child: Text(widget.plans[_selected].canPurchase ? 'Order' : 'Details',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+        ),
+      ),
     ]);
   }
 }
