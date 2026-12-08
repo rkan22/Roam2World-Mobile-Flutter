@@ -581,9 +581,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   const SizedBox(height: 8),
                   if (_loading) const ContentLoadingState(label: 'Loading plans...')
                   else if (visible.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No matching plans'))
-                  else for (final group in groupedPlans.values)
-                    Padding(padding: const EdgeInsets.only(bottom: 12),
-                      child: _operatorPackageCard(group)),
+                  else LayoutBuilder(builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 760 ? 4 : constraints.maxWidth >= 300 ? 2 : 1;
+                    final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+                    return Wrap(spacing: 10, runSpacing: 12, children: [
+                      for (final group in groupedPlans.values)
+                        SizedBox(width: width, child: _operatorPackageCard(group)),
+                    ]);
+                  }),
                 ])),
             ],
           ),
@@ -592,44 +597,72 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
+  Color _operatorAccent(String label) {
+    final name = label.toLowerCase();
+    if (name.contains('vodafone')) return const Color(0xFFC40016);
+    if (name.contains('orange')) return const Color(0xFFC65300);
+    if (name.contains('llamaya')) return const Color(0xFF65308C);
+    if (name.contains('kpn') || name.contains('pluscell')) return const Color(0xFF237846);
+    if (name.contains('movistar')) return const Color(0xFF007EB4);
+    return const Color(0xFF14628E);
+  }
+
   Widget _operatorPackageCard(List<MobilePackage> plans) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final label = _catalogOperatorLabel(plans.first);
+    final accent = _operatorAccent(label);
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
+    final region = _destinationsList.where((r) => r.$1 == _filters.countryCode).firstOrNull;
+    final image = region?.$4 ?? 'global';
     return Material(
-      color: dark ? const Color(0xFF030A15) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      color: dark ? const Color(0xFF0C1422) : Colors.white,
+      elevation: dark ? 0 : 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: scheme.outlineVariant)),
-      child: Padding(padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            SizedBox(width: 76, height: 60, child: Center(
-              child: _CatalogOperatorLogo(operator: label, height: 54))),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-              Text('$_selectedCountryLabel · $types', style: theme.textTheme.bodySmall),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AspectRatio(aspectRatio: 1.65, child: Stack(fit: StackFit.expand, children: [
+          ColoredBox(color: accent),
+          Image.asset('assets/images/products/destination_$image.png',
+            fit: BoxFit.cover, filterQuality: FilterQuality.high,
+            errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [accent, accent.withValues(alpha: .93), accent.withValues(alpha: .40)],
+            stops: const [0, .48, 1]))),
+          Padding(padding: const EdgeInsets.all(10), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: Container(padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: Colors.white,
+                    borderRadius: BorderRadius.circular(10)),
+                  child: _CatalogOperatorLogo(operator: label, height: 32)))),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text('$_selectedCountryLabel · $types', maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
             ])),
-            Text('${plans.length} plans', style: theme.textTheme.labelMedium?.copyWith(
-              color: scheme.primary, fontWeight: FontWeight.w700)),
-          ]),
-          const SizedBox(height: 14),
-          LayoutBuilder(builder: (context, constraints) {
-            final columns = (constraints.maxWidth / 72).floor().clamp(1, 12).toInt();
-            final width = ((constraints.maxWidth - (columns - 1) * 6) / columns).clamp(0.0, 76.0).toDouble();
-            return Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final p in plans)
-                SizedBox(width: width, height: width,
-                  child: _operatorPlanTile(p)),
-            ]);
-          }),
         ])),
+        Padding(padding: const EdgeInsets.all(7), child: LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 300 ? 4 : 2;
+          final width = (constraints.maxWidth - (columns - 1) * 5) / columns;
+          return Wrap(spacing: 5, runSpacing: 5, children: [
+            for (final p in plans)
+              SizedBox(width: width, height: width, child: _operatorPlanTile(p, accent)),
+          ]);
+        })),
+        Padding(padding: const EdgeInsets.fromLTRB(9, 0, 9, 8),
+          child: Text('${plans.length} plans', style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant))),
+      ]),
     );
   }
 
-  Widget _operatorPlanTile(MobilePackage p) {
+  Widget _operatorPlanTile(MobilePackage p, Color accent) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
@@ -640,12 +673,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
         ? CurrencyController.instance.format(p.price, fromCurrency: p.currency)
         : 'Price on request';
     return Material(
-      color: dark ? const Color(0xFF111D2C) : const Color(0xFFF3F8FC),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11),
-        side: BorderSide(color: scheme.primary.withValues(alpha: .22))),
-      child: InkWell(borderRadius: BorderRadius.circular(11),
+      color: dark ? const Color(0xFF111D2C) : Color.alphaBlend(accent.withValues(alpha: .045), Colors.white),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: accent.withValues(alpha: .25))),
+      child: InkWell(borderRadius: BorderRadius.circular(10),
         onTap: () => context.push('/packages/detail', extra: p),
-        child: Padding(padding: const EdgeInsets.all(5),
+        child: Padding(padding: const EdgeInsets.all(4),
           child: FittedBox(fit: BoxFit.scaleDown, child: Column(
             mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(unlimited ? '∞ Unlimited' : '$data${_isDaily(p) ? '/day' : ''}',
@@ -653,9 +686,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
               const SizedBox(height: 3),
               Text(p.validityLabel, style: theme.textTheme.labelSmall),
               Text(p.packageType == 'simcard' ? 'SIM' : 'eSIM', style: theme.textTheme.labelSmall),
-              const SizedBox(height: 3),
-              Text(price, style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(color: dark ? scheme.primary.withValues(alpha: .15) : accent,
+                  borderRadius: BorderRadius.circular(7)),
+                child: Text(price, style: theme.textTheme.labelSmall?.copyWith(
+                  color: dark ? scheme.primary : Colors.white, fontWeight: FontWeight.w800))),
             ]))),
       ),
     );
