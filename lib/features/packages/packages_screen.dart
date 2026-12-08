@@ -288,84 +288,58 @@ class _PackagesScreenState extends State<PackagesScreen> {
     ('REG-US', 'USA', 'US', 'usa'),
   ];
 
+  static const _orangeSpainSkus = {
+    'PE_693930774D206', 'PE_693930774C083', 'PE_6939307749127',
+  };
+
   static bool _showCatalogPackage(MobilePackage p) {
     final provider = p.provider.trim().toLowerCase();
     if (provider == 'tgt') return false;
     if (provider != 'cxtravel') return true;
-    final operator = p.operatorKey.trim().toLowerCase();
-    final label = '${p.displayProvider} ${p.name}'.toLowerCase();
-    final orange = operator.startsWith('orange') ||
-        RegExp(r'\borange\b').hasMatch(label);
-    if (!orange) return true;
-    return !_matchesDestination(p, 'REG-EU') &&
-        !_matchesDestination(p, 'REG-BALKANS');
+    final text = '${p.operatorKey} ${p.displayProvider} ${p.name}'.toLowerCase();
+    return !text.contains('orange') || _orangeSpainSkus.contains(p.id.toUpperCase()) ||
+        text.contains('orange-es') || text.contains('orange spain');
   }
 
   static bool _matchesDestination(MobilePackage p, String code) {
     final key = p.destinationKey.toLowerCase().trim();
     final label = '${p.destination} ${p.name} ${p.displayProvider}'.toLowerCase();
     final country = p.countryCode.toUpperCase();
+    final operator = _catalogOperatorKey(p);
+    final sku = p.id.toUpperCase();
+    final provider = p.provider.toLowerCase();
     final global = key == 'global' || key == 'world' ||
-      p.operatorKey == 'orange-world' || RegExp(r'\b(global|worldwide|world)\b').hasMatch(label);
-    final balkans = key.contains('balkan') || label.contains('balkan');
-    final caucasus = key.contains('caucas') || p.operatorKey == 'caucasus' || label.contains('caucas');
-    final asia = key.contains('asia') || RegExp(r'\basia\b').hasMatch(label);
-    // Balkan coverage here means the Western Balkans travel-market group.
-    // EU member states such as Greece and Croatia remain in Europe.
-    const extendedCodes = {'TR', 'AL', 'BA', 'XK', 'ME', 'MK', 'RS', 'KV'};
-    final coverage = p.supportedCountries
-        .map((c) => c.code.trim().toUpperCase())
-        .where((c) => RegExp(r'^[A-Z]{2}$').hasMatch(c))
-        .toSet();
-    final extended = coverage.any(extendedCodes.contains) ||
-        p.supportedCountries.any((c) => RegExp(
-          r'\b(turkey|türkiye|turkiye|albania|bosnia|kosovo|montenegro|macedonia|serbia)\b',
-          caseSensitive: false,
-        ).hasMatch(c.name));
-    final european = key == 'europe' || country == 'EU' ||
-        RegExp(r'\beurope\b').hasMatch(label);
-    final turkeyOnly = key == 'turkey' || key == 'turkiye' ||
-        (coverage.length == 1 && coverage.contains('TR')) ||
-        p.id.toUpperCase().startsWith('WM-TR-') ||
-        p.id.toUpperCase().startsWith('WM-E-TR-');
-    final explicitBalkans = balkans ||
-        p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D';
+        RegExp(r'\b(global|worldwide|world)\b').hasMatch(label);
+    final caucasus = key.contains('caucas') || operator == 'caucasus' || label.contains('caucas');
+    final turkey = key == 'turkey' || key == 'turkiye' || sku.startsWith('WM-TR-') ||
+        sku.startsWith('WM-E-TR-') || (country == 'TR' && p.supportedCountries.length <= 1);
+    final european = key == 'europe' || country == 'EU' || label.contains('europe') ||
+        label.contains('eu&') || label.contains('eu switzerland');
     switch (code) {
       case 'REG-EU':
-        if (global || caucasus || asia || turkeyOnly || explicitBalkans || extended) return false;
-        // Do not infer coverage from an operator name or an empty country list.
-        return european && coverage.isNotEmpty &&
-            p.provider.toLowerCase() != 'tsim' &&
-            !p.displayProvider.toLowerCase().startsWith('pluscell') &&
-            !const {'pluscell', 'pluscell-lite', 'balcell', 'balcell-lite'}.contains(p.operatorKey);
-      case 'REG-BALKANS':
-        return !global && !caucasus && !asia && !turkeyOnly &&
-            (explicitBalkans || (european && extended));
-      case 'REG-WORLD': return global;
+        if (operator == 'orange-spain') return !global;
+        if (provider == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return true;
+        if (provider == 'airhub' && operator == 'vodafone') return true;
+        return !global && !turkey && !caucasus && european &&
+            const {'llamaya', 'vodafone'}.contains(operator);
+      case 'REG-WORLD':
+        return provider == 'worldmove' && sku.startsWith('WM-E-J1-WLD-O-');
       case 'REG-TR':
-        final provider = p.provider.toLowerCase().trim();
-        if (provider != 'tsim' && provider != 'worldmove') return false;
-        return !global && !balkans && !caucasus && !asia &&
-          (key == 'turkey' || key == 'turkiye' ||
-            (country == 'TR' && p.supportedCountries.length <= 1));
+        return turkey && const {'catalog-turkcell', 'tsim-turkiye'}.contains(operator);
+      case 'REG-BALKANS':
+        return !global && !turkey && !caucasus &&
+            const {'pluscell', 'pluscell-lite'}.contains(operator);
       case 'REG-CAUCASUS':
-        return caucasus && (p.provider.toLowerCase() == 'tsim' ||
-          const ['tsim', 'pluscell', 'balcell', 'caucasus'].contains(p.operatorKey));
+        return caucasus && (provider == 'tsim' || operator == 'caucasus');
       case 'REG-ASIA':
-        if (p.operatorKey != 'movistar') return false;
-        return p.id.toUpperCase().startsWith('MOVISTAR-UNL-ASIA-') ||
-          (!global && !caucasus && asia);
+        return operator == 'movistar' && sku.startsWith('MOVISTAR-UNL-ASIA-');
       case 'REG-US':
-        if (p.operatorKey != 'movistar') return false;
-        final sku = p.id.toUpperCase();
-        return sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-') ||
-          key == 'usa' || key == 'united-states' || country == 'US' ||
-          p.supportedCountries.any((c) => c.code.toUpperCase() == 'US');
+        return operator == 'movistar' && sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-');
       default:
-        return (code == 'EU' && key == 'europe') ||
-          (code == 'TR' && key == 'turkey') ||
-          country == code.toUpperCase() ||
-          p.supportedCountries.any((country) => country.code.toUpperCase() == code.toUpperCase());
+        return (code == 'EU' && _matchesDestination(p, 'REG-EU')) ||
+            (code == 'TR' && _matchesDestination(p, 'REG-TR')) ||
+            country == code.toUpperCase() ||
+            p.supportedCountries.any((c) => c.code.toUpperCase() == code.toUpperCase());
     }
   }
 
@@ -616,6 +590,70 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final accent = _operatorAccent(label);
     final types = plans.map((p) => p.packageType == 'simcard' ? 'SIM' : 'eSIM').toSet().join(' / ');
     final name = label.toLowerCase();
+    final countries = <String, String>{};
+    for (final p in plans) {
+      for (final country in p.supportedCountries) {
+        final code = country.code.trim().toUpperCase();
+        if (RegExp(r'^[A-Z]{2}
+    final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
+        Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
+    return Material(
+      clipBehavior: Clip.antiAlias,
+      color: dark ? const Color(0xFF0C1422) : Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AspectRatio(aspectRatio: 1.35, child: Stack(fit: StackFit.expand, children: [
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
+            stops: const [0, .72, 1]))),
+          Positioned(right: -24, bottom: -42, child: Container(
+            width: 120, height: 120,
+            decoration: BoxDecoration(shape: BoxShape.circle,
+              border: Border.all(color: accent.withValues(alpha: .17), width: name.contains('masorange') ? 22 : 13)))),
+          Positioned(right: -39, bottom: -57, child: Container(
+            width: 150, height: 150,
+            decoration: BoxDecoration(shape: BoxShape.circle,
+              border: Border.all(color: accent.withValues(alpha: .14), width: 1)))),
+          Padding(padding: const EdgeInsets.all(10), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: _CatalogOperatorLogo(operator: label, height: 34))),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF18283D), fontSize: 13, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text('$_selectedCountryLabel · $types', maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF475569), fontSize: 10, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 5),
+              SizedBox(height: 19, child: Row(children: [
+                for (final code in flags) Padding(padding: const EdgeInsets.only(right: 3),
+                  child: Tooltip(message: countries[code] ?? code,
+                    child: _CatalogFlag(code: code, region: '', size: 18))),
+                if (countries.length > flags.length) Flexible(child: Text('+${countries.length - flags.length}',
+                  maxLines: 1, style: const TextStyle(fontSize: 9, color: Color(0xFF475569)))),
+              ])),
+            ])),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+          child: _OperatorPlanWheel(
+            key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
+            plans: plans,
+            accent: const Color(0xFF03A9F4),
+            onOpen: (p) => context.push('/packages/detail', extra: p),
+            isDaily: _isDaily,
+          )),
+
+      ]),
+    );
+  }
+
+).hasMatch(code)) countries.putIfAbsent(code, () => country.name);
+      }
+    }
+    final flags = countries.keys.where((code) => const {'TR','DE','ES','FR','GB','IT','US','NL','BE','AL','RS','BA','ME','MK','XK','CH','GR'}.contains(code)).take(4).toList();
     final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
         Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
     return Material(
@@ -654,7 +692,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           child: _OperatorPlanWheel(
             key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
             plans: plans,
-            accent: accent,
+            accent: const Color(0xFF03A9F4),
             onOpen: (p) => context.push('/packages/detail', extra: p),
             isDaily: _isDaily,
           )),
@@ -801,7 +839,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 if (value != null && value.isFinite && value > 0) prices.add(value);
               }
               prices.sort();
-              final operators = plans.map(_publicOperator).toSet();
+              final operators = plans.map(_catalogOperatorKey).toSet();
               final selected = _filters.countryCode == item.$1;
               final price = prices.isEmpty ? null : fx.format(prices.first, fromCurrency: fx.selectedCurrency);
               return Material(
@@ -841,18 +879,42 @@ class _PackagesScreenState extends State<PackagesScreen> {
   }
 
   static String _catalogOperatorKey(MobilePackage p) {
-    if (p.provider.toLowerCase() == 'worldmove' &&
-        p.packageType == 'simcard' && p.id.toUpperCase().startsWith('WM-TR-')) {
-      return 'catalog-turkcell';
+    final provider = p.provider.toLowerCase();
+    final sku = p.id.toUpperCase();
+    final key = p.operatorKey.toLowerCase().replaceAll('_', '-');
+    final text = '${p.displayProvider} ${p.name}'.toLowerCase();
+    if (provider == 'cxtravel' && (_orangeSpainSkus.contains(sku) ||
+        key == 'orange-es' || text.contains('orange-es') || text.contains('orange spain'))) return 'orange-spain';
+    if (provider == 'worldmove') {
+      if (sku.startsWith('WM-E-J1-WLD-O-')) return 'orange-world';
+      if (sku.startsWith('WM-E-J1-O-')) return 'worldmove';
+      if (sku.startsWith('WM-TR-') || sku.startsWith('WM-E-TR-')) return 'catalog-turkcell';
     }
-    return p.operatorKey.isEmpty ? 'catalog-other' : p.operatorKey;
+    if (provider == 'tsim' && (key == 'tsim-turkiye' || key == 'turkey' ||
+        key == 'turktelekom' || p.destinationKey == 'turkey' || p.destinationKey == 'turkiye')) return 'tsim-turkiye';
+    if (key == 'caucasus' || p.destinationKey.toLowerCase().contains('caucas')) return 'caucasus';
+    if (const {'balcell-lite', 'pluscell-lite'}.contains(key) || text.contains('pluscell lite')) return 'pluscell-lite';
+    if (const {'balcell', 'pluscell', 'tsim'}.contains(key)) return 'pluscell';
+    if (key == 'llamaya' || text.contains('llamaya') || text.contains('llamya')) return 'llamaya';
+    if (key == 'vodafone' || key.startsWith('vodafone-') || text.contains('vodafone')) return 'vodafone';
+    return key.isEmpty ? 'catalog-other' : key;
   }
 
   String _catalogOperatorLabel(MobilePackage p) {
-    if (_catalogOperatorKey(p) == 'catalog-turkcell') return 'Turkcell';
-    if (p.operatorKey == 'caucasus') return 'Pluscell Caucasus';
-    return _operators.where((item) => item.$2 == p.operatorKey)
-        .firstOrNull?.$1 ?? _publicOperator(p);
+    final key = _catalogOperatorKey(p);
+    return switch (key) {
+      'catalog-turkcell' => 'Turkcell',
+      'tsim-turkiye' => 'Türk Telekom',
+      'orange-spain' => 'Orange Spain',
+      'worldmove' => 'Orange Europe',
+      'orange-world' => 'Orange World',
+      'pluscell' => 'Pluscell',
+      'pluscell-lite' => 'Pluscell Lite',
+      'caucasus' => 'Pluscell Caucasus',
+      'llamaya' => 'Llamaya',
+      'vodafone' => 'Vodafone',
+      _ => _operators.where((item) => item.$2 == p.operatorKey).firstOrNull?.$1 ?? _publicOperator(p),
+    };
   }
 
   String _regionalOperator = '';
