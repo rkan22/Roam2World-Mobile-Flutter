@@ -249,6 +249,14 @@ class _WorkspaceSidebar extends StatefulWidget {
 class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
   String? _expandedGroup;
 
+  String _section(String group) => switch (group) {
+    'Overview' || 'Catalog' || 'My SIMs & eSIMs' || 'Sales' || 'Reports' || 'Physical SIM' => 'Workspace',
+    'Account' || 'Communication' => 'Account',
+    _ => 'Business Management',
+  };
+
+  Duration get _motion => MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220);
+
   @override
   void initState() {
     super.initState();
@@ -289,22 +297,34 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
 
   Widget _row(_WorkspaceItem item, {bool nested = false}) {
     final active = _selected(item);
-    return ListTile(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: AnimatedContainer(
+      duration: _motion,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        color: active ? const Color(0xFF03A9F4).withValues(alpha: .10) : Colors.transparent,
+        border: Border.all(color: active ? const Color(0xFF03A9F4).withValues(alpha: .28) : Colors.transparent),
+      ),
+      child: Stack(alignment: Alignment.centerLeft, children: [
+        AnimatedContainer(duration: _motion, width: 3, height: active ? 24 : 0,
+          decoration: BoxDecoration(color: const Color(0xFF03A9F4), borderRadius: BorderRadius.circular(3))),
+        ListTile(
       dense: true,
       visualDensity: const VisualDensity(vertical: -3),
       minTileHeight: 36,
       minLeadingWidth: 26,
       horizontalTitleGap: 10,
-      contentPadding: EdgeInsets.only(left: nested ? 34 : 12, right: 10),
+      contentPadding: EdgeInsets.only(left: nested ? 12 : 12, right: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       selected: active,
       selectedColor: const Color(0xFF03A9F4),
-      selectedTileColor: const Color(0xFF03A9F4).withValues(alpha: .12),
+      selectedTileColor: Colors.transparent,
       leading: _icon(_asset(item.route), item.icon),
       title: Text(item.label, style: TextStyle(fontSize: 13,
         fontWeight: active ? FontWeight.w800 : FontWeight.w600)),
       onTap: () => Navigator.of(context).pop(item.route),
-    );
+    ), ]), ), );
   }
 
   @override
@@ -312,6 +332,7 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final groups = _groupWorkspaceItems(widget.items);
+    final sections = ['Workspace', 'Business Management', 'Account'];
     return SizedBox(
       width: MediaQuery.sizeOf(context).width * .86 > 340 ? 340 : MediaQuery.sizeOf(context).width * .86,
       height: double.infinity,
@@ -322,7 +343,7 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
           Padding(padding: const EdgeInsets.fromLTRB(14, 4, 6, 4), child: Row(children: [
             Expanded(child: SvgPicture.asset(
               dark ? 'assets/branding/logo-dark-outlined.svg' : 'assets/branding/logo-light-outlined.svg',
-              height: 28, alignment: Alignment.centerLeft)),
+              height: 32, alignment: Alignment.centerLeft)),
             IconButton(tooltip: 'Close menu', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
           ])),
           Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 10), child: Container(
@@ -338,7 +359,12 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(widget.name.trim().isEmpty ? widget.role.label : widget.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                Text('${widget.role.label} Workspace', style: theme.textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(color: const Color(0xFF03A9F4).withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(5)),
+                  child: Text(widget.role.label.toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(
+                    color: dark ? const Color(0xFF55C9FF) : const Color(0xFF0278B5), fontWeight: FontWeight.w800))),
               ])),
             ]))),
           const Divider(height: 1),
@@ -347,7 +373,12 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
               if ((details.primaryVelocity ?? 0) < -250) Navigator.of(context).pop();
             },
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), children: [
-              for (final group in groups)
+              for (final section in sections)
+                if (groups.any((group) => _section(group.$1) == section)) ...[
+                  Padding(padding: const EdgeInsets.fromLTRB(12, 12, 8, 5),
+                    child: Text(section.toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant, fontSize: 10, letterSpacing: 1.15, fontWeight: FontWeight.w700))),
+              for (final group in groups.where((group) => _section(group.$1) == section))
                 if (group.$2.length == 1)
                   _row(group.$2.single)
                 else ...[
@@ -384,19 +415,25 @@ class _WorkspaceSidebarState extends State<_WorkspaceSidebar> {
                       child: FadeTransition(opacity: animation, child: child),
                     ),
                     child: _expandedGroup == group.$1
-                      ? Column(key: ValueKey('open-${group.$1}'), children: [
-                          for (final item in group.$2) _row(item, nested: true),
-                        ])
+                      ? Container(key: ValueKey('open-${group.$1}'), margin: const EdgeInsets.only(left: 22),
+                          decoration: BoxDecoration(border: Border(left: BorderSide(color: theme.colorScheme.outlineVariant))),
+                          child: Column(children: [for (final item in group.$2) _row(item, nested: true)]))
                       : SizedBox(key: ValueKey('closed-${group.$1}'), width: double.infinity),
                   ),
                 ],
+                ],
             ]),
           )),
-          const Divider(height: 1),
-          ListTile(dense: true, minTileHeight: 44,
-            leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
-            title: Text('Log out', style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w700)),
-            onTap: () => Navigator.of(context).pop('logout')),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: SizedBox(width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error,
+                side: BorderSide(color: theme.colorScheme.error.withValues(alpha: .45)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                minimumSize: const Size(0, 44)),
+              onPressed: () => Navigator.of(context).pop('logout'),
+              icon: const Icon(Icons.logout_rounded, size: 19),
+              label: const Text('Log out', style: TextStyle(fontWeight: FontWeight.w700)),
+            ))),
         ])),
       ),
     );
