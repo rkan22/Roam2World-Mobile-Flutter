@@ -649,15 +649,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
                   onTap: () => _selectDestination(item.$1),
-                  child: Padding(padding: const EdgeInsets.all(12), child: Column(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _DestinationHero(
+                      label: item.$2, code: item.$3, region: item.$4,
+                    ),
+                    Padding(padding: const EdgeInsets.all(12), child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        _CatalogFlag(code: item.$3, region: item.$4, size: 36),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(item.$2, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-                      ]),
-                      const SizedBox(height: 9),
                       Text('${plans.length} available plans', style: theme.textTheme.bodySmall),
                       const SizedBox(height: 14),
                       Row(children: [
@@ -679,6 +676,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                       ]),
                     ],
                   )),
+                  ]),
                 ),
               );
             })),
@@ -719,6 +717,52 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
+}
+
+class _DestinationHero extends StatelessWidget {
+  const _DestinationHero({required this.label, required this.code, required this.region});
+  final String label, code, region;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = switch (region) {
+      'europe' => 'europe_plan',
+      'balkans' => 'balkans_plan',
+      'turkey' => 'turkiye_plan',
+      'global' => 'global_plan',
+      _ => null,
+    };
+    final icon = switch (region) {
+      'caucasus' => Icons.landscape_rounded,
+      'asia' => Icons.public_rounded,
+      'usa' => Icons.location_city_rounded,
+      _ => Icons.public_rounded,
+    };
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+      child: SizedBox(height: 114, width: double.infinity,
+        child: Stack(fit: StackFit.expand, children: [
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            colors: [Color(0xFF154C72), Color(0xFF071424)],
+            begin: Alignment.topRight, end: Alignment.bottomLeft))),
+          if (asset != null)
+            Image.asset('assets/images/products/$asset.png',
+              fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+          else
+            Align(alignment: Alignment.topRight, child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Icon(icon, size: 76, color: Colors.white24))),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Color(0xD9000814)]))),
+          Positioned(top: 9, left: 9, child: _CatalogFlag(code: code, region: region, size: 30)),
+          Positioned(left: 10, right: 10, bottom: 10, child: Text(label,
+            maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
+        ]),
+      ),
+    );
+  }
 }
 
 class _StaleDataBanner extends StatelessWidget {
