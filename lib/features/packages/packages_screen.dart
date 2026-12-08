@@ -300,9 +300,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final asia = key.contains('asia') || RegExp(r'\basia\b').hasMatch(label);
     switch (code) {
       case 'REG-EU':
+        if (p.operatorKey == 'movistar' &&
+            p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D') return true;
         return !global && !balkans && !caucasus && !asia &&
           (key == 'europe' || country == 'EU' || RegExp(r'\beurope\b').hasMatch(label));
-      case 'REG-BALKANS': return !global && balkans;
+      case 'REG-BALKANS':
+        if (p.operatorKey == 'movistar' &&
+            p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D') return true;
+        return !global && balkans;
       case 'REG-WORLD': return global;
       case 'REG-TR':
         final provider = p.provider.toLowerCase().trim();
