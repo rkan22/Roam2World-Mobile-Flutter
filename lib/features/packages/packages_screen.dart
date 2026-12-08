@@ -183,8 +183,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _packages = catalog.packages.where((package) =>
-          package.provider.trim().toLowerCase() != 'tgt').toList();
+        _packages = catalog.packages.where(_showCatalogPackage).toList();
         _showingStaleData = _repository.lastFetchUsedStale;
         _catalogIncomplete = _repository.lastFetchIncomplete;
       });
@@ -289,6 +288,19 @@ class _PackagesScreenState extends State<PackagesScreen> {
     ('REG-US', 'USA', 'US', 'usa'),
   ];
 
+  static bool _showCatalogPackage(MobilePackage p) {
+    final provider = p.provider.trim().toLowerCase();
+    if (provider == 'tgt') return false;
+    if (provider != 'cxtravel') return true;
+    final operator = p.operatorKey.trim().toLowerCase();
+    final label = '${p.displayProvider} ${p.name}'.toLowerCase();
+    final orange = operator.startsWith('orange') ||
+        RegExp(r'\borange\b').hasMatch(label);
+    if (!orange) return true;
+    return !_matchesDestination(p, 'REG-EU') &&
+        !_matchesDestination(p, 'REG-BALKANS');
+  }
+
   static bool _matchesDestination(MobilePackage p, String code) {
     final key = p.destinationKey.toLowerCase().trim();
     final label = '${p.destination} ${p.name} ${p.displayProvider}'.toLowerCase();
@@ -300,6 +312,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final asia = key.contains('asia') || RegExp(r'\basia\b').hasMatch(label);
     switch (code) {
       case 'REG-EU':
+        if (p.provider.toLowerCase() == 'worldmove' &&
+            p.id.toUpperCase().startsWith('WM-E-J1-O-')) return true;
         if (p.operatorKey == 'movistar' &&
             p.id.toUpperCase() == 'MOVISTAR-UNL-EU-BALKANS-28D') return true;
         return !global && !balkans && !caucasus && !asia &&
