@@ -584,7 +584,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Widget _operatorPackageCard(List<MobilePackage> plans) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final label = _catalogOperatorLabel(plans.first);
     final accent = _operatorAccent(label);
@@ -637,12 +636,15 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final flags = sortedCodes.take(4).toList();
     final base = name.contains('masorange') ? const Color(0xFFF5F5F6) :
         Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
+    final cardBorder = dark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
     return Material(
       clipBehavior: Clip.antiAlias,
-      color: dark ? const Color(0xFF0C1422) : Colors.white,
-      elevation: 0,
+      color: dark ? const Color(0xFF142131) : Colors.white,
+      elevation: dark ? 2 : 3,
+      shadowColor: dark ? Colors.black.withValues(alpha: .45) : const Color(0xFF64748B).withValues(alpha: .20),
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65), width: .7)),
+        side: BorderSide(color: cardBorder, width: 1.5)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(height: 96, child: Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
@@ -661,8 +663,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
             )),
             const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-                colors: [Color(0xFFFDFDFD), Color(0xF5FFFFFF), Color(0xBFFFFFFF), Color(0x18FFFFFF)],
-                stops: [0, .38, .68, 1]),
+                colors: [Color(0xFFFDFDFD), Color(0xF5FFFFFF), Color(0x88FFFFFF), Color(0x00FFFFFF)],
+                stops: [0, .32, .65, 1]),
             ))),
           ] else ...[
           Positioned(right: -24, bottom: -42, child: Container(
@@ -739,7 +741,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
               ),
             )),
         ])),
-        Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 5),
+        Divider(height: 1, thickness: 1, color: cardBorder),
+        Padding(padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
           child: _OperatorPlanWheel(
             key: ValueKey('${_filters.countryCode}|${_catalogOperatorKey(plans.first)}'),
             plans: plans,
