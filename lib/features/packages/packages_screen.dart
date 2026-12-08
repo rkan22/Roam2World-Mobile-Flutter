@@ -742,13 +742,16 @@ class _OperatorPlanCard extends StatelessWidget {
     final daily = _PackagesScreenState._isDaily(package);
     final premium = package.id.toUpperCase().contains('10MAX');
     final title = premium ? '${package.destination} Premium (Daily)' : package.destination;
-    const accent = Color(0xFF03A9F4);
+    final dark = theme.brightness == Brightness.dark;
+    final operatorLabel = package.provider.toLowerCase() == 'worldmove' &&
+        physical && package.id.toUpperCase().startsWith('WM-TR-') ? 'Turkcell' : operator;
     return Material(
-      color: theme.brightness == Brightness.dark ? const Color(0xFF030A15) : Colors.white,
+      color: dark ? const Color(0xFF030A15) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: scheme.outlineVariant),
       ),
+      elevation: dark ? 0 : 1,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
@@ -756,45 +759,40 @@ class _OperatorPlanCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _CatalogFlag(code: code, region: region, size: 34),
-              const Spacer(),
-              _tag(context, physical ? 'SIM' : 'eSIM',
-                icon: physical ? Icons.sim_card_outlined : Icons.memory_rounded),
+              _CatalogFlag(code: code, region: region, size: 36),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
             ]),
-            const SizedBox(height: 10),
-            SizedBox(height: 42, child: Align(alignment: Alignment.topLeft, child: Text(title,
+            const SizedBox(height: 9),
+            Text(premium ? '1 GB / Day · 10 Mbps' : daily ? '$data / Day' : data,
               maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)))),
-            SizedBox(height: 27, child: Align(alignment: Alignment.centerLeft,
-              child: _CatalogOperatorLogo(operator: package.provider.toLowerCase() == 'worldmove' &&
-                physical && package.id.toUpperCase().startsWith('WM-TR-') ? 'Turkcell' : operator))),
-            const SizedBox(height: 8),
-            SizedBox(height: 42, child: Align(alignment: Alignment.topLeft, child: Text(
-              premium ? '1 GB / Day · 10 Mbps' : daily ? '$data / Day' : data,
-              maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)))),
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
             Text(package.validityLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall),
-            if (daily) Padding(padding: const EdgeInsets.only(top: 4),
-              child: Text(premium ? 'Daily Unlimited' : 'Daily plan', maxLines: 1,
-                overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary)))
-            else const SizedBox(height: 18),
-            const SizedBox(height: 8),
-            SizedBox(height: 30, child: Align(alignment: Alignment.centerLeft,
-              child: FittedBox(fit: BoxFit.scaleDown, child: Text(price,
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))))),
-            const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: accent, foregroundColor: Colors.white,
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(package.canPurchase ? 'Order' : 'Details',
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-            )),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: _CatalogOperatorLogo(operator: operatorLabel))),
+              const SizedBox(width: 4),
+              _tag(context, physical ? 'SIM' : 'eSIM'),
+            ]),
+            if (daily) ...[
+              const SizedBox(height: 4),
+              Text(premium ? 'Daily Unlimited' : 'Daily plan', maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary)),
+            ],
+            const SizedBox(height: 7),
+            Text(price, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 9),
+            Row(children: [
+              Expanded(child: Text(package.canPurchase ? 'Order' : 'Details',
+                style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700))),
+              Icon(Icons.chevron_right_rounded, size: 18, color: scheme.primary),
+            ]),
           ]),
         ),
       ),
