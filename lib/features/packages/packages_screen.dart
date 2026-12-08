@@ -1181,18 +1181,11 @@ class _CatalogOperatorLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = operator.toLowerCase();
-    // Local vector wordmarks; independent of remote image availability.
-    if (name == 'o2' || name == 'lebara') {
-      return SizedBox(height: height, child: Align(
-        alignment: Alignment.centerLeft,
-        child: name == 'o2'
-            ? Text('O₂', style: TextStyle(fontSize: height * .86, color: const Color(0xFF0050A4), fontWeight: FontWeight.w500, height: 1))
-            : Text('Lebara', style: TextStyle(fontSize: height * .66, color: const Color(0xFF009CDE), fontWeight: FontWeight.w800, height: 1)),
-      ));
-    }
     final raster = name.contains('llamaya') || name.contains('lyca')
         ? 'operator_llamaya.webp'
-        : name.contains('turkcell') ? 'operator_turkcell.png' : null;
+        : name.contains('turkcell') ? 'operator_turkcell.png'
+        : name == 'o2' ? 'operator_o2.png'
+        : name == 'lebara' ? 'operator_lebara.png' : null;
     if (raster != null) {
       return Container(
         height: height,
