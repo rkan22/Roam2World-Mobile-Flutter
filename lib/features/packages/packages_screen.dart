@@ -159,10 +159,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
     }
   }
 
-  List<MobilePackage> get _visiblePackages {
+  List<MobilePackage> get _visiblePackages => _matchingPackages();
+
+  List<MobilePackage> _matchingPackages({bool ignoreRegionalOperator = false}) {
     final term = _searchController.text.trim().toLowerCase();
     final result = _packages
         .where((item) {
+          if (!ignoreRegionalOperator && _regionalOperator.isNotEmpty &&
+              _catalogOperatorKey(item) != _regionalOperator) return false;
           if (_planKind == 'daily' && !_isDaily(item)) return false;
           if (_planKind == 'data' && _isDaily(item)) return false;
           if (_filters.operatorKey.isNotEmpty &&
@@ -221,6 +225,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   void _clearFilters() {
     _searchController.clear();
     setState(() {
+      _regionalOperator = '';
       _filters = const CatalogFilterSelection();
       _planKind = '';
       _sort = 'popular';
@@ -332,6 +337,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
     if (!mounted || selected == null) return;
     setState(() {
+      _regionalOperator = '';
       _filters = selected;
       _planKind = '';
     });
@@ -340,6 +346,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
   @override
   Widget build(BuildContext context) {
     final visible = _visiblePackages;
+    final regionPlans = _matchingPackages(ignoreRegionalOperator: true);
+    final regionOperators = regionPlans.map(_catalogOperatorKey).toSet();
+    final showOperators = _filters.countryCode.isNotEmpty &&
+        _regionalOperator.isEmpty && regionOperators.length != 1;
     return Scaffold(
       bottomNavigationBar: const R2WBottomNav(selectedIndex: 1),
       body: SafeArea(
@@ -380,9 +390,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
               ] else ...[
                 Row(children: [
                   TextButton.icon(
-                    onPressed: () => _selectDestination(''),
+                    onPressed: () => _regionalOperator.isNotEmpty
+                        ? _selectRegionalOperator('') : _selectDestination(''),
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                    label: const Text('Back to destinations'),
+                    label: Text(_regionalOperator.isNotEmpty ? 'Back to operators' : 'Back to destinations'),
                   ),
                   Expanded(child: Text(_selectedCountryLabel,
                     textAlign: TextAlign.end, maxLines: 2,
@@ -390,9 +401,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 ]),
                 const SizedBox(height: 8),
               ],
-              if (_filters.countryCode.isNotEmpty) ...[
-              _operatorSelector(),
-              const SizedBox(height: 12),
+              if (showOperators) ...[
+                _regionalOperators(regionPlans),
+              ] else if (_filters.countryCode.isNotEmpty) ...[
               Row(
                 children: [
                   Expanded(
@@ -489,8 +500,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 child: _OperatorPlanCard(
                   key: ValueKey('${package.provider}-${package.id}-${package.packageType}'),
                   package: package,
-                  operator: _operators.where((item) => item.$2 == package.operatorKey)
-                      .firstOrNull?.$1 ?? _publicOperator(package),
+                  operator: _catalogOperatorLabel(package),
                   onTap: () => context.push('/packages/detail', extra: package),
                 ),
               ),
@@ -603,7 +613,10 @@ class _PackagesScreenState extends State<PackagesScreen> {
   final ScrollController _catalogScroll = ScrollController();
 
   void _selectDestination(String code) {
-    setState(() => _filters = _filters.copyWith(countryCode: code));
+    setState(() {
+      _regionalOperator = '';
+      _filters = _filters.copyWith(countryCode: code, operatorKey: '');
+    });
     if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
   }
 
@@ -673,36 +686,99 @@ class _PackagesScreenState extends State<PackagesScreen> {
     ]);
   }
 
-  Widget _operatorSelector() {
+  static String _catalogOperatorKey(MobilePackage p) {
+    if (p.provider.toLowerCase() == 'worldmove' &&
+        p.packageType == 'simcard' && p.id.toUpperCase().startsWith('WM-TR-')) {
+      return 'catalog-turkcell';
+    }
+    return p.operatorKey.isEmpty ? 'catalog-other' : p.operatorKey;
+  }
+
+  String _catalogOperatorLabel(MobilePackage p) {
+    if (_catalogOperatorKey(p) == 'catalog-turkcell') return 'Turkcell';
+    if (p.operatorKey == 'caucasus') return 'Pluscell Caucasus';
+    return _operators.where((item) => item.$2 == p.operatorKey)
+        .firstOrNull?.$1 ?? _publicOperator(p);
+  }
+
+  Widget _regionalOperators(List<MobilePackage> plans) {
+    if (_loading) return const ContentLoadingState(label: 'Loading operators...');
+    if (_error != null && _packages.isEmpty) {
+      return ContentErrorState(message: _error!, onRetry: () => _load(forceRefresh: true));
+    }
+    if (plans.isEmpty) {
+      return ContentEmptyState(icon: Icons.cell_tower_rounded,
+        title: 'No operators found', message: 'Try changing the catalog filters.',
+        actionLabel: 'Clear filters', onAction: _clearFilters);
+    }
+    final groups = <String, List<MobilePackage>>{};
+    for (final p in plans) {
+      groups.putIfAbsent(_catalogOperatorKey(p), () => []).add(p);
+    }
     final theme = Theme.of(context);
-    final selected = _operators.any((item) => item.$2 == _filters.operatorKey)
-        ? _filters.operatorKey : '';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: selected,
-          isExpanded: true,
-          icon: const Icon(Icons.arrow_drop_down_rounded),
-          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-          items: _operators.map((item) => DropdownMenuItem<String>(
-            value: item.$2,
-            child: Text(item.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
-          )).toList(),
-          onChanged: (value) {
-            if (value != null) {
-              setState(() =>
-                _filters = _filters.copyWith(operatorKey: value));
-            }
-          },
-        ),
-      ),
-    );
+    final fx = CurrencyController.instance;
+    final dark = theme.brightness == Brightness.dark;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Select operator', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 850 ? 4 : constraints.maxWidth >= 290 ? 2 : 1;
+        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final entry in groups.entries)
+            SizedBox(width: width, child: Builder(builder: (context) {
+              final label = _catalogOperatorLabel(entry.value.first);
+              final prices = <double>[];
+              for (final p in entry.value) {
+                if (!p.isPriceAvailable) continue;
+                final value = fx.conversionOrNull(p.price, fromCurrency: p.currency);
+                if (value != null && value.isFinite && value > 0) prices.add(value);
+              }
+              prices.sort();
+              final price = prices.isEmpty ? 'Price on request' :
+                'From ${fx.format(prices.first, fromCurrency: fx.selectedCurrency)}';
+              return Material(
+                color: dark ? const Color(0xFF030A15) : Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant)),
+                child: InkWell(borderRadius: BorderRadius.circular(18),
+                  onTap: () => _selectRegionalOperator(entry.key),
+                  child: Padding(padding: const EdgeInsets.all(12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(height: 62, width: double.infinity, child: Center(
+                        child: _CatalogOperatorLogo(operator: label, height: 44))),
+                      const SizedBox(height: 8),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 5),
+                      Text('${entry.value.length} plans', style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 8),
+                      Text(price, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: Text('See plans', style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.primary),
+                      ]),
+                    ]),
+                  ),
+                ),
+              );
+            })),
+        ]);
+      }),
+    ]);
+  }
+
+  String _regionalOperator = '';
+
+  void _selectRegionalOperator(String key) {
+    setState(() {
+      _regionalOperator = key;
+      _filters = _filters.copyWith(operatorKey: '');
+    });
+    if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
   }
 
 }
@@ -969,7 +1045,8 @@ class _CatalogFlag extends StatelessWidget {
 }
 
 class _CatalogOperatorLogo extends StatelessWidget {
-  const _CatalogOperatorLogo({required this.operator});
+  const _CatalogOperatorLogo({required this.operator, this.height = 22});
+  final double height;
   final String operator;
   @override
   Widget build(BuildContext context) {
@@ -979,11 +1056,9 @@ class _CatalogOperatorLogo extends StatelessWidget {
         : name.contains('turkcell') ? 'operator_turkcell.png' : null;
     if (raster != null) {
       return Container(
-        height: 22,
-        constraints: const BoxConstraints(maxWidth: 105),
+        height: height,
+        constraints: BoxConstraints(maxWidth: height * 4.8),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        decoration: BoxDecoration(color: Colors.white,
-          borderRadius: BorderRadius.circular(4)),
         child: Image.asset('assets/branding/$raster',
           fit: BoxFit.contain, semanticLabel: operator,
           errorBuilder: (_, _, _) => Text(operator,
@@ -1005,10 +1080,8 @@ class _CatalogOperatorLogo extends StatelessWidget {
       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10));
     }
     return Container(
-      height: 22,
+      height: height,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(color: Colors.white,
-          borderRadius: BorderRadius.circular(4)),
       child: SvgPicture.asset('assets/branding/operator_$asset.svg',
         fit: BoxFit.contain, alignment: Alignment.centerLeft,
         semanticsLabel: operator),
