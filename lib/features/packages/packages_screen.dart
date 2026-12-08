@@ -313,18 +313,15 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final caucasus = key.contains('caucas') || operator == 'caucasus' || label.contains('caucas');
     final turkey = key == 'turkey' || key == 'turkiye' || sku.startsWith('WM-TR-') ||
         sku.startsWith('WM-E-TR-') || (country == 'TR' && p.supportedCountries.length <= 1);
-    final european = key == 'europe' || country == 'EU' || label.contains('europe') ||
-        label.contains('eu&') || label.contains('eu switzerland');
     switch (code) {
       case 'REG-EU':
-        if (operator == 'orange-spain') return !global;
-        if (provider == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return true;
-        if (provider == 'airhub' && operator == 'vodafone') return true;
-        if (const {'masorange', 'ctexcel', 'o2', 'lebara'}.contains(operator)) {
-          return !global && !turkey && !caucasus;
-        }
-        return !global && !turkey && !caucasus && european &&
-            const {'llamaya', 'vodafone', 'masorange', 'ctexcel', 'o2', 'lebara'}.contains(operator);
+        // Explicit commercial catalog groups, independent of fallback region labels.
+        return const {
+          'llamaya', 'worldmove', 'orange-spain', 'vodafone',
+          'masorange', 'ctexcel', 'o2', 'lebara',
+        }.contains(operator) &&
+            (operator != 'worldmove' ||
+                (provider == 'worldmove' && sku.startsWith('WM-E-J1-O-')));
       case 'REG-WORLD':
         return provider == 'worldmove' && sku.startsWith('WM-E-J1-WLD-O-');
       case 'REG-TR':
@@ -840,6 +837,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final text = '${p.displayProvider} ${p.name}'.toLowerCase();
     if (provider == 'cxtravel' && (_orangeSpainSkus.contains(sku) ||
         key == 'orange-es' || text.contains('orange-es') || text.contains('orange spain'))) return 'orange-spain';
+    if (provider == 'tiekom' || provider == 'masorange') return 'masorange';
+    if (provider == 'activationsim' && sku.startsWith('LYCA-')) return 'llamaya';
+    if (provider == 'cxtravel' && const {
+      'PE_6B0E435946DE6', 'PE_6B0E43594BC7C', 'PE_6B0E43594DCA2',
+      'PE_6B0E43594FE46', 'PE_6B0E435951E3C',
+    }.contains(sku)) return 'ctexcel';
     if (provider == 'worldmove') {
       if (sku.startsWith('WM-E-J1-WLD-O-')) return 'orange-world';
       if (sku.startsWith('WM-E-J1-O-')) return 'worldmove';
