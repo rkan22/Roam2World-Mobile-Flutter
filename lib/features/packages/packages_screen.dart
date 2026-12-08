@@ -650,32 +650,24 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   borderRadius: BorderRadius.circular(18),
                   onTap: () => _selectDestination(item.$1),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _DestinationHero(
-                      label: item.$2, code: item.$3, region: item.$4,
+                    _DestinationHero(label: item.$2, code: item.$3, region: item.$4),
+                    Padding(padding: const EdgeInsets.fromLTRB(11, 9, 11, 12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(price == null ? 'View prices' : 'From $price',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 5),
+                        Text('${plans.length} plans · ${operators.length} operators',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          Expanded(child: Text('See plans',
+                            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
+                          Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.primary),
+                        ]),
+                      ]),
                     ),
-                    Padding(padding: const EdgeInsets.all(12), child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${plans.length} available plans', style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 14),
-                      Row(children: [
-                        Icon(Icons.cell_tower_rounded, size: 15, color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(width: 5),
-                        Expanded(child: Text(operators.length == 1 ? operators.first :
-                          operators.isEmpty ? 'Travel plans' : '${operators.length} operators',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall)),
-                      ]),
-                      const SizedBox(height: 7),
-                      Text(price == null ? 'View available prices' : 'From $price',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 9),
-                      Row(children: [
-                        Expanded(child: Text(selected ? 'Show all plans' : 'See plans',
-                          style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
-                        Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.primary),
-                      ]),
-                    ],
-                  )),
                   ]),
                 ),
               );
@@ -725,42 +717,34 @@ class _DestinationHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final asset = switch (region) {
+    final fallbackAsset = switch (region) {
       'europe' => 'europe_plan',
       'balkans' => 'balkans_plan',
       'turkey' => 'turkiye_plan',
       'global' => 'global_plan',
       _ => null,
     };
-    final icon = switch (region) {
-      'caucasus' => Icons.landscape_rounded,
-      'asia' => Icons.public_rounded,
-      'usa' => Icons.location_city_rounded,
-      _ => Icons.public_rounded,
-    };
+    Widget fallback() => fallbackAsset == null
+      ? const Center(child: Icon(Icons.public_rounded, size: 72, color: Colors.white38))
+      : Image.asset('assets/images/products/$fallbackAsset.png', fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const SizedBox.shrink());
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
-      child: SizedBox(height: 114, width: double.infinity,
-        child: Stack(fit: StackFit.expand, children: [
-          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-            colors: [Color(0xFF154C72), Color(0xFF071424)],
-            begin: Alignment.topRight, end: Alignment.bottomLeft))),
-          if (asset != null)
-            Image.asset('assets/images/products/$asset.png',
-              fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
-          else
-            Align(alignment: Alignment.topRight, child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Icon(icon, size: 76, color: Colors.white24))),
-          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-            begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Color(0xD9000814)]))),
-          Positioned(top: 9, left: 9, child: _CatalogFlag(code: code, region: region, size: 30)),
-          Positioned(left: 10, right: 10, bottom: 10, child: Text(label,
-            maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
-        ]),
-      ),
+      child: AspectRatio(aspectRatio: 1, child: Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Color(0xFF123550)),
+        Image.asset('assets/images/products/destination_$region.png',
+          fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.transparent, Color(0xEB000814)],
+          stops: [0, .5, 1]))),
+        Positioned(left: 10, right: 10, bottom: 10, child: Row(children: [
+          _CatalogFlag(code: code, region: region, size: 28),
+          const SizedBox(width: 7),
+          Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800))),
+        ])),
+      ])),
     );
   }
 }
