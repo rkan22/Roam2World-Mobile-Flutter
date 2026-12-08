@@ -14,7 +14,7 @@ Color _surface(BuildContext context) => _dark(context) ? const Color(0xFF142131)
 Color _border(BuildContext context) => _dark(context) ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
 Color _ink(BuildContext context) => _dark(context) ? const Color(0xFFF1F5F9) : const Color(0xFF18283D);
 Color _muted(BuildContext context) => _dark(context) ? const Color(0xFFB5C3D3) : const Color(0xFF475569);
-String _price(MobilePackage p) => p.isPriceAvailable ? CurrencyController.instance.format(p.price, fromCurrency: p.currency) : 'Quote';
+String _price(MobilePackage p) => p.isPriceAvailable ? CurrencyController.instance.format(p.price, fromCurrency: p.currency) : 'Contact Admin';
 String _operator(MobilePackage p) {
   final sku = p.id.toUpperCase();
   final key = p.operatorKey.toLowerCase().replaceAll('_', '-');
@@ -49,7 +49,9 @@ class PackageDetailScreen extends StatelessWidget {
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Price', style: TextStyle(color: _muted(context), fontSize: 12)),
               Text(_price(package), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _ink(context), fontWeight: FontWeight.w900, fontSize: 22)),
+                style: TextStyle(color: _ink(context), fontWeight: FontWeight.w900, fontSize: package.isPriceAvailable ? 22 : 14)),
+              if (!package.isPriceAvailable)
+                Text('Central pricing required', style: TextStyle(color: _muted(context), fontSize: 11)),
             ])),
             const SizedBox(width: 12),
             Expanded(flex: 2, child: SizedBox(height: 49, child: FilledButton.icon(
