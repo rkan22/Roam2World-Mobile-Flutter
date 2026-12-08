@@ -39,7 +39,16 @@ String _dataDisplay(MobilePackage p) {
 
 String _regionLabel(MobilePackage p) {
   final sku = p.id.toUpperCase();
-  if (p.provider.toLowerCase() == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return 'Europe';
+  final provider = p.provider.toLowerCase();
+  final key = p.operatorKey.toLowerCase().replaceAll('_', '-');
+  final destination = p.destinationKey.toLowerCase();
+  if (provider == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return 'Europe';
+  if (sku.startsWith('MOVISTAR-UNL-ASIA-')) return 'Asia';
+  if (sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-')) return 'USA';
+  if (sku.startsWith('WM-TR-') || sku.startsWith('WM-E-TR-') ||
+      key == 'tsim-turkiye' || destination == 'turkey' || destination == 'turkiye') return 'Türkiye';
+  if (const {'pluscell','pluscell-lite','balcell','balcell-lite'}.contains(key) &&
+      !destination.contains('caucas') && !destination.contains('global')) return 'Europe & Balkans';
   return p.destination;
 }
 
@@ -118,10 +127,10 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final operator = _operator(package);
-    final region = switch (_regionLabel(package) == 'Europe' ? 'europe' : package.destinationKey.toLowerCase()) {
-      'europe' || 'eu' => 'europe', 'balkans' => 'balkans',
-      'turkey' || 'turkiye' => 'turkey', 'asia' => 'asia',
-      'usa' || 'us' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
+    final region = switch (_regionLabel(package).toLowerCase()) {
+      'europe' || 'eu' => 'europe', 'balkans' || 'europe & balkans' => 'balkans',
+      'turkey' || 'turkiye' || 'türkiye' => 'turkey', 'asia' => 'asia',
+      'usa' || 'us' || 'united states' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
     };
     final photoKey = operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-');
     final photo = region == 'europe' ? _detailPhotos[photoKey] : null;
