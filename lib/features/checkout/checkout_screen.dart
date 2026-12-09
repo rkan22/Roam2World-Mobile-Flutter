@@ -379,6 +379,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  void _selectCustomer(CustomerDirectoryItem customer) {
+    setState(() {
+      _customer = customer;
+      _firstNameController.text = customer.name;
+      _lastNameController.clear();
+      _phoneController.text = customer.phoneNumber;
+      _accepted = false;
+      _otaQuote = null;
+      if (_llamaya) {
+        _identityName.clear();
+        _identitySurname.clear();
+        _identityDocument.clear();
+        _identityBirth.clear();
+        _identityNationality.clear();
+        _identityEmail.text = customer.email;
+        _simNumberController.clear();
+      }
+    });
+  }
+
+  Future<void> _registerCustomer() async {
+    final customer = await showDialog<CustomerDirectoryItem>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _RegisterCustomerDialog(),
+    );
+    if (!mounted || customer == null) return;
+    _selectCustomer(customer);
+    setState(() => _customersFuture = CustomersRepository().fetchCustomers());
+  }
+
   Widget _registeredCustomerFields() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -398,47 +429,41 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               );
             }
             final customers = {
-              for (final item
-                  in snapshot.data?.customers ?? <CustomerDirectoryItem>[])
-                if (item.id != null && item.id! > 0 && item.isActive != false)
-                  item.id!: item,
+              for (final item in snapshot.data?.customers ?? <CustomerDirectoryItem>[])
+                if (item.id != null && item.id! > 0 && item.isActive != false) item.id!: item,
+              if (_customer?.id != null) _customer!.id!: _customer!,
             }.values.toList();
-            return DropdownButtonFormField<int>(
+            return FormField<int>(
+              key: ValueKey(_customer?.id),
               initialValue: _customer?.id,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Registered customer',
-              ),
-              items: [
-                for (final item in customers)
-                  DropdownMenuItem(
-                    value: item.id,
-                    child: Text(item.name, overflow: TextOverflow.ellipsis),
+              validator: (value) => value == null ? 'Select a registered customer' : null,
+              builder: (field) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _submitting ? null : () async {
+                      final selected = await showDialog<CustomerDirectoryItem>(
+                        context: context,
+                        builder: (_) => _CustomerPicker(customers: customers),
+                      );
+                      if (!mounted || selected == null) return;
+                      _selectCustomer(selected);
+                    },
+                    icon: const Icon(Icons.search_rounded, size: 18),
+                    label: Text(_customer?.name ?? 'Select customer', overflow: TextOverflow.ellipsis),
                   ),
-              ],
-              onChanged: _submitting
-                  ? null
-                  : (id) => setState(() {
-                      _customer = customers.firstWhere((item) => item.id == id);
-                      _firstNameController.text = _customer!.name;
-                      _lastNameController.clear();
-                      _phoneController.text = _customer!.phoneNumber;
-                      if (_llamaya) {
-                        _identityName.clear();
-                        _identitySurname.clear();
-                        _identityDocument.clear();
-                        _identityBirth.clear();
-                        _identityNationality.clear();
-                        _identityEmail.text = _customer!.email;
-                        _simNumberController.clear();
-                      }
-                    }),
-              validator: (value) =>
-                  value == null ? 'Select a registered customer' : null,
+                  if (field.hasError) Text(field.errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  if (_customer != null) ...[
+                    if (_customer!.email.isNotEmpty) Text(_customer!.email, style: Theme.of(context).textTheme.bodySmall),
+                    if (_customer!.phoneNumber.isNotEmpty) Text(_customer!.phoneNumber, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ],
+              ),
             );
           },
         ),
-        const SizedBox(height: 12),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _submitting ? null : _registerCustomer, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: const Text('Register Customer'))),
+        const SizedBox(height: 6),
         if (!_masorange && !_cxphysical)
           DropdownButtonFormField<String>(
             initialValue: _paymentMethod,
@@ -513,19 +538,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 children: [
                   CheckoutProgress(currentStep: _currentStep),
-                  const SizedBox(height: 16),
-                  Text(switch (_currentStep) {
-                    0 => 'Selected package',
-                    1 => 'Customer details',
-                    _ => 'Confirm order',
-                  }, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 5),
-                  Text(switch (_currentStep) {
-                    0 => 'Review the selected B2B package before continuing.',
-                    1 => 'Assign this package to your end customer.',
-                    _ => 'Confirm the customer, package and wallet charge.',
-                  }, style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   _PackageSummary(package: package),
                   if (_currentStep == 0) ...[
                     const SizedBox(height: 12),
@@ -813,7 +826,6 @@ class _CartSummary extends StatelessWidget {
     subtitle: 'Partner pricing',
     child: Column(children: [
       _SummaryRow(label: 'Partner price', value: package.formattedPrice),
-      const _SummaryRow(label: 'Quantity', value: '1'),
       const Divider(height: 16),
       _SummaryRow(label: 'Order total', value: package.formattedPrice, emphasized: true),
     ]),
@@ -845,10 +857,10 @@ class _PackageSummary extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Image.asset(
-                asset, width: 94, height: 68, fit: BoxFit.cover,
+                asset, width: 76, height: 54, fit: BoxFit.cover,
                 filterQuality: FilterQuality.high,
                 errorBuilder: (_, error, stack) => SizedBox(
-                  width: 94, height: 68,
+                  width: 76, height: 54,
                   child: Center(child: PackageDestinationVisual(
                     code: package.countryCode,
                     destinationKey: region, size: 38,
@@ -860,19 +872,19 @@ class _PackageSummary extends StatelessWidget {
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_checkoutPlanTitle(package), maxLines: 2, overflow: TextOverflow.ellipsis,
+                Text(package.destination, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                if (package.displayProvider.trim().isNotEmpty)
-                  Text(package.displayProvider, maxLines: 1, overflow: TextOverflow.ellipsis,
+                if (_checkoutBrand(package).isNotEmpty)
+                  Text(_checkoutBrand(package), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
             )),
             PackageTypeChip(packageType: package.packageType),
           ]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            _CheckoutFact(icon: Icons.data_usage_rounded, value: package.dataLabel),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            _CheckoutFact(icon: Icons.data_usage_rounded, value: package.dataLabel.replaceAll(RegExp(r'GB\s*GB', caseSensitive: false), 'GB'),),
             _CheckoutFact(icon: Icons.calendar_today_outlined, value: package.validityLabel),
             _CheckoutFact(icon: Icons.public_rounded, value: coverage),
             TextButton.icon(onPressed: () => showPackageCoverage(context, package), icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Coverage')),
@@ -891,7 +903,7 @@ class _CheckoutFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
@@ -962,7 +974,6 @@ class _WalletSummary extends StatelessWidget {
       child: Column(
         children: [
           _SummaryRow(label: 'Partner price', value: package.formattedPrice),
-          const _SummaryRow(label: 'Quantity', value: '1'),
           _SummaryRow(label: 'Wallet balance', value: money(available)),
           _SummaryRow(
             label: 'Order total',
@@ -1030,9 +1041,9 @@ class _CheckoutAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      elevation: 12,
+      elevation: 0,
       color: Theme.of(context).colorScheme.surface,
-      shadowColor: Colors.black.withValues(alpha: .16),
+      shadowColor: Colors.transparent,
       borderRadius: BorderRadius.circular(B2BRadius.lg),
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -1048,6 +1059,7 @@ class _CheckoutAction extends StatelessWidget {
             ],
             Expanded(
               child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF03A9F4), foregroundColor: Colors.white, elevation: 0, shadowColor: Colors.transparent, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed:
                     package.isPriceAvailable &&
                         !submitting &&
@@ -1138,7 +1150,7 @@ class _SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: theme.brightness == Brightness.light
             ? B2BShadows.card
@@ -1147,28 +1159,7 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                height: 30,
-                width: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  step,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-            ],
-          ),
+          Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           if (subtitle.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(subtitle, style: theme.textTheme.bodySmall),
@@ -1211,7 +1202,7 @@ class _SummaryRow extends StatelessWidget {
               ),
             ),
           ),
-          Flexible(child: Text(
+          Expanded(child: Text(
             value,
             textAlign: TextAlign.right,
             style: TextStyle(
@@ -1228,30 +1219,104 @@ class _SummaryRow extends StatelessWidget {
   }
 }
 
-String _checkoutPlanTitle(MobilePackage package) {
-  var name = package.name
-      .replaceAll(RegExp(r'\[\s*esim\s*\]', caseSensitive: false), '')
-      .replaceAll(RegExp(r'[_]+'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+String _checkoutBrand(MobilePackage package) {
+  final key = catalogPhotoOperatorKey(package);
+  const brands = {
+    'worldmove': 'Orange', 'orange-world': 'Orange', 'orange-spain': 'Orange Spain',
+    'pluscell': 'Pluscell', 'pluscell-lite': 'Pluscell Lite', 'tsim-turkiye': 'Türk Telekom',
+    'catalog-turkcell': 'Turkcell', 'llamaya': 'Llamaya', 'masorange': 'MasOrange',
+    'vodafone': 'Vodafone', 'ctexcel': 'CTExcel', 'o2': 'O2', 'lebara': 'Lebara',
+    'movistar': 'Movistar',
+  };
+  final label = package.displayProvider.trim();
+  if (brands.containsKey(key)) return brands[key]!;
+  if (const ['worldmove', 'tsim', 'cxtravel', 'activationsim', 'airhub', 'tgt'].contains(label.toLowerCase())) return '';
+  return label;
+}
 
-  final removable = [package.dataLabel, package.validityLabel];
+class _CustomerPicker extends StatefulWidget {
+  const _CustomerPicker({required this.customers});
+  final List<CustomerDirectoryItem> customers;
+  @override
+  State<_CustomerPicker> createState() => _CustomerPickerState();
+}
 
-  for (final value in removable) {
-    final compact = value.replaceAll(' ', r'\s*');
-    name = name.replaceAll(RegExp(compact, caseSensitive: false), '');
+class _CustomerPickerState extends State<_CustomerPicker> {
+  String query = '';
+  @override
+  Widget build(BuildContext context) {
+    final matches = widget.customers.where((c) => '${c.name} ${c.email} ${c.phoneNumber}'.toLowerCase().contains(query.toLowerCase().trim())).toList();
+    return AlertDialog(
+      title: const Text('Select customer'),
+      content: SizedBox(width: 420, height: 340, child: Column(children: [
+        TextField(onChanged: (v) => setState(() => query = v), decoration: const InputDecoration(hintText: 'Name, email or phone', prefixIcon: Icon(Icons.search))),
+        const SizedBox(height: 8),
+        Expanded(child: matches.isEmpty ? const Center(child: Text('No matching customers')) : ListView.builder(
+          itemCount: matches.length,
+          itemBuilder: (context, i) => ListTile(
+            title: Text(matches[i].name),
+            subtitle: Text(matches[i].email.isNotEmpty ? matches[i].email : matches[i].phoneNumber),
+            onTap: () => Navigator.of(context).pop(matches[i]),
+          ),
+        )),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel'))],
+    );
   }
+}
 
-  name = name
-      .replaceAll(RegExp(r'[/|·-]+\s*$'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+class _RegisterCustomerDialog extends StatefulWidget {
+  const _RegisterCustomerDialog();
+  @override
+  State<_RegisterCustomerDialog> createState() => _RegisterCustomerDialogState();
+}
 
-  if (name.isNotEmpty) return name;
-  if (package.destination.trim().isNotEmpty) {
-    return package.destination.trim();
+class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
+  final form = GlobalKey<FormState>();
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final phone = TextEditingController();
+  bool busy = false;
+  String? error;
+  @override
+  void dispose() {
+    name.dispose(); email.dispose(); phone.dispose();
+    super.dispose();
   }
-  return 'Business data plan';
+  Future<void> save() async {
+    if (busy || !(form.currentState?.validate() ?? false)) return;
+    setState(() { busy = true; error = null; });
+    try {
+      final customer = await CustomersRepository().registerCustomer(fullName: name.text, email: email.text, phone: phone.text);
+      if (!mounted) return;
+      Navigator.of(context).pop(customer);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Registration could not be confirmed. Check the customer directory before retrying.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: AlertDialog(
+      title: const Text('Register Customer'),
+      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: name, enabled: !busy, decoration: const InputDecoration(labelText: 'Full name'), validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null),
+        const SizedBox(height: 10),
+        TextFormField(controller: email, enabled: !busy, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email'), validator: (v) => (v ?? '').trim().contains('@') ? null : 'Enter a valid email'),
+        const SizedBox(height: 10),
+        TextFormField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number'), validator: (v) => (v ?? '').replaceAll(RegExp(r'[^0-9]'), '').length >= 7 ? null : 'Enter a valid phone number'),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+      ]))),
+      actions: [
+        TextButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving...' : 'Register Customer')),
+      ],
+    ),
+  );
 }
 
 String _normalizeTgtIccid(String raw) {

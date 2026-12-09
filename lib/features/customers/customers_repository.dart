@@ -123,6 +123,34 @@ class CustomersRepository {
       parser: CustomerDirectory.fromResponse,
     );
   }
+  Future<CustomerDirectoryItem> registerCustomer({
+    required String fullName,
+    required String email,
+    required String phone,
+  }) async {
+    final profile = await _tokenStorage.readProfile();
+    final role = parseAppRole(profile?['role']?.toString());
+    if (role != AppRole.dealer && role != AppRole.reseller) {
+      throw StateError('Customer registration requires a partner account.');
+    }
+    return _apiClient.post<CustomerDirectoryItem>(
+      role == AppRole.dealer ? ApiEndpoints.dealerClients : ApiEndpoints.resellerClients,
+      data: {
+        'full_name': fullName.trim(),
+        'email': email.trim(),
+        'phone_number': phone.trim(),
+      },
+      parser: (response) {
+        if (response is! Map) throw const FormatException('Invalid customer response');
+        final customer = CustomerDirectoryItem.fromJson(Map<String, dynamic>.from(response));
+        if (customer.id == null || customer.id! <= 0 || customer.isActive == false) {
+          throw const FormatException('Customer registration could not be verified');
+        }
+        return customer;
+      },
+    );
+  }
+
 }
 
 int _toInt(dynamic value) => int.tryParse(value?.toString() ?? '') ?? 0;
