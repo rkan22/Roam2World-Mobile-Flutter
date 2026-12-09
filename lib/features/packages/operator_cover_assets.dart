@@ -14,6 +14,8 @@ String catalogPhotoOperatorKey(MobilePackage p) {
       'PE_6B0E43594FE46', 'PE_6B0E435951E3C',
     }.contains(sku)) return 'ctexcel';
     if (provider == 'worldmove') {
+      if (isMobileKpnSku(sku)) return 'kpn';
+      if (isMobilePluscellLiteSku(sku)) return 'pluscell-lite';
       if (sku.startsWith('WM-E-J1-WLD-O-')) return 'orange-world';
       if (sku.startsWith('WM-E-J1-O-')) return 'worldmove';
       if (sku.startsWith('WM-E-J1-O2EU-')) return 'o2';
@@ -22,8 +24,8 @@ String catalogPhotoOperatorKey(MobilePackage p) {
     }
     if (provider == 'tsim' && (key == 'tsim-turkiye' || key == 'turkey' ||
         key == 'turktelekom' || p.destinationKey == 'turkey' || p.destinationKey == 'turkiye')) return 'tsim-turkiye';
-    if (key == 'caucasus' || p.destinationKey.toLowerCase().contains('caucas')) return 'caucasus';
     if (const {'balcell-lite', 'pluscell-lite'}.contains(key) || text.contains('pluscell lite')) return 'pluscell-lite';
+    if (provider == 'tsim' && isMobileCaucasusSku(sku)) return 'caucasus';
     if (const {'balcell', 'pluscell', 'tsim'}.contains(key)) return 'pluscell';
     if (key == 'llamaya' || text.contains('llamaya') || text.contains('llamya')) return 'llamaya';
     if (const {'masorange', 'tiekom', 'mas-orange'}.contains(key) || text.contains('masorange')) return 'masorange';

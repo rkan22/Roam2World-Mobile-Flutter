@@ -350,10 +350,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
         key == 'global' ||
         key == 'world' ||
         RegExp(r'\b(global|worldwide|world)\b').hasMatch(label);
-    final caucasus =
-        key.contains('caucas') ||
-        operator == 'caucasus' ||
-        label.contains('caucas');
+    final caucasus = provider == 'tsim' && isMobileCaucasusSku(sku);
     final turkey =
         key == 'turkey' ||
         key == 'turkiye' ||
@@ -365,6 +362,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
         // Explicit commercial catalog groups, independent of fallback region labels.
         return const {
               'llamaya',
+              'kpn',
               'worldmove',
               'orange-spain',
               'vodafone',
@@ -381,12 +379,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
         return turkey &&
             const {'catalog-turkcell', 'tsim-turkiye'}.contains(operator);
       case 'REG-BALKANS':
+        if (operator == 'pluscell-lite') return true;
         return !global &&
             !turkey &&
             !caucasus &&
             const {'pluscell', 'pluscell-lite'}.contains(operator);
       case 'REG-CAUCASUS':
-        return caucasus && (provider == 'tsim' || operator == 'caucasus');
+        return caucasus;
       case 'REG-ASIA':
         return operator == 'movistar' && sku.startsWith('MOVISTAR-UNL-ASIA-');
       case 'REG-US':
@@ -1459,73 +1458,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
-  static String _catalogOperatorKey(MobilePackage p) {
-    final provider = p.provider.toLowerCase();
-    final sku = p.id.toUpperCase();
-    final key = p.operatorKey.toLowerCase().replaceAll('_', '-');
-    final text = '${p.displayProvider} ${p.name}'.toLowerCase();
-    if (provider == 'cxtravel' &&
-        (_orangeSpainSkus.contains(sku) ||
-            key == 'orange-es' ||
-            text.contains('orange-es') ||
-            text.contains('orange spain')))
-      return 'orange-spain';
-    if (provider == 'tiekom' || provider == 'masorange') return 'masorange';
-    if (provider == 'activationsim' && sku.startsWith('LYCA-'))
-      return 'llamaya';
-    if (provider == 'cxtravel' &&
-        const {
-          'PE_6B0E435946DE6',
-          'PE_6B0E43594BC7C',
-          'PE_6B0E43594DCA2',
-          'PE_6B0E43594FE46',
-          'PE_6B0E435951E3C',
-        }.contains(sku))
-      return 'ctexcel';
-    if (provider == 'worldmove') {
-      if (sku.startsWith('WM-E-J1-WLD-O-')) return 'orange-world';
-      if (sku.startsWith('WM-E-J1-O-')) return 'worldmove';
-      if (sku.startsWith('WM-E-J1-O2EU-')) return 'o2';
-      if (sku.startsWith('WM-E-J1-LBES-')) return 'lebara';
-      if (sku.startsWith('WM-TR-') || sku.startsWith('WM-E-TR-'))
-        return 'catalog-turkcell';
-    }
-    if (provider == 'tsim' &&
-        (key == 'tsim-turkiye' ||
-            key == 'turkey' ||
-            key == 'turktelekom' ||
-            p.destinationKey == 'turkey' ||
-            p.destinationKey == 'turkiye'))
-      return 'tsim-turkiye';
-    if (key == 'caucasus' || p.destinationKey.toLowerCase().contains('caucas'))
-      return 'caucasus';
-    if (const {'balcell-lite', 'pluscell-lite'}.contains(key) ||
-        text.contains('pluscell lite'))
-      return 'pluscell-lite';
-    if (const {'balcell', 'pluscell', 'tsim'}.contains(key)) return 'pluscell';
-    if (key == 'llamaya' || text.contains('llamaya') || text.contains('llamya'))
-      return 'llamaya';
-    if (const {'masorange', 'tiekom', 'mas-orange'}.contains(key) ||
-        text.contains('masorange'))
-      return 'masorange';
-    if (key == 'ctexcel' || text.contains('ctexcel')) return 'ctexcel';
-    if (key == 'o2' ||
-        key.startsWith('o2-') ||
-        RegExp(r'\bo2\b').hasMatch(text))
-      return 'o2';
-    if (key.startsWith('lebara') || text.contains('lebara')) return 'lebara';
-    if (key == 'vodafone' ||
-        key.startsWith('vodafone-') ||
-        text.contains('vodafone'))
-      return 'vodafone';
-    return key.isEmpty ? 'catalog-other' : key;
-  }
+  static String _catalogOperatorKey(MobilePackage p) => catalogPhotoOperatorKey(p);
 
   String _catalogOperatorLabel(MobilePackage p) {
     final key = _catalogOperatorKey(p);
     return switch (key) {
       'catalog-turkcell' => 'Turkcell',
       'tsim-turkiye' => 'Türk Telekom',
+      'kpn' => 'KPN Europe',
       'orange-spain' => 'Orange Spain',
       'worldmove' => 'Orange Europe',
       'orange-world' => 'Orange World',

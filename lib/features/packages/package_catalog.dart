@@ -1,5 +1,15 @@
 import '../../core/currency/display_currency_controller.dart';
 
+
+// Exact commercial families used by the web catalog; not inferred from a region label.
+bool isMobileKpnSku(String id) => RegExp(r'^WM-(?:E-)?EU-B-', caseSensitive: false).hasMatch(id.trim());
+bool isMobilePluscellLiteSku(String id) => RegExp(r'^WM-(?:E-)?EU-C-', caseSensitive: false).hasMatch(id.trim());
+bool isMobileCaucasusSku(String id) => const {
+  '594d53549960404f9d4b7731fed8785f', '0eccb6ea7fbc43b3a2e120372c52cfa3',
+  'f80cc03e90f24fe09b9cbf60937c03c3', 'eaa25a42bc464b71835dd2a4649353f2',
+  '7aba2dee9d7d4fb087f6b7d3aaf7d531', '84d2e94c9a5f475e988b90bb78641bf0',
+}.contains(id.trim().toLowerCase());
+
 class PackageCatalog {
   const PackageCatalog({required this.packages, required this.hasMore});
   final List<MobilePackage> packages;
@@ -320,6 +330,11 @@ class MobilePackage {
         (const {'llamaya', 'lyca', 'lycamobile'}.contains(operator) ||
          identity.toUpperCase().startsWith('LYCA-'));
     if (llamayaEurope) destinationKey = 'europe';
+    if (provider.toLowerCase() == 'worldmove') {
+      if (isMobileKpnSku(wmCode)) destinationKey = 'europe';
+      if (isMobilePluscellLiteSku(wmCode)) destinationKey = 'balkans';
+    }
+    if (provider.toLowerCase() == 'tsim' && isMobileCaucasusSku(_text(json, ['id', 'package_id', 'channel_dataplan_id']))) destinationKey = 'caucasus';
     final countryCode = destinationKey == 'europe' ? 'EU' : first.code.toUpperCase();
 
     var destination = rawDestination.isNotEmpty
@@ -330,6 +345,10 @@ class MobilePackage {
       destination = 'Europe';
     } else if (destinationKey == 'turkey' || countryCode == 'TR') {
       destination = 'Turkey';
+    } else if (destinationKey == 'balkans') {
+      destination = 'Europe & Balkans';
+    } else if (destinationKey == 'caucasus') {
+      destination = 'Caucasus';
     } else if (destinationKey == 'global') {
       destination = 'Global';
     }
@@ -369,7 +388,7 @@ class MobilePackage {
       isFeatured: json['is_featured'] == true || json['isFeatured'] == true,
       purchaseEnabled: json['purchase_enabled'] != false &&
           json['checkout_enabled'] != false && json['is_available'] != false &&
-          json['stock'] != false && json['catalogPreview'] != true &&
+          json['stock'] != false && json['catalogPreview'] != true && json['catalog_preview'] != true &&
           !const ['hidden', 'out_of_stock', 'coming_soon'].contains(json['sales_status']),
       dailyQuoteUsd: json['preview_pricing'] is Map &&
           json['preview_pricing']['currency'] == 'USD'
@@ -460,6 +479,9 @@ class MobilePackage {
          (price - dailyQuoteUsd!).abs() < .005));
 
   String get operatorKey {
+    if (provider.toLowerCase() == 'worldmove' && isMobileKpnSku(id)) return 'kpn';
+    if (provider.toLowerCase() == 'worldmove' && isMobilePluscellLiteSku(id)) return 'pluscell-lite';
+    if (provider.toLowerCase() == 'tsim' && isMobileCaucasusSku(id)) return 'caucasus';
     if (publicOperatorKey.isNotEmpty) {
       final key = publicOperatorKey.toLowerCase();
       if (const ['lyca', 'lycamobile'].contains(key)) return 'llamaya';
@@ -538,8 +560,10 @@ class MobilePackage {
 
     if (p == 'worldmove') {
       final code = wmCode.isNotEmpty ? wmCode : identity.toUpperCase();
-      final operator = code.startsWith('WM-EU-B-')
+      final operator = isMobileKpnSku(code)
           ? 'KPN Europe'
+          : isMobilePluscellLiteSku(code)
+          ? 'Pluscell Lite'
           : code.startsWith('WM-TR-')
           ? 'Turkey'
           : code.startsWith('WM-E-J1-WLD-')
@@ -570,7 +594,8 @@ class MobilePackage {
   ) {
     if (_text(j, ['provider']).toLowerCase() == 'worldmove') {
       final c = wmCode.isNotEmpty ? wmCode : identity.toUpperCase();
-      if (c.startsWith('WM-EU-B-')) return 'KPN Europe';
+      if (isMobileKpnSku(c)) return 'KPN Europe';
+      if (isMobilePluscellLiteSku(c)) return 'Pluscell Lite';
       if (c.startsWith('WM-TR-')) return 'T.T Turkey';
       if (c.startsWith('WM-E-J1-WLD-')) return 'Orange World';
       if (c.startsWith('WM-E-J1-VDFES-')) return 'Vodafone';
@@ -622,7 +647,7 @@ class MobilePackage {
         value == 'simcard' ||
         value == 'physical_sim' ||
         (provider.toLowerCase() == 'worldmove' &&
-            code.startsWith('WM-EU-B-')) ||
+            (code.startsWith('WM-EU-B-') || code.startsWith('WM-EU-C-'))) ||
         (provider.toLowerCase() == 'tgt' && code.contains('E-185-SC-'))) {
       return 'simcard';
     }

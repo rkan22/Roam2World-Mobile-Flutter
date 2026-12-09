@@ -127,6 +127,7 @@ class CustomersRepository {
     required String fullName,
     required String email,
     required String phone,
+    String? passportNumber,
   }) async {
     final profile = await _tokenStorage.readProfile();
     final role = parseAppRole(profile?['role']?.toString());
@@ -137,12 +138,16 @@ class CustomersRepository {
       role == AppRole.dealer ? ApiEndpoints.dealerClients : ApiEndpoints.resellerClients,
       data: {
         'full_name': fullName.trim(),
-        'email': email.trim(),
-        'phone_number': phone.trim(),
+        'email': email.trim().toLowerCase(),
+        'phone_number': phone.replaceAll(RegExp(r'\s'), ''),
+        'passport_number': passportNumber?.trim() ?? '',
+        'country_of_travel': 'Unknown',
+        'date_of_travel': null,
       },
       parser: (response) {
         if (response is! Map) throw const FormatException('Invalid customer response');
-        final customer = CustomerDirectoryItem.fromJson(Map<String, dynamic>.from(response));
+        final payload = response['data'] is Map ? response['data'] as Map : response;
+        final customer = CustomerDirectoryItem.fromJson(Map<String, dynamic>.from(payload));
         if (customer.id == null || customer.id! <= 0 || customer.isActive == false) {
           throw const FormatException('Customer registration could not be verified');
         }

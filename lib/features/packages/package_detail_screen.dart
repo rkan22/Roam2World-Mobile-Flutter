@@ -21,6 +21,8 @@ String _operator(MobilePackage p) {
   final sku = p.id.toUpperCase();
   final key = p.operatorKey.toLowerCase().replaceAll('_', '-');
   if (p.provider.toLowerCase() == 'tiekom') return 'MasOrange';
+  if (p.provider.toLowerCase() == 'worldmove' && isMobileKpnSku(sku)) return 'KPN Europe';
+  if (p.provider.toLowerCase() == 'worldmove' && isMobilePluscellLiteSku(sku)) return 'Pluscell Lite';
   if (sku.startsWith('LYCA-')) return 'Llamaya';
   if (const {'PE_693930774D206','PE_693930774C083','PE_6939307749127'}.contains(sku)) return 'Orange Spain';
   if (sku.startsWith('WM-E-J1-WLD-')) return 'Orange World';
@@ -44,7 +46,8 @@ String _regionLabel(MobilePackage p) {
   final provider = p.provider.toLowerCase();
   final key = p.operatorKey.toLowerCase().replaceAll('_', '-');
   final destination = p.destinationKey.toLowerCase();
-  if (provider == 'worldmove' && sku.startsWith('WM-E-J1-O-')) return 'Europe';
+  if (provider == 'worldmove' && (sku.startsWith('WM-E-J1-O-') || isMobileKpnSku(sku))) return 'Europe';
+  if (provider == 'worldmove' && isMobilePluscellLiteSku(sku)) return 'Europe & Balkans';
   if (sku.startsWith('MOVISTAR-UNL-ASIA-')) return 'Asia';
   if (sku.startsWith('MOVISTAR-UNL-AMERICA-PLUS-')) return 'USA';
   if (sku.startsWith('WM-TR-') || sku.startsWith('WM-E-TR-') ||

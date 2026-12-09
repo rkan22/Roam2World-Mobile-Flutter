@@ -393,8 +393,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _otaQuote = null;
       if (_llamaya) {
         final parts = customer.name.trim().split(RegExp(r'\s+'));
-        _identityName.text = parts.length > 1 ? parts.take(parts.length - 1).join(' ') : customer.name.trim();
-        _identitySurname.text = parts.length > 1 ? parts.last : '';
+        _identityName.text = parts.first;
+        _identitySurname.text = parts.skip(1).join(' ');
         _identityDocument.clear();
         _identityBirth.clear();
         _identityNationality.clear();
@@ -1139,7 +1139,7 @@ class _SummaryRow extends StatelessWidget {
 String _checkoutBrand(MobilePackage package) {
   final key = catalogPhotoOperatorKey(package);
   const brands = {
-    'worldmove': 'Orange', 'orange-world': 'Orange', 'orange-spain': 'Orange Spain',
+    'worldmove': 'Orange', 'kpn': 'KPN Europe', 'orange-world': 'Orange', 'orange-spain': 'Orange Spain',
     'pluscell': 'Pluscell', 'pluscell-lite': 'Pluscell Lite', 'tsim-turkiye': 'Türk Telekom',
     'catalog-turkcell': 'Turkcell', 'llamaya': 'Llamaya', 'masorange': 'MasOrange',
     'vodafone': 'Vodafone', 'ctexcel': 'CTExcel', 'o2': 'O2', 'lebara': 'Lebara',
@@ -1194,7 +1194,7 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
         const SizedBox(height: 10),
         TextFormField(controller: email, enabled: !busy, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email'), validator: (v) => (v ?? '').trim().contains('@') ? null : 'Enter a valid email'),
         const SizedBox(height: 10),
-        TextFormField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number'), validator: (v) => (v ?? '').replaceAll(RegExp(r'[^0-9]'), '').length >= 7 ? null : 'Enter a valid phone number'),
+        TextFormField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number'), validator: (v) => RegExp(r'^\+[0-9]{9,14}$').hasMatch((v ?? '').replaceAll(RegExp(r'\s'), '')) ? null : 'Include country code, e.g. +905551234567'),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ]))),
       actions: [

@@ -343,4 +343,18 @@ void main() {
     expect(package.description, contains('50 GB'));
   });
 
+  test('KPN eSIM and SIM use KPN Europe, Europe C uses Pluscell Lite', () {
+    for (final sku in ['WM-e-EU-B-T5-30D', 'WM-EU-B-10GB-7D']) {
+      final p = MobilePackage.fromJson({'provider':'worldmove','id':sku,'operator_id':'worldmove'});
+      expect(p.operatorKey, 'kpn');
+      expect(p.destinationKey, 'europe');
+    }
+    final lite = MobilePackage.fromJson({'provider':'worldmove','id':'WM-e-EU-C-T5-30D','operator_id':'caucasus','destination_key':'caucasus','catalog_preview':true,'price':5});
+    expect(lite.operatorKey, 'pluscell-lite');
+    expect(lite.destinationKey, 'balkans');
+    expect(lite.canPurchase, isFalse);
+    expect(isMobileCaucasusSku('594d53549960404f9d4b7731fed8785f'), isTrue);
+    expect(isMobileCaucasusSku('WM-e-EU-C-T5-30D'), isFalse);
+  });
+
 }
