@@ -1,0 +1,50 @@
+{
+  "balkans": {
+    "title": "Mostarski most.jpg",
+    "author": "Stechshotme",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Mostarski_most.jpg",
+    "original_size": [
+      6000,
+      4000
+    ],
+    "output_size": [
+      2560,
+      1707
+    ],
+    "changes": "Resized if necessary; converted to RGB PNG; original aspect ratio retained. Display crop is performed by Flutter."
+  },
+  "global": {
+    "title": "Earth Western Hemisphere 2002.png",
+    "author": "Reto Stöckli (land surface, shallow water, clouds)\nRobert Simmon (enhancements: ocean color, compositing, 3D globes, animation)\nData and technical support: MODIS Land Group; MODIS Science Data Support Team; MODIS Atmosphere Group; MODIS Ocean Group\nAdditional data: USGS EROS Data Center (topography); USGS Terrestrial Remote Sensing Flagstaff Field Center (Antarctica); Defense Meteorological Satellite Program (city lights).",
+    "license": "Public domain",
+    "license_url": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Earth_Western_Hemisphere_2002.png",
+    "original_size": [
+      2048,
+      2048
+    ],
+    "output_size": [
+      2048,
+      2048
+    ],
+    "changes": "Resized if necessary; converted to RGB PNG; original aspect ratio retained. Display crop is performed by Flutter."
+  },
+  "caucasus": {
+    "title": "\"Kazbegi\", Panoramic view of Mount Kazbek range, Caucasus, Georgia.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%22Kazbegi%22,_Panoramic_view_of_Mount_Kazbek_range,_Caucasus,_Georgia.jpg",
+    "original_size": [
+      4912,
+      3264
+    ],
+    "output_size": [
+      2560,
+      1701
+    ],
+    "changes": "Resized if necessary; converted to RGB PNG; original aspect ratio retained. Display crop is performed by Flutter."
+  }
+}
