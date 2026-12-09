@@ -107,7 +107,7 @@ class _CoverageSheetState extends State<_CoverageSheet> {
                 Text('Region: ${widget.package.destination}. Country-level coverage is not specified for this plan. Contact Admin for confirmation.')
               else ...[
                 if (keyboard == 0) ...[
-                  SizedBox(height: 205, child: Stack(children: [
+                  SizedBox(height: 190, child: Stack(children: [
                     Positioned.fill(child: _CoverageMap(key: ValueKey(_europe), codes: countries.keys.toSet(), europe: _europe)),
                     Positioned(right: 8, top: 8, child: Material(
                       color: theme.colorScheme.surface,
@@ -148,7 +148,7 @@ class _CoverageSheetState extends State<_CoverageSheet> {
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: constraints.maxWidth >= 650 ? 3 : constraints.maxWidth >= 320 ? 2 : 1,
-                      mainAxisExtent: 52, crossAxisSpacing: 6, mainAxisSpacing: 4,
+                      mainAxisExtent: 42, crossAxisSpacing: 8, mainAxisSpacing: 2,
                     ),
                     itemCount: entries.length,
                     itemBuilder: (context, index) {
@@ -157,7 +157,7 @@ class _CoverageSheetState extends State<_CoverageSheet> {
                         _CoverageFlag(code: e.key),
                         const SizedBox(width: 7),
                         Expanded(child: Text(e.value.isEmpty ? e.key : e.value, maxLines: 2,
-                          overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
+                          overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600))),
                       ]);
                     },
                   )),
@@ -180,7 +180,7 @@ class _CoverageFlag extends StatelessWidget {
     Widget fallback() => const Icon(Icons.public, size: 24, color: Color(0xFF03A9F4));
     if (!RegExp(r'^[A-Z]{2}$').hasMatch(code) || code == 'IC' || code == 'XK') return fallback();
     return ClipOval(child: SizedBox(width: 26, height: 26, child: Image.asset(
-      'icons/flags/png/${code.toLowerCase()}.png',
+      'icons/flags/png100px/${code.toLowerCase()}.png',
       package: 'country_icons', fit: BoxFit.cover,
       errorBuilder: (_, _, _) => fallback(),
     )));
@@ -201,7 +201,7 @@ class _CoverageMap extends StatelessWidget {
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
       final paths = Map<String, dynamic>.from(jsonDecode(snapshot.data!) as Map);
       final dark = Theme.of(context).brightness == Brightness.dark;
-      final viewBox = europe ? '300 15 155 112' : '0 0 720 290';
+      final viewBox = europe ? '285 15 195 112' : '0 0 720 290';
       final svg = StringBuffer('<svg xmlns="http://www.w3.org/2000/svg" viewBox="$viewBox">');
       final stroke = dark ? '#18283D' : '#FFFFFF';
       for (final e in paths.entries) {
