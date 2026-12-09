@@ -1,0 +1,3 @@
+# Offline coverage map
+
+Source: Natural Earth 1:10m admin-0 countries via https://github.com/datasets/geo-countries (data/countries.geojson). Natural Earth data is public domain (https://www.naturalearthdata.com/about/terms-of-use/). Geometry simplified to approximately 0.065 degrees for mobile rendering. Country codes come from ISO alpha-2 attributes, with limited corrections for missing codes. Boundaries are illustrative, not political endorsements. Map colors represent only package country lists or clearly marked storefront references, not independently verified roaming entitlement. Some microstates or territories are too small for the simplified map; the country list remains authoritative for display.
