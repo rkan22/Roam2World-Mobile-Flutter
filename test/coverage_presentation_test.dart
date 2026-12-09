@@ -12,4 +12,15 @@ void main() {
     expect(packageCoverageStartsInEurope(plan('europe')), isTrue);
     expect(packageCoverageStartsInEurope(plan('global')), isFalse);
   });
+  test('overseas destinations select the world map automatically', () {
+    MobilePackage plan(List<String> countries) => MobilePackage.fromJson({
+      'id': 'test', 'name': 'Coverage test', 'destination_key': 'europe',
+      'supported_countries': countries,
+    });
+    expect(packageCoverageStartsInEurope(plan(['France', 'Germany'])), isTrue);
+    for (final region in ['French Guiana', 'Réunion', 'French Caribbean']) {
+      expect(packageCoverageStartsInEurope(plan(['France', region])), isFalse);
+    }
+  });
+
 }

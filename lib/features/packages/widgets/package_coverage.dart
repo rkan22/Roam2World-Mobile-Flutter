@@ -48,8 +48,20 @@ const _territoryLocations = <String, Offset>{
 Set<String> packageCoverageMarkerCodes(Set<String> codes) =>
     codes.intersection(_territoryLocations.keys.toSet());
 
-bool packageCoverageStartsInEurope(MobilePackage package) =>
-    const {'europe', 'eu', 'balkans'}.contains(package.destinationKey.trim().toLowerCase());
+bool packageCoverageStartsInEurope(MobilePackage package) {
+  if (!const {'europe', 'eu', 'balkans'}.contains(package.destinationKey.trim().toLowerCase())) return false;
+  // Use the world map if any listed destination lies outside the European
+  // viewport, or if the European location cannot be established.
+  const europeanCodes = {
+    'AL', 'AD', 'AT', 'AX', 'BA', 'BE', 'BG', 'BY', 'CH', 'CY', 'CZ',
+    'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'GB', 'GG', 'GI', 'GR',
+    'HR', 'HU', 'IE', 'IM', 'IS', 'IT', 'JE', 'LI', 'LT', 'LU', 'LV',
+    'MC', 'MD', 'ME', 'MK', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'RS',
+    'SE', 'SI', 'SK', 'SM', 'TR', 'UA', 'VA', 'XK',
+    'AZORES', 'MADEIRA', 'IC', 'CHANNEL-ISLANDS',
+  };
+  return packageCoverageCountries(package).keys.every(europeanCodes.contains);
+}
 
 Future<void> showPackageCoverage(BuildContext context, MobilePackage package) async {
   await showModalBottomSheet<void>(
@@ -70,7 +82,6 @@ class _CoverageSheet extends StatefulWidget {
 
 class _CoverageSheetState extends State<_CoverageSheet> {
   String _query = '';
-  late bool _europe = packageCoverageStartsInEurope(widget.package);
   static const _blue = Color(0xFF03A9F4);
 
   @override
@@ -107,27 +118,18 @@ class _CoverageSheetState extends State<_CoverageSheet> {
                 Text('Region: ${widget.package.destination}. Country-level coverage is not specified for this plan. Contact Admin for confirmation.')
               else ...[
                 if (keyboard == 0) ...[
-                  SizedBox(height: 190, child: Stack(children: [
-                    Positioned.fill(child: _CoverageMap(key: ValueKey(_europe), codes: countries.keys.toSet(), europe: _europe)),
-                    Positioned(right: 8, top: 8, child: Material(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => setState(() => _europe = !_europe),
-                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.public, size: 16), const SizedBox(width: 5),
-                            Text(_europe ? 'World' : 'Europe', style: theme.textTheme.labelMedium),
-                          ])),
-                      ),
-                    )),
-                  ])),
+                  SizedBox(
+                    height: 190,
+                    child: _CoverageMap(
+                      codes: countries.keys.toSet(),
+                      europe: packageCoverageStartsInEurope(widget.package),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Row(children: [
                     const Icon(Icons.circle, size: 9, color: _blue),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(_europe ? 'Listed coverage · World view for overseas regions' : 'Listed coverage · Zoom to explore', style: theme.textTheme.bodySmall)),
+                    Expanded(child: Text('Listed coverage', style: theme.textTheme.bodySmall)),
                   ]),
                   const SizedBox(height: 10),
                 ],
