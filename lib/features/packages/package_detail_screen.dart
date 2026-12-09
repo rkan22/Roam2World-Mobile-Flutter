@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/currency/currency_controller.dart';
 import '../../design_system/components/b2b_workspace_layout.dart';
@@ -52,19 +53,6 @@ String _regionLabel(MobilePackage p) {
   return p.destination;
 }
 
-const _detailPhotos = <String, (String, String, String, String, String, String)>{
-  'pluscell-lite': ('Split', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Panorama-Split.jpg/330px-Panorama-Split.jpg', 'https://commons.wikimedia.org/wiki/File:Panorama-Split.jpg', 'acediscovery', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
-  'turkish-telekom': ('Ortaköy', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Ortakoy-mosque-bosporus-bridge.jpg/330px-Ortakoy-mosque-bosporus-bridge.jpg', 'https://commons.wikimedia.org/wiki/File:Ortakoy-mosque-bosporus-bridge.jpg', 'Myriam Thyes', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'masorange': ('Paris', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/The_Eiffel_Tower_from_the_River_Seine.jpg/330px-The_Eiffel_Tower_from_the_River_Seine.jpg', 'https://commons.wikimedia.org/wiki/File:The_Eiffel_Tower_from_the_River_Seine.jpg', 'Eutouring', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'worldmove': ('Amsterdam', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Amsterdam_houses.jpg/250px-Amsterdam_houses.jpg', 'https://commons.wikimedia.org/wiki/File:Amsterdam_houses.jpg', 'Rudolphous', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'llamaya': ('Barcelona', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Sagrada_familia.jpg/330px-Sagrada_familia.jpg', 'https://commons.wikimedia.org/wiki/File:Sagrada_familia.jpg', 'Ulrich Egert', 'CC BY 2.5', 'https://creativecommons.org/licenses/by/2.5/'),
-      'orange-spain': ('Madrid', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Gran_Via%2C_Madrid.jpg/330px-Gran_Via%2C_Madrid.jpg', 'https://commons.wikimedia.org/wiki/File:Gran_Via,_Madrid.jpg', 'Nicolas Vigier', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'),
-      'vodafone': ('Berlin', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/The_Brandenburg_Gate.jpg/330px-The_Brandenburg_Gate.jpg', 'https://commons.wikimedia.org/wiki/File:The_Brandenburg_Gate.jpg', 'Nirmal Dulal', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'ctexcel': ('London', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/London-_Tower_Bridge.jpg/330px-London-_Tower_Bridge.jpg', 'https://commons.wikimedia.org/wiki/File:London-_Tower_Bridge.jpg', 'Jorge Franganillo', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/'),
-      'o2': ('Prague', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Prague_castle_panorama.jpg/330px-Prague_castle_panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Prague_castle_panorama.jpg', 'Estec sarl.', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'),
-      'lebara': ('Lisbon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Lisbon_OldCity_Panorama.jpg/330px-Lisbon_OldCity_Panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Lisbon_OldCity_Panorama.jpg', 'Mgimelfarb', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-    };
-
 class PackageDetailScreen extends StatelessWidget {
   const PackageDetailScreen({super.key, required this.package});
   final MobilePackage package;
@@ -74,65 +62,70 @@ class PackageDetailScreen extends StatelessWidget {
     final type = physical ? 'SIM Card' : 'eSIM';
     return Scaffold(
       backgroundColor: _dark(context) ? const Color(0xFF0C1422) : const Color(0xFFF3F6FA),
-      appBar: AppBar(title: const Text('Plan Details'), centerTitle: false,
-        backgroundColor: _dark(context) ? const Color(0xFF0C1422) : const Color(0xFFF3F6FA),
-        foregroundColor: _ink(context)),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(color: _surface(context), borderRadius: const BorderRadius.vertical(top: Radius.circular(22)), border: Border(top: BorderSide(color: _border(context)))),
-        child: SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: _blue, borderRadius: BorderRadius.circular(22)),
           child: Row(children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Total price', style: TextStyle(color: _muted(context), fontSize: 12)),
-              Text(_price(package), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _ink(context), fontWeight: FontWeight.w900, fontSize: package.isPriceAvailable ? 22 : 14)),
-              if (!package.isPriceAvailable)
-                Text('Central pricing required', style: TextStyle(color: _muted(context), fontSize: 11)),
+              Text('${package.validityLabel} · ${_dataDisplay(package)}',
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+              if (!package.isPriceAvailable) ...[
+                const Text('Contact Admin', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                const Text('Central pricing required', style: TextStyle(color: Colors.white, fontSize: 11)),
+              ] else
+                Text(_price(package), style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
             ])),
-            const SizedBox(width: 12),
-            Expanded(flex: 2, child: SizedBox(height: 49, child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white,
+            const SizedBox(width: 10),
+            Expanded(flex: 2, child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0278B5),
+                disabledBackgroundColor: const Color(0xFFD5E4EB),
+                disabledForegroundColor: const Color(0xFF536A7A),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25))),
               onPressed: package.canPurchase ? () => context.push('/checkout', extra: package) : null,
-              icon: Icon(package.canPurchase ? Icons.shopping_cart_outlined : Icons.lock_outline, size: 19),
-              label: Text(package.canPurchase ? 'Add to cart' : 'Unavailable',
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-            ))),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Flexible(child: Text(package.canPurchase ? 'Checkout ${_price(package)}' : 'Unavailable',
+                  textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900))),
+                const SizedBox(width: 4),
+                Icon(package.canPurchase ? Icons.chevron_right_rounded : Icons.lock_outline, size: 19),
+              ]),
+            )),
           ]),
         ),
       ),
-      body: ListView(
-        padding: WorkspaceLayout.pagePadding(context, top: 8, bottom: 20, maxWidth: 740),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: ListView(
+        padding: EdgeInsets.zero,
         children: [
           _ProductCard(package: package, typeLabel: type),
-          const SizedBox(height: 12),
-          _CoverageInformationRow(package: package),
-          const SizedBox(height: 12),
+          Transform.translate(
+            offset: const Offset(0, -20),
+            child: Padding(
+              padding: WorkspaceLayout.pagePadding(context, top: 0, bottom: 0, maxWidth: 740),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _PlanInformationCard(package: package, typeLabel: type),
+          const SizedBox(height: 18),
+          _CoverageInformationRow(package: package),
           if (package.description.trim().isNotEmpty || !package.canPurchase) ...[
             const SizedBox(height: 12),
             _OverviewCard(package: package, isPhysical: physical),
           ],
           const SizedBox(height: 12),
           _ImportantNotesCard(package: package, isPhysical: physical),
-          if (_photoForPackage(package) != null)
-            _PhotoCredits(package: package),
+              ]),
+            ),
+          ),
         ],
+      ),
       ),
     );
   }
-}
-
-(String, String, String, String, String, String)? _photoForPackage(MobilePackage package) {
-    final operator = _operator(package);
-    final region = switch (_regionLabel(package).toLowerCase()) {
-      'europe' || 'eu' => 'europe', 'balkans' || 'europe & balkans' => 'balkans',
-      'turkey' || 'turkiye' || 'türkiye' => 'turkey', 'asia' => 'asia',
-      'usa' || 'us' || 'united states' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
-    };
-    final photoKey = operator == 'Orange Europe' ? 'worldmove' : operator.toLowerCase().replaceAll(' ', '-');
-    return region == 'europe' ? _detailPhotos[photoKey] :
-        region == 'balkans' && photoKey == 'pluscell-lite' ? _detailPhotos['pluscell-lite'] :
-        region == 'turkey' && (package.operatorKey.toLowerCase().replaceAll('_', '-') == 'tsim-turkiye' || operator.toLowerCase().contains('telekom')) ? _detailPhotos['turkish-telekom'] : null;
 }
 
 class _ProductCard extends StatelessWidget {
@@ -145,81 +138,88 @@ class _ProductCard extends StatelessWidget {
     final region = switch (_regionLabel(package).toLowerCase()) {
       'europe' || 'eu' => 'europe', 'balkans' || 'europe & balkans' => 'balkans',
       'turkey' || 'turkiye' || 'türkiye' => 'turkey', 'asia' => 'asia',
-      'usa' || 'us' || 'united states' => 'usa', 'caucasus' => 'caucasus', _ => 'global',
+      'usa' || 'us' || 'united states' => 'usa', 'caucasus' => 'caucasus', _ => package.countryCode.toUpperCase() == 'GB' ? 'europe' : 'global',
     };
-    final photo = _photoForPackage(package);
-    return Stack(children: [
-      Padding(padding: const EdgeInsets.only(bottom: 55), child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: SizedBox(height: 190, child: Stack(fit: StackFit.expand, children: [
-          const ColoredBox(color: Color(0xFFE2EBF2)),
-          if (photo != null)
-            Image.network(photo.$2, fit: BoxFit.cover, alignment: Alignment.centerRight,
-              cacheWidth: 720, errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/products/destination_$region.png', fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink()))
-          else
-            Image.asset('assets/images/products/destination_$region.png', fit: BoxFit.cover,
-              alignment: Alignment.centerRight, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-            begin: Alignment.centerLeft, end: Alignment.centerRight,
-            colors: [Color(0xFFF7FBFF), Color(0xE6F7FBFF), Color(0x15FFFFFF)],
-            stops: [0, .40, 1]))),
-          Positioned(left: 16, right: 16, top: 18, child: Row(children: [
-            Expanded(child: Align(alignment: Alignment.centerLeft,
-              child: _PlanOperatorLogo(operator: operator, height: 40))),
-            if (package.canPurchase) const _LiveBadge(),
-          ])),
-          Positioned(left: 16, right: 16, bottom: 48, child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(operator, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF102238), fontSize: 24, fontWeight: FontWeight.w900)),
-              Text('$typeLabel · ${_regionLabel(package)}',
-                style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w600)),
-            ])),
+    final topInset = MediaQuery.paddingOf(context).top;
+    final key = package.operatorKey.toLowerCase().replaceAll('_', '-');
+    final label = operator.toLowerCase();
+    final flags = region == 'balkans' && (key == 'pluscell-lite' || key == 'balcell-lite' || label.contains('pluscell lite'))
+        ? const ['EU', 'TR', 'RS']
+        : region == 'balkans' && (const {'pluscell', 'balcell', 'tsim'}.contains(key) || label == 'pluscell')
+        ? const ['EU', 'TR', 'RS', 'BA', 'MK', 'AL']
+        : switch (region) {
+            'turkey' => const ['TR'],
+            'europe' => const ['EU'],
+            'usa' => const ['US'],
+            _ => package.supportedCountries.map((c) => c.code.trim().toUpperCase())
+                .where((c) => RegExp(r'^[A-Z]{2}$').hasMatch(c)).toSet().take(5).toList(),
+          };
+    final heroFlags = flags.isNotEmpty ? flags : [
+      if (RegExp(r'^[A-Z]{2}$').hasMatch(package.countryCode.toUpperCase())) package.countryCode.toUpperCase(),
+    ];
+    return SizedBox(
+      height: 320 + topInset,
+      child: Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Color(0xFF123550)),
+        Image.asset('assets/images/products/destination_$region.png',
+          fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Color(0xB5081421), Color(0x10081421), Color(0xE6081421)],
+          stops: [0, .32, 1],
+        ))),
+        Positioned(top: topInset + 8, left: 14, right: 14, child: Row(children: [
+          Material(color: const Color(0xCC142131), borderRadius: BorderRadius.circular(15),
+            child: IconButton(
+              tooltip: 'Back',
+              color: Colors.white,
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+              onPressed: () { if (context.canPop()) { context.pop(); } else { context.go('/packages'); } },
+            )),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Plan Details', textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800))),
+          const SizedBox(width: 10),
+          if (package.canPurchase) const _LiveBadge() else const SizedBox(width: 48),
         ])),
-      )),
-      Positioned(left: 12, right: 12, bottom: 0, child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _border(context), width: 1.2),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: _dark(context) ? .18 : .07),
-            blurRadius: 16, offset: const Offset(0, 5))]),
-        child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_dataDisplay(package), maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: _ink(context), fontSize: 32, fontWeight: FontWeight.w900, height: 1.1)),
-            if (package.isPriceAvailable) Text(_price(package),
-              style: const TextStyle(color: _blue, fontSize: 22, fontWeight: FontWeight.w900)),
-          ])),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            decoration: BoxDecoration(color: Color.alphaBlend(_amber.withValues(alpha: .14), _surface(context)),
-              borderRadius: BorderRadius.circular(22)),
+        Positioned(left: 16, right: 16, bottom: 37, child: Column(children: [
+          if (heroFlags.isNotEmpty)
+            Wrap(alignment: WrapAlignment.center, spacing: 5, runSpacing: 4, children: [
+              for (final code in heroFlags)
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: _PlanFlag(code: code, region: region, size: heroFlags.length == 1 ? 59 : 34),
+                ),
+            ])
+          else
+            const Icon(Icons.public_rounded, color: Colors.white, size: 46),
+          const SizedBox(height: 9),
+          Text(_regionLabel(package), textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.calendar_month_outlined, color: _amber, size: 19),
+              _PlanOperatorLogo(operator: operator, height: 23),
+              const SizedBox(width: 7),
+              Text(operator, style: const TextStyle(color: Color(0xFF18283D), fontWeight: FontWeight.w800, fontSize: 12)),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xD012334D),
+              borderRadius: BorderRadius.circular(20), border: Border.all(color: _blue)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(typeLabel == 'eSIM' ? Icons.memory_rounded : Icons.sim_card_outlined, color: _blue, size: 17),
               const SizedBox(width: 5),
-              Text(package.validityLabel, style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800, fontSize: 12)),
-            ])),
-        ]),
-      )),
-    ]);
-  }
-}
-
-class _PhotoCredits extends StatelessWidget {
-  const _PhotoCredits({required this.package});
-  final MobilePackage package;
-  @override
-  Widget build(BuildContext context) {
-    final photo = _photoForPackage(package);
-    if (photo == null) return const SizedBox.shrink();
-    return ExpansionTile(
-      dense: true,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text('Photo credits', style: TextStyle(color: _muted(context), fontSize: 11)),
-      children: [Padding(padding: const EdgeInsets.all(8),
-        child: SelectableText('${photo.$1} — ${photo.$4} / Wikimedia Commons\n${photo.$5}\n${photo.$3}\n${photo.$6}\nDisplayed with crop and gradient.',
-          style: TextStyle(color: _muted(context), fontSize: 11)))],
+              Text(typeLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ])),
+      ]),
     );
   }
 }
@@ -284,60 +284,49 @@ class _OverviewCard extends StatelessWidget {
 
 class _PlanInformationCard extends StatelessWidget {
   const _PlanInformationCard({required this.package, required this.typeLabel});
-
   final MobilePackage package;
   final String typeLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Plan Information', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: _FeatureTile(icon: Icons.sim_card_outlined, label: 'SIM Type', value: typeLabel, accent: _blue)),
-        const SizedBox(width: 8),
-        Expanded(child: _FeatureTile(icon: Icons.storage_rounded, label: 'Data', value: _dataDisplay(package), accent: const Color(0xFF10B981))),
+    final excluded = const {'not included', 'data only', 'data-only', 'no'}
+        .contains(package.voiceSmsLabel.trim().toLowerCase());
+    final rows = <(IconData, String, String)>[
+      (Icons.storage_rounded, 'Plan', _dataDisplay(package)),
+      (Icons.calendar_month_outlined, 'Validity', package.validityLabel),
+      (Icons.sim_card_outlined, 'SIM type', typeLabel),
+      (Icons.phone_in_talk_outlined, 'Service', excluded ? 'Data only' : package.voiceSmsLabel),
+      (Icons.autorenew_rounded, 'Renewal', package.renewalLabel),
+    ];
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(23),
+        border: Border.all(color: _border(context))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: Color.alphaBlend(_blue.withValues(alpha: .06), _surface(context)),
+          padding: const EdgeInsets.fromLTRB(15, 10, 10, 10),
+          child: Row(children: [
+            const Icon(Icons.layers_outlined, color: _blue, size: 23),
+            const SizedBox(width: 9),
+            Expanded(child: Text('Plan Summary', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900))),
+            OutlinedButton(onPressed: () {
+              if (context.canPop()) { context.pop(); } else { context.go('/packages'); }
+            }, style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 13),
+              shape: const StadiumBorder()), child: const Text('Cancel')),
+          ]),
+        ),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: _border(context).withValues(alpha: .5)),
+              _IconDataRow(icon: rows[i].$1, label: rows[i].$2, value: rows[i].$3),
+            ],
+          ])),
       ]),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(child: _FeatureTile(icon: Icons.calendar_month_outlined, label: 'Validity', value: package.validityLabel, accent: _amber)),
-        const SizedBox(width: 8),
-        Expanded(child: _FeatureTile(icon: Icons.language_rounded, label: 'Coverage', value: _regionLabel(package), accent: const Color(0xFF8B5CF6))),
-      ]),
-      const SizedBox(height: 10),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(16)),
-        child: Column(children: [
-          _IconDataRow(icon: Icons.autorenew_rounded, label: 'Renewal', value: package.renewalLabel),
-          Divider(height: 1, color: _border(context).withValues(alpha: .45)),
-          _IconDataRow(icon: Icons.phone_in_talk_outlined, label: 'Voice / SMS', value: package.voiceSmsLabel),
-        ])),
-    ]);
+    );
   }
-}
-
-
-class _FeatureTile extends StatelessWidget {
-  const _FeatureTile({required this.icon, required this.label, required this.value, required this.accent});
-  final IconData icon;
-  final String label, value;
-  final Color accent;
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 66, padding: const EdgeInsets.symmetric(horizontal: 9),
-    decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(16)),
-    child: Row(children: [
-      Container(width: 34, height: 34,
-        decoration: BoxDecoration(shape: BoxShape.circle,
-          color: Color.alphaBlend(accent.withValues(alpha: .16), _surface(context))),
-        child: Icon(icon, color: accent, size: 20)),
-      const SizedBox(width: 8),
-      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _muted(context), fontSize: 11)),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800, fontSize: 13)),
-      ])),
-    ]),
-  );
 }
 
 class _CoverageInformationRow extends StatelessWidget {
