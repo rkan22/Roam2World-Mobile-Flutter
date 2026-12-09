@@ -20,6 +20,7 @@ import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../shared/widgets/currency_switcher_button.dart';
 import 'package_catalog.dart';
 import 'operator_cover_assets.dart';
+import 'widgets/package_coverage.dart';
 import 'packages_repository.dart';
 import 'widgets/catalog_filter_sheet.dart';
 
@@ -605,8 +606,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   children: [
                     const ColoredBox(color: Color(0xFF123550)),
                     Image.asset(
-                      'assets/images/products/destination_$image.png',
+                      destinationCoverAsset(image),
                       fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                     const DecoratedBox(
@@ -1016,11 +1018,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
                           end: Alignment.centerRight,
                           colors: [
                             Color(0xFFFDFDFD),
-                            Color(0xEFFFFFFF),
+                            Color(0xBFFFFFFF),
                             Color(0x00FFFFFF),
                             Color(0x00FFFFFF),
                           ],
-                          stops: [0, .30, .62, 1],
+                          stops: [0, .20, .48, 1],
                         ),
                       ),
                     ),
@@ -1127,69 +1129,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                                     ),
                                   ),
                                 ),
-                            if (coverFlags == null &&
-                                countries.length > flags.length)
-                              Flexible(
-                                child: InkWell(
-                                  onTap: () => showModalBottomSheet<void>(
-                                    context: context,
-                                    isScrollControlled: true,
-                                    showDragHandle: true,
-                                    builder: (sheetContext) => SafeArea(
-                                      child: SizedBox(
-                                        height:
-                                            MediaQuery.sizeOf(
-                                              sheetContext,
-                                            ).height *
-                                            .60,
-                                        child: Column(
-                                          children: [
-                                            Padding(
-                                              padding: const EdgeInsets.all(16),
-                                              child: Text(
-                                                '$label · ${countries.length} countries',
-                                                style: Theme.of(
-                                                  sheetContext,
-                                                ).textTheme.titleMedium,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: ListView.builder(
-                                                itemCount: sortedCodes.length,
-                                                itemBuilder: (_, index) {
-                                                  final code =
-                                                      sortedCodes[index];
-                                                  return ListTile(
-                                                    dense: true,
-                                                    leading: _CatalogFlag(
-                                                      code: code,
-                                                      region: '',
-                                                      size: 28,
-                                                    ),
-                                                    title: Text(
-                                                      countries[code] ?? code,
-                                                    ),
-                                                    trailing: Text(code),
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '+${countries.length - flags.length}',
-                                    maxLines: 1,
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      color: Color(0xFF475569),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
+
                           ],
                         ),
                       ),
@@ -1829,6 +1769,19 @@ class _OperatorPlanWheelState extends State<_OperatorPlanWheel> {
         ),
         SizedBox(
           width: double.infinity,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => showPackageCoverage(context, widget.plans[_selected]),
+            icon: const Icon(Icons.public_rounded, size: 15),
+            label: const Text('Coverage', style: TextStyle(fontSize: 11)),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
           height: 29,
           child: FilledButton(
             style: FilledButton.styleFrom(
@@ -1888,8 +1841,9 @@ class _DestinationHero extends StatelessWidget {
           children: [
             const ColoredBox(color: Color(0xFF123550)),
             Image.asset(
-              'assets/images/products/destination_$region.png',
+              destinationCoverAsset(region),
               fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
               errorBuilder: (_, _, _) => fallback(),
             ),
             const DecoratedBox(

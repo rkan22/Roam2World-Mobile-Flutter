@@ -8,9 +8,9 @@ import 'package:go_router/go_router.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import 'package_catalog.dart';
 import 'operator_cover_assets.dart';
+import 'widgets/package_coverage.dart';
 
 const _blue = Color(0xFF03A9F4);
-const _amber = Color(0xFFF59E0B);
 bool _dark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 Color _surface(BuildContext context) => _dark(context) ? const Color(0xFF142131) : Colors.white;
 Color _border(BuildContext context) => _dark(context) ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
@@ -103,7 +103,7 @@ class PackageDetailScreen extends StatelessWidget {
         child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          _ProductCard(package: package, typeLabel: type),
+          _ProductCard(package: package),
           Transform.translate(
             offset: const Offset(0, -20),
             child: Padding(
@@ -116,8 +116,7 @@ class PackageDetailScreen extends StatelessWidget {
             const SizedBox(height: 12),
             _OverviewCard(package: package, isPhysical: physical),
           ],
-          const SizedBox(height: 12),
-          _ImportantNotesCard(package: package, isPhysical: physical),
+
               ]),
             ),
           ),
@@ -129,9 +128,8 @@ class PackageDetailScreen extends StatelessWidget {
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.package, required this.typeLabel});
+  const _ProductCard({required this.package});
   final MobilePackage package;
-  final String typeLabel;
   @override
   Widget build(BuildContext context) {
     final operator = _operator(package);
@@ -180,7 +178,7 @@ class _ProductCard extends StatelessWidget {
           const Expanded(child: Text('Plan Details', textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800))),
           const SizedBox(width: 10),
-          if (package.canPurchase) const _LiveBadge() else const SizedBox(width: 48),
+          const SizedBox(width: 48),
         ])),
         Positioned(left: 16, right: 16, bottom: 37, child: Column(children: [
           if (heroFlags.isNotEmpty)
@@ -199,22 +197,7 @@ class _ProductCard extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900,
               shadows: [Shadow(color: Colors.black87, blurRadius: 8, offset: Offset(0, 2))])),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-            child: _PlanOperatorLogo(operator: operator, height: 23),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-            decoration: BoxDecoration(color: const Color(0xD012334D),
-              borderRadius: BorderRadius.circular(20), border: Border.all(color: _blue)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(typeLabel == 'eSIM' ? Icons.memory_rounded : Icons.sim_card_outlined, color: _blue, size: 17),
-              const SizedBox(width: 5),
-              Text(typeLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-            ]),
-          ),
+          _PlanOperatorLogo(operator: operator, height: 23),
         ])),
       ]),
     );
@@ -328,114 +311,13 @@ class _CoverageInformationRow extends StatelessWidget {
   const _CoverageInformationRow({required this.package});
   final MobilePackage package;
   @override
-  Widget build(BuildContext context) {
-    final countries = <String, PackageCountry>{};
-    for (final country in package.supportedCountries) {
-      final code = country.code.trim().toUpperCase();
-      if (RegExp(r'^[A-Z]{2}$').hasMatch(code)) countries.putIfAbsent(code, () => country);
-    }
-    // Same storefront reference as web's llamayaPackages.js; not verified network entitlement.
-    final reference = countries.isEmpty && package.provider.toLowerCase() == 'activationsim' &&
-        package.id.toUpperCase().startsWith('LYCA-');
-    if (reference) {
-      const retail = <String, String>{'AT': 'Austria', 'BE': 'Belgium', 'BG': 'Bulgaria', 'HR': 'Croatia', 'CY': 'Cyprus', 'CZ': 'Czechia', 'DK': 'Denmark', 'EE': 'Estonia', 'FI': 'Finland', 'FR': 'France', 'DE': 'Germany', 'GI': 'Gibraltar', 'GR': 'Greece', 'HU': 'Hungary', 'IS': 'Iceland', 'IE': 'Ireland', 'IT': 'Italy', 'LV': 'Latvia', 'LI': 'Liechtenstein', 'LT': 'Lithuania', 'LU': 'Luxembourg', 'MT': 'Malta', 'MD': 'Moldova', 'NL': 'Netherlands', 'NO': 'Norway', 'PL': 'Poland', 'PT': 'Portugal', 'RO': 'Romania', 'SK': 'Slovakia', 'SI': 'Slovenia', 'ES': 'Spain', 'SE': 'Sweden', 'CH': 'Switzerland', 'TR': 'Türkiye', 'UA': 'Ukraine', 'GB': 'United Kingdom', 'VA': 'Vatican City'};
-      for (final entry in retail.entries) {
-        countries[entry.key] = PackageCountry(code: entry.key, name: entry.value);
-      }
-    }
-    const priority = ['DE','FR','ES','IT','GB','TR','NL','CH','US'];
-    final codes = countries.keys.toList()..sort((a,b) {
-      final ai = priority.indexOf(a), bi = priority.indexOf(b);
-      final rank = (ai < 0 ? priority.length : ai).compareTo(bi < 0 ? priority.length : bi);
-      return rank == 0 ? a.compareTo(b) : rank;
-    });
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => Row(children: [
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Coverage', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 8),
-      if (reference) ...[
-        Text('37 countries · Coverage reference (not verified)', style: TextStyle(color: _muted(context), fontSize: 12)),
-        const SizedBox(height: 8),
-      ],
-      if (codes.isEmpty) Text('Country coverage not specified', style: TextStyle(color: _muted(context)))
-      else Row(children: [
-        Expanded(child: Wrap(spacing: 5, runSpacing: 5, children: [
-          for (final code in codes.take(5)) Tooltip(message: countries[code]!.name,
-            child: SizedBox(width: 45, child: Column(mainAxisSize: MainAxisSize.min, children: [
-              _PlanFlag(code: code, region: '', size: 30),
-              const SizedBox(height: 3),
-              Text(code == 'GB' ? 'UK' : countries[code]!.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                style: TextStyle(color: _muted(context), fontSize: 9)),
-            ]))),
-          if (codes.length > 5) Text('+${codes.length - 5}', style: TextStyle(color: _muted(context), fontWeight: FontWeight.w700)),
-        ])),
-        TextButton(onPressed: () => showModalBottomSheet<void>(context: context,
-          isScrollControlled: true, showDragHandle: true,
-          builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.sizeOf(ctx).height * .6,
-            child: Column(children: [
-              Padding(padding: const EdgeInsets.all(12), child: Text('${reference ? 'Coverage reference' : 'Coverage'} · ${codes.length}',
-                style: Theme.of(ctx).textTheme.titleMedium)),
-              Expanded(child: ListView.builder(itemCount: codes.length, itemBuilder: (_, i) {
-                final code = codes[i];
-                return ListTile(dense: true, leading: _PlanFlag(code: code, region: '', size: 28),
-                  title: Text(countries[code]!.name), trailing: Text(code));
-              })),
-            ])))),
-          child: const Text('View all', style: TextStyle(color: _blue, fontWeight: FontWeight.w700))),
-      ]),
-    ]);
-  }
-}
-
-class _ImportantNotesCard extends StatelessWidget {
-  const _ImportantNotesCard({required this.package, required this.isPhysical});
-
-  final MobilePackage package;
-  final bool isPhysical;
-
-  @override
-  Widget build(BuildContext context) {
-    final voiceSmsExcluded = const {'not included', 'data only', 'data-only', 'no'}.contains(package.voiceSmsLabel.trim().toLowerCase());
-
-    return Container(
-      decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: _border(context))),
-      child: ExpansionTile(
-        shape: const RoundedRectangleBorder(side: BorderSide.none),
-        collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
-        leading: const Icon(Icons.info_outline, color: _amber),
-        title: Text('Important notes', style: TextStyle(color: _ink(context), fontWeight: FontWeight.w800)),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        children: [Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(_amber.withValues(alpha: .08), _surface(context)),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _border(context)),
-        ),
-        child: Column(
-          children: [
-            if (voiceSmsExcluded) ...[
-              const _NoteLine(
-                icon: Icons.warning_amber_rounded,
-                color: Color(0xFFF59E0B),
-                text:
-                    'This is a data-only plan. Voice calls and SMS are not included.',
-              ),
-              const Divider(height: 24),
-            ],
-            _NoteLine(
-              icon: Icons.info_outline_rounded,
-              color: _blue,
-              text: isPhysical
-                  ? 'The physical SIM identifier may be required during checkout.'
-                  : 'Installation details become available after provisioning.',
-            ),
-          ],
-        ),
-      )],
-      ),
-    );
-  }
+      Text(packageCoverageCountries(package).isEmpty ? 'Country coverage not specified' : '${packageCoverageCountries(package).length} countries', style: TextStyle(color: _muted(context))),
+    ])),
+    TextButton.icon(onPressed: () => showPackageCoverage(context, package), icon: const Icon(Icons.public_rounded), label: const Text('View map')),
+  ]);
 }
 
 class _DetailCard extends StatelessWidget {
@@ -484,25 +366,6 @@ class _DetailCard extends StatelessWidget {
   }
 }
 
-class _LiveBadge extends StatelessWidget {
-  const _LiveBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE2F8E9),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: const Text(
-        'Live',
-        style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w900),
-      ),
-    );
-  }
-}
-
 class _IconDataRow extends StatelessWidget {
   const _IconDataRow({
     required this.icon,
@@ -545,34 +408,6 @@ class _IconDataRow extends StatelessWidget {
   }
 }
 
-class _NoteLine extends StatelessWidget {
-  const _NoteLine({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: color),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(color: _ink(context), height: 1.45),
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 class _PlanFlag extends StatelessWidget {
   const _PlanFlag({required this.code, required this.region, this.size = 32});

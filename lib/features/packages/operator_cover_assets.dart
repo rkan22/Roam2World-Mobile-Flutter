@@ -50,13 +50,22 @@ String operatorCoverAsset(MobilePackage p, String region) {
   final key = catalogPhotoOperatorKey(p);
   final file = switch (region) {
     'europe' => _europe[key],
-    'turkey' when key == 'catalog-turkcell' => 'operator_istanbul.jpg',
+    'turkey' => 'operator_istanbul.jpg',
     'usa' => 'operator_usa.jpg',
     'asia' => 'operator_asia.jpg',
     _ => null,
   };
-  return '$_folder${file ?? 'destination_$region.png'}';
+  return file == null ? destinationCoverAsset(region) : '$_folder$file';
 }
 
 bool hasBundledOperatorPhoto(MobilePackage p, String region) =>
     operatorCoverAsset(p, region).endsWith('.jpg');
+
+// Use original high-resolution bundled photographs, not enlarged thumbnails.
+String destinationCoverAsset(String region) => '$_folder${switch (region) {
+  'turkey' => 'operator_istanbul.jpg',
+  'europe' => 'operator_france.jpg',
+  'usa' => 'operator_usa.jpg',
+  'asia' => 'operator_asia.jpg',
+  _ => 'destination_$region.png',
+}}';
