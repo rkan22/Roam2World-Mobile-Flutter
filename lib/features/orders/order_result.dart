@@ -51,7 +51,7 @@ class MobileOrderResult {
           (order['status'] ??
                   data['order_status'] ??
                   data['status'] ??
-                  'completed')
+                  'processing')
               .toString(),
       packageName:
           (order['product_name'] ??

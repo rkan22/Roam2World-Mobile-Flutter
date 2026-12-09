@@ -1,4 +1,7 @@
 import 'dart:math';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:pointycastle/digests/sha256.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
@@ -227,6 +230,33 @@ class OrdersRepository {
     );
 
     String? activationScope;
+    String? dailyScope;
+    if (dailyDays != null) {
+      final profile = await _tokenStorage.readProfile();
+      final owner = profile?['id'] ?? profile?['user_id'];
+      if (owner == null || owner.toString().isEmpty) {
+        throw StateError('Authenticated account identity unavailable.');
+      }
+      final digest = SHA256Digest().process(Uint8List.fromList(utf8.encode(normalizedSim)));
+      final lineHash = digest.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+      dailyScope = 'kpn-daily-pending:v1:$owner:$lineHash';
+      final previous = await _tokenStorage.readPendingActivation(dailyScope);
+      if (previous != null) {
+        final unlocked = await _apiClient.get<bool>(
+          '/api/v1/mobile/worldmove/daily-status/',
+          queryParameters: {'client_order_id': previous},
+          parser: (response) {
+            if (response is! Map) return false;
+            final body = response['data'] is Map ? response['data'] as Map : response;
+            return body['success'] == true && body['unlock_allowed'] == true &&
+                const ['completed', 'cancelled'].contains(body['order_status']);
+          },
+        );
+        if (unlocked) await _tokenStorage.clearPendingActivation(dailyScope);
+        throw StateError('Previous daily order $previous. Check Orders before starting a new purchase.');
+      }
+      await _tokenStorage.savePendingActivation(dailyScope, clientOrderId);
+    }
     if (llamaya) {
       final profile = await _tokenStorage.readProfile();
       final owner = profile?['id'] ?? profile?['user_id'];
@@ -369,12 +399,14 @@ class OrdersRepository {
           }
           final result = MobileOrderResult.fromResponse(response);
           if (worldmove) {
-            final body = response as Map;
-            if (body['success'] != true ||
+            final root = response as Map;
+            final body = root['data'] is Map ? root['data'] as Map : root;
+            if ((body['success'] ?? root['success']) != true ||
                 result.orderId.isEmpty ||
                 body['manual_review_required'] == true ||
                 body['do_not_retry'] == true ||
-                body['order_reconciliation_required'] == true) {
+                body['order_reconciliation_required'] == true ||
+                (dailyDays != null && body['order_status'] != 'completed')) {
               throw StateError(
                 'Order outcome requires review. Check Orders before retrying.',
               );
@@ -385,6 +417,9 @@ class OrdersRepository {
       );
       if (activationScope != null) {
         await _tokenStorage.clearPendingActivation(activationScope);
+      }
+      if (dailyScope != null && result.status == 'completed') {
+        await _tokenStorage.clearPendingActivation(dailyScope);
       }
       // Daily acceptance is not completion: retain the same reference for review.
       if (dailyDays == null || result.status == 'completed') {
