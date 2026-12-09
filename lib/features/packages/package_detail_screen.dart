@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../design_system/tokens/b2b_tokens.dart';
 import 'package_catalog.dart';
+import 'operator_cover_assets.dart';
 
 const _blue = Color(0xFF03A9F4);
 const _amber = Color(0xFFF59E0B);
@@ -70,14 +71,13 @@ class PackageDetailScreen extends StatelessWidget {
           decoration: BoxDecoration(color: _blue, borderRadius: BorderRadius.circular(22)),
           child: Row(children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${package.validityLabel} · ${_dataDisplay(package)}',
+              Text('${_dataDisplay(package)} · ${package.validityLabel}',
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
               if (!package.isPriceAvailable) ...[
                 const Text('Contact Admin', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                 const Text('Central pricing required', style: TextStyle(color: Colors.white, fontSize: 11)),
-              ] else
-                Text(_price(package), style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+              ],
             ])),
             const SizedBox(width: 10),
             Expanded(flex: 2, child: FilledButton(
@@ -158,10 +158,10 @@ class _ProductCard extends StatelessWidget {
       if (RegExp(r'^[A-Z]{2}$').hasMatch(package.countryCode.toUpperCase())) package.countryCode.toUpperCase(),
     ];
     return SizedBox(
-      height: 320 + topInset,
+      height: 300 + topInset,
       child: Stack(fit: StackFit.expand, children: [
         const ColoredBox(color: Color(0xFF123550)),
-        Image.asset('assets/images/products/destination_$region.png',
+        Image.asset(operatorCoverAsset(package, region),
           fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topCenter, end: Alignment.bottomCenter,
@@ -201,11 +201,7 @@ class _ProductCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _PlanOperatorLogo(operator: operator, height: 23),
-              const SizedBox(width: 7),
-              Text(operator, style: const TextStyle(color: Color(0xFF18283D), fontWeight: FontWeight.w800, fontSize: 12)),
-            ]),
+            child: _PlanOperatorLogo(operator: operator, height: 23),
           ),
           const SizedBox(height: 8),
           Container(
@@ -295,8 +291,10 @@ class _PlanInformationCard extends StatelessWidget {
       (Icons.storage_rounded, 'Plan', _dataDisplay(package)),
       (Icons.calendar_month_outlined, 'Validity', package.validityLabel),
       (Icons.sim_card_outlined, 'SIM type', typeLabel),
-      (Icons.phone_in_talk_outlined, 'Service', excluded ? 'Data only' : package.voiceSmsLabel),
-      (Icons.autorenew_rounded, 'Renewal', package.renewalLabel),
+      if (package.voiceSmsLabel.trim().isNotEmpty && package.voiceSmsLabel.toLowerCase() != 'not specified')
+        (Icons.phone_in_talk_outlined, 'Service', excluded ? 'Data only' : package.voiceSmsLabel),
+      if (package.renewalLabel.trim().isNotEmpty && package.renewalLabel.toLowerCase() != 'not specified')
+        (Icons.autorenew_rounded, 'Renewal', package.renewalLabel),
     ];
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -305,16 +303,12 @@ class _PlanInformationCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           color: Color.alphaBlend(_blue.withValues(alpha: .06), _surface(context)),
-          padding: const EdgeInsets.fromLTRB(15, 10, 10, 10),
+          padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
           child: Row(children: [
             const Icon(Icons.layers_outlined, color: _blue, size: 23),
             const SizedBox(width: 9),
             Expanded(child: Text('Plan Summary', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900))),
-            OutlinedButton(onPressed: () {
-              if (context.canPop()) { context.pop(); } else { context.go('/packages'); }
-            }, style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 13),
-              shape: const StadiumBorder()), child: const Text('Cancel')),
+
           ]),
         ),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
@@ -339,6 +333,15 @@ class _CoverageInformationRow extends StatelessWidget {
       final code = country.code.trim().toUpperCase();
       if (RegExp(r'^[A-Z]{2}$').hasMatch(code)) countries.putIfAbsent(code, () => country);
     }
+    // Same storefront reference as web's llamayaPackages.js; not verified network entitlement.
+    final reference = countries.isEmpty && package.provider.toLowerCase() == 'activationsim' &&
+        package.id.toUpperCase().startsWith('LYCA-');
+    if (reference) {
+      const retail = <String, String>{'AT': 'Austria', 'BE': 'Belgium', 'BG': 'Bulgaria', 'HR': 'Croatia', 'CY': 'Cyprus', 'CZ': 'Czechia', 'DK': 'Denmark', 'EE': 'Estonia', 'FI': 'Finland', 'FR': 'France', 'DE': 'Germany', 'GI': 'Gibraltar', 'GR': 'Greece', 'HU': 'Hungary', 'IS': 'Iceland', 'IE': 'Ireland', 'IT': 'Italy', 'LV': 'Latvia', 'LI': 'Liechtenstein', 'LT': 'Lithuania', 'LU': 'Luxembourg', 'MT': 'Malta', 'MD': 'Moldova', 'NL': 'Netherlands', 'NO': 'Norway', 'PL': 'Poland', 'PT': 'Portugal', 'RO': 'Romania', 'SK': 'Slovakia', 'SI': 'Slovenia', 'ES': 'Spain', 'SE': 'Sweden', 'CH': 'Switzerland', 'TR': 'Türkiye', 'UA': 'Ukraine', 'GB': 'United Kingdom', 'VA': 'Vatican City'};
+      for (final entry in retail.entries) {
+        countries[entry.key] = PackageCountry(code: entry.key, name: entry.value);
+      }
+    }
     const priority = ['DE','FR','ES','IT','GB','TR','NL','CH','US'];
     final codes = countries.keys.toList()..sort((a,b) {
       final ai = priority.indexOf(a), bi = priority.indexOf(b);
@@ -348,6 +351,10 @@ class _CoverageInformationRow extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Coverage', style: TextStyle(color: _ink(context), fontSize: 18, fontWeight: FontWeight.w900)),
       const SizedBox(height: 8),
+      if (reference) ...[
+        Text('37 countries · Coverage reference (not verified)', style: TextStyle(color: _muted(context), fontSize: 12)),
+        const SizedBox(height: 8),
+      ],
       if (codes.isEmpty) Text('Country coverage not specified', style: TextStyle(color: _muted(context)))
       else Row(children: [
         Expanded(child: Wrap(spacing: 5, runSpacing: 5, children: [
@@ -365,7 +372,7 @@ class _CoverageInformationRow extends StatelessWidget {
           isScrollControlled: true, showDragHandle: true,
           builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.sizeOf(ctx).height * .6,
             child: Column(children: [
-              Padding(padding: const EdgeInsets.all(12), child: Text('Coverage · ${codes.length}',
+              Padding(padding: const EdgeInsets.all(12), child: Text('${reference ? 'Coverage reference' : 'Coverage'} · ${codes.length}',
                 style: Theme.of(ctx).textTheme.titleMedium)),
               Expanded(child: ListView.builder(itemCount: codes.length, itemBuilder: (_, i) {
                 final code = codes[i];
@@ -509,7 +516,7 @@ class _IconDataRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
           Icon(icon, size: 18, color: _blue),

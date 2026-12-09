@@ -19,6 +19,7 @@ import '../../shared/widgets/content_state.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../shared/widgets/currency_switcher_button.dart';
 import 'package_catalog.dart';
+import 'operator_cover_assets.dart';
 import 'packages_repository.dart';
 import 'widgets/catalog_filter_sheet.dart';
 
@@ -607,24 +608,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
     final dark = theme.brightness == Brightness.dark;
     final label = _catalogOperatorLabel(plans.first);
     final accent = _operatorAccent(label);
-    const europePhotos = <String, (String, String, String, String, String, String)>{
-      'masorange': ('Paris', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/The_Eiffel_Tower_from_the_River_Seine.jpg/330px-The_Eiffel_Tower_from_the_River_Seine.jpg', 'https://commons.wikimedia.org/wiki/File:The_Eiffel_Tower_from_the_River_Seine.jpg', 'Eutouring', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'worldmove': ('Amsterdam', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Amsterdam_houses.jpg/250px-Amsterdam_houses.jpg', 'https://commons.wikimedia.org/wiki/File:Amsterdam_houses.jpg', 'Rudolphous', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'llamaya': ('Barcelona', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Sagrada_familia.jpg/330px-Sagrada_familia.jpg', 'https://commons.wikimedia.org/wiki/File:Sagrada_familia.jpg', 'Ulrich Egert', 'CC BY 2.5', 'https://creativecommons.org/licenses/by/2.5/'),
-      'orange-spain': ('Madrid', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Gran_Via%2C_Madrid.jpg/330px-Gran_Via%2C_Madrid.jpg', 'https://commons.wikimedia.org/wiki/File:Gran_Via,_Madrid.jpg', 'Nicolas Vigier', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'),
-      'vodafone': ('Berlin', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/The_Brandenburg_Gate.jpg/330px-The_Brandenburg_Gate.jpg', 'https://commons.wikimedia.org/wiki/File:The_Brandenburg_Gate.jpg', 'Nirmal Dulal', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      'ctexcel': ('London', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/London-_Tower_Bridge.jpg/330px-London-_Tower_Bridge.jpg', 'https://commons.wikimedia.org/wiki/File:London-_Tower_Bridge.jpg', 'Jorge Franganillo', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/'),
-      'o2': ('Prague', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Prague_castle_panorama.jpg/330px-Prague_castle_panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Prague_castle_panorama.jpg', 'Estec sarl.', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'),
-      'lebara': ('Lisbon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Lisbon_OldCity_Panorama.jpg/330px-Lisbon_OldCity_Panorama.jpg', 'https://commons.wikimedia.org/wiki/File:Lisbon_OldCity_Panorama.jpg', 'Mgimelfarb', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-    };
     final operatorKey = _catalogOperatorKey(plans.first);
     final coverCode = _filters.countryCode.trim().toUpperCase();
-    final photo = switch (coverCode) {
-      'REG-EU' || 'EU' => europePhotos[operatorKey],
-      'REG-BALKANS' || 'BALKANS' || 'EUROPE & BALKANS' when operatorKey == 'pluscell-lite' => ('Split', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Panorama-Split.jpg/330px-Panorama-Split.jpg', 'https://commons.wikimedia.org/wiki/File:Panorama-Split.jpg', 'acediscovery', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
-      'REG-TR' || 'TR' when operatorKey == 'tsim-turkiye' => ('Ortaköy', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Ortakoy-mosque-bosporus-bridge.jpg/330px-Ortakoy-mosque-bosporus-bridge.jpg', 'https://commons.wikimedia.org/wiki/File:Ortakoy-mosque-bosporus-bridge.jpg', 'Myriam Thyes', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
-      _ => null,
-    };
     final coverRegion = switch (coverCode) {
       'REG-EU' || 'EU' => 'europe',
       'REG-BALKANS' || 'BALKANS' || 'EUROPE & BALKANS' => 'balkans',
@@ -700,16 +685,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
             colors: [base, base, Color.alphaBlend(accent.withValues(alpha: .23), base)],
             stops: const [0, .72, 1]))),
           if (photoCover) ...[
-            Positioned.fill(child: photo != null
-              ? Image.network(photo.$2, fit: BoxFit.cover, alignment: Alignment.centerRight,
-                  cacheWidth: 480, errorBuilder: (_, _, _) => Image.asset(
-                    'assets/images/products/destination_$coverRegion.png', fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink()))
-              : Image.asset('assets/images/products/destination_$coverRegion.png',
-                  fit: BoxFit.cover,
-                  alignment: name.contains('lite') || name.contains('telekom')
-                      ? Alignment.centerLeft : Alignment.centerRight,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink())),
+            Positioned.fill(child: Image.asset(operatorCoverAsset(plans.first, coverRegion!),
+                fit: BoxFit.cover, alignment: Alignment.centerRight,
+                errorBuilder: (_, _, _) => const SizedBox.shrink())),
             const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
                 colors: [Color(0xFFFDFDFD), Color(0xD9FFFFFF), Color(0x40FFFFFF), Color(0x00FFFFFF)],
@@ -781,21 +759,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   )),
               ])),
             ])),
-          if (photo != null)
-            Positioned(top: 2, right: 2, child: Semantics(
-              button: true, label: 'Photo credits',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => showDialog<void>(context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text(photo.$1),
-                    content: SelectableText('Photo: ${photo.$4} / Wikimedia Commons\n${photo.$5}\n${photo.$3}\n${photo.$6}\nDisplayed with crop and gradient.'),
-                    actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
-                  )),
-                child: const Padding(padding: EdgeInsets.all(3),
-                  child: Icon(Icons.info_outline, size: 12, color: Color(0xFF475569))),
-              ),
-            )),
         ])),
         Divider(height: 1, thickness: 1, color: cardBorder),
         Padding(padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
