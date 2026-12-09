@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:roam2world_mobile_flutter/features/packages/packages_repository.dart';
 import 'package:roam2world_mobile_flutter/features/packages/package_catalog.dart';
 
 void main() {
@@ -68,4 +69,15 @@ void main() {
     expect(catalog.packages.single.price, 0);
     expect(catalog.packages.single.canPurchase, isFalse);
   });
+  test('TGT is excluded from mobile sales catalog but other providers remain', () {
+    for (final provider in ['tgt', 'TGT', ' T.G.T ']) {
+      final item = MobilePackage.fromJson({'id': 'E-185-ES-test', 'provider': provider});
+      expect(mobileCatalogProviderAllowed(item), isFalse);
+    }
+    for (final provider in ['worldmove', 'tsim', 'cxtravel', 'airhub', 'activationsim', 'tiekom', 'flexnet', 'manual']) {
+      final item = MobilePackage.fromJson({'id': 'test', 'provider': provider});
+      expect(mobileCatalogProviderAllowed(item), isTrue);
+    }
+  });
+
 }

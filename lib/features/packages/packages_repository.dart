@@ -72,11 +72,6 @@ class PackagesRepository {
           provider: 'flexnet',
           displayProvider: 'Orange Big Data',
         ),
-        _fetchFirstProviderSource(
-          ApiEndpoints.tgtCatalogSources,
-          provider: 'tgt',
-          displayProvider: 'Orange Balkans',
-        ),
       ]);
 
       while (hasMore && pageCount < 20) {
@@ -87,9 +82,8 @@ class PackagesRepository {
         );
 
         for (final package in page.packages) {
-          // TGT catalog has a dedicated backend-authoritative endpoint.
-          // Ignore stale or duplicated TGT rows from the unified endpoint.
-          if (package.provider.toLowerCase() == 'airhub' || _isTgtProvider(package) ||
+          // TGT is intentionally excluded from the mobile sales catalog.
+          if (package.provider.toLowerCase() == 'airhub' ||
               _isHiddenProvider(package) ||
               !_providerPackageAllowed(package)) {
             continue;
@@ -502,14 +496,6 @@ class PackagesRepository {
     }
   }
 
-  bool _isTgtProvider(MobilePackage package) {
-    final provider = package.provider.trim().toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9]'),
-      '',
-    );
-    return provider == 'tgt';
-  }
-
   bool _isHiddenProvider(MobilePackage package) {
     final provider = package.provider.trim().toLowerCase().replaceAll(
       RegExp(r'[^a-z0-9]'),
@@ -519,13 +505,17 @@ class PackagesRepository {
       RegExp(r'[^a-z0-9]'),
       '',
     );
-    return provider == 'esimcard' || display == 'esimcard';
+    return provider == 'esimcard' || display == 'esimcard' || !mobileCatalogProviderAllowed(package);
   }
 
   bool _providerPackageAllowed(MobilePackage package) {
-    // Provider-specific allow/block rules are enforced by the backend.
-    // Keeping a second hard-coded TGT list here made valid live products
-    // disappear whenever the provider catalog changed.
-    return package.id.isNotEmpty;
+    return package.id.isNotEmpty && mobileCatalogProviderAllowed(package);
   }
+}
+
+// Owner decision: exclude TGT sales offers, including unified catalog rows.
+// Existing orders, usage and renewal routes remain untouched.
+bool mobileCatalogProviderAllowed(MobilePackage package) {
+  final provider = package.provider.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  return provider != 'tgt';
 }
