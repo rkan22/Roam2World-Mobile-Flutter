@@ -10,6 +10,19 @@ bool isMobileCaucasusSku(String id) => const {
   '7aba2dee9d7d4fb087f6b7d3aaf7d531', '84d2e94c9a5f475e988b90bb78641bf0',
 }.contains(id.trim().toLowerCase());
 
+// Web checkout uses exact supplier-confirmed eSIM identities, not UUID shape.
+bool isMobileVerifiedTsimEsimSku(String id) =>
+    isMobileCaucasusSku(id) || const {
+      'a62ddde30d4048579db9c247e1374125', '8888ec51d0b541d792487f85670fb601',
+      'c48dd57a94df432aaf95ea1aec8e7bd7', '9b752b7278ae4e65a04011f1deb0714d',
+      '75c79862611e4281b37863fcb9de7bb3',
+      '675fd0a921034d19b3b9110ac97f77e1', '48785bcf20fa4edf8c8e7417e4e0ac20',
+      '388fa094057f45d78d938e4a3fa4675c', 'aac176aee32e49fc946e62d11285bf73',
+      '4683e0dff9354c3d8ecd342458e09384', 'd1d95a0c62d04120854d08212962cfe5',
+      'a33b46b283294c1d94b25b67328652f2', '7355e704a33c43989a9484f8fe133bd0',
+      '0e2fd26eed3d479dab6fd06ab89ac819', 'b7e3f7e7bc9945b384df3fb99a6d3a66',
+    }.contains(id.trim().toLowerCase());
+
 class PackageCatalog {
   const PackageCatalog({required this.packages, required this.hasMore});
   final List<MobilePackage> packages;
@@ -473,6 +486,7 @@ class MobilePackage {
   }
 
   bool get canPurchase => isPriceAvailable && purchaseEnabled &&
+      (provider.toLowerCase() != 'tsim' || packageType != 'esim' || isMobileVerifiedTsimEsimSku(id)) &&
       (worldmoveDailyDays == null ||
         (dailyReleased && dailyQuoteUsd != null && dailyQuoteUsd!.isFinite &&
          dailyQuoteUsd! > 0 && currency == 'USD' &&

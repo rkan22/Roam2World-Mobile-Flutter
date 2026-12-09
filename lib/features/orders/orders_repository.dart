@@ -183,7 +183,8 @@ class OrdersRepository {
     final tsimPhysical = tsim && package.packageType == 'simcard';
     if (tsim &&
         (!const ['esim', 'simcard'].contains(package.packageType) ||
-            !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
+            !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id) ||
+            (!tsimPhysical && !isMobileVerifiedTsimEsimSku(package.id)))) {
       throw StateError(
         'TSIM physical or unverified SKU is not enabled for this checkout.',
       );

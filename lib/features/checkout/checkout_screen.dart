@@ -155,7 +155,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (!widget.package.canPurchase) return;
-    if (!_masorange && !_cxphysical && !_accepted) return;
+    if (!_masorange && !_cxphysical && !(_tsimPhysical && _otaQuote == null) && !_accepted) return;
     {
       if (!(_formKey.currentState?.validate() ?? false)) return;
       if (_registeredCheckout &&
@@ -207,7 +207,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (widget.package.worldmoveDailyDays != null &&
           !widget.package.canPurchase)
         return;
-      if (_tsimPhysical) {
+      if (_tsimPhysical && _otaQuote == null) {
         setState(() {
           _submitting = true;
           _error = null;
@@ -227,6 +227,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             );
           }
           _otaQuote = quote;
+          _accepted = false;
         } catch (_) {
           if (mounted)
             setState(() {
@@ -237,6 +238,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         } finally {
           if (mounted) setState(() => _submitting = false);
         }
+        // The web flow presents the server quote before the explicit payment.
+        return;
       }
     }
 
@@ -615,7 +618,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ),
                   ],
-                  if (!_masorange && !_cxphysical) ...[
+                  if (_tsimPhysical && _otaQuote != null) ...[
+                    const SizedBox(height: 12),
+                    _SectionCard(step: '', title: 'Verified SIM and price', subtitle: 'Server quote — confirm before paying.', child: Column(children: [
+                      _SummaryRow(label: 'ICCID', value: _otaQuote!.iccid),
+                      _SummaryRow(label: 'Wallet charge', value: 'USD ${_otaQuote!.amount.toStringAsFixed(2)}'),
+                    ])),
+                  ],
+                  if (!_masorange && !_cxphysical && (!_tsimPhysical || _otaQuote != null)) ...[
                     const SizedBox(height: 14),
                     FutureBuilder<WalletData>(
                       future: _walletFuture,
@@ -672,7 +682,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: _CheckoutAction(
               package: package,
               keyboardOpen: keyboardOpen,
-              dedicated: _masorange || _cxphysical,
+              dedicated: _masorange || _cxphysical || (_tsimPhysical && _otaQuote == null),
+              checkingSim: _tsimPhysical && _otaQuote == null,
               accepted: _accepted,
               ready: _fieldsReady,
               submitting: _submitting,
@@ -885,6 +896,7 @@ class _CheckoutAction extends StatelessWidget {
     required this.package,
     required this.keyboardOpen,
     required this.dedicated,
+    required this.checkingSim,
     required this.outcomeUncertain,
     required this.onCheckOrders,
     required this.accepted,
@@ -897,6 +909,7 @@ class _CheckoutAction extends StatelessWidget {
   final MobilePackage package;
   final bool keyboardOpen;
   final bool dedicated;
+  final bool checkingSim;
   final bool outcomeUncertain;
   final VoidCallback onCheckOrders;
   final bool accepted;
@@ -943,7 +956,7 @@ class _CheckoutAction extends StatelessWidget {
                 label: Text(
                   outcomeUncertain ? 'Check Orders' : submitting
                       ? 'Processing...'
-                      : dedicated ? 'Continue to verification' : 'Confirm Purchase · ${package.formattedPrice}',
+                      : checkingSim ? 'Check ICCID & price' : dedicated ? 'Continue to verification' : 'Confirm Purchase · ${package.formattedPrice}',
                 ),
               ),
             ),
