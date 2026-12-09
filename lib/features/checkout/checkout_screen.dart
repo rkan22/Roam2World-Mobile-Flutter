@@ -44,6 +44,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   CustomerDirectoryItem? _customer;
   String? _paymentMethod;
   String _paymentNote = '';
+  DateTime? _cxActivationDate;
+  bool get _cxEsim => widget.package.provider.toLowerCase() == 'cxtravel' && widget.package.packageType == 'esim';
+  bool get _cxDateRequired => _cxEsim && widget.package.cxtravelActivationType != 0;
   String? _masorangeIccid, _masorangePreProof;
   bool _outcomeUncertain = false;
   TsimOtaQuote? _otaQuote;
@@ -79,6 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       cxtravelPhysicalSkus.containsKey(widget.package.id);
   bool get _registeredCheckout =>
       _cxphysical ||
+      _cxEsim ||
       _masorange ||
       _llamaya ||
       const [
@@ -90,6 +94,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_registeredCheckout && (_customer?.id == null || _customer!.id! <= 0)) return false;
     if (_masorange || _cxphysical) return true;
     if (_registeredCheckout && _paymentMethod == null) return false;
+    if (_cxDateRequired && _cxActivationDate == null) return false;
     if (_llamaya) {
       try {
         _identity.toPayload(physical: _llamayaPhysical);
@@ -286,6 +291,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         email: _customer?.email,
         customerPaymentMethod: _paymentMethod,
         customerPaymentNote: _paymentNote,
+        activationDate: _cxActivationDate?.toIso8601String().substring(0, 10),
         otaQuote: _otaQuote,
         llamayaIdentity: _llamaya ? _identity : null,
       );
@@ -550,6 +556,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                   return 'Enter a valid phone number';
                                 }
                                 return null;
+                              },
+                            ),
+                          ],
+                          if (_cxDateRequired && _customer != null) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.calendar_today_outlined),
+                              label: Text(_cxActivationDate == null ? 'Select activation date' : _cxActivationDate!.toIso8601String().substring(0, 10)),
+                              onPressed: _submitting || _outcomeUncertain ? null : () async {
+                                final now = DateUtils.dateOnly(DateTime.now());
+                                final date = await showDatePicker(context: context, initialDate: _cxActivationDate ?? now, firstDate: now, lastDate: now.add(const Duration(days: 365)));
+                                if (mounted && date != null) setState(() { _cxActivationDate = date; _accepted = false; });
                               },
                             ),
                           ],

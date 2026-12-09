@@ -23,6 +23,36 @@ bool isMobileVerifiedTsimEsimSku(String id) =>
       '0e2fd26eed3d479dab6fd06ab89ac819', 'b7e3f7e7bc9945b384df3fb99a6d3a66',
     }.contains(id.trim().toLowerCase());
 
+// Commercial authorization is supplied by the account-scoped catalog.
+int? cxtravelCommercialActivation(Map<String, dynamic> row, String id) {
+  const approved = <String, int>{
+    'Pe_698ad269e7883': 2, 'Pe_698ad269eac19': 2, 'Pe_698ad269ebe8c': 2,
+    'Pe_691ae327c3ed8': 1, 'Pe_691ae327c316d': 1, 'Pe_691ae327c23a9': 1,
+    'Pe_693930774d206': 1, 'Pe_693930774c083': 1, 'Pe_6939307749127': 1,
+    'Pe_6a351b0d2ccd3': 2, 'Pe_6a351b0d2b962': 2, 'Pe_6a351b0d286a4': 2,
+    'Pe_6b0e88f3224ee': 2, 'Pe_6b0e88f326f12': 2, 'Pe_6b0e88f328edf': 2,
+  };
+  if (row['kind'] != 'esim' || row['test_order'] == true ||
+      row['sales_status'] != 'available') return null;
+  final offer = row['commercial_offer'];
+  if (offer is! Map || offer['sku'] != id || offer['purchase_enabled'] != true) return null;
+  if (row['ctexcel_partner_preview'] == true) {
+    if (!const {'Pe_6b0e43594dca2', 'Pe_6b0e43594fe46', 'Pe_6b0e435946de6',
+      'Pe_6b0e43594bc7c', 'Pe_6b0e435951e3c'}.contains(id) ||
+        row['owner_catalog_terms_confirmed'] != true ||
+        row['catalog_visible'] != true || row['checkout_enabled'] != true ||
+        row['purchase_enabled'] != true || offer['activation_type'] != 0) return null;
+    return 0;
+  }
+  final activation = approved[id];
+  final network = row['network_details'];
+  if (activation == null || network is! Map ||
+      network['activation_type'] != activation || offer['activation_type'] != activation) return null;
+  if ((id.startsWith('Pe_6a351b') || id.startsWith('Pe_6b0e88')) &&
+      row['duration_days'] != 27) return null;
+  return activation;
+}
+
 class PackageCatalog {
   const PackageCatalog({required this.packages, required this.hasMore});
   final List<MobilePackage> packages;
@@ -149,6 +179,7 @@ class PackageCatalog {
         if (operator == 'ctexcel-uk') key = 'ctexcel';
         if (operator.startsWith('vodafone')) key = 'vodafone';
       }
+      final cxActivation = cxtravel && visible ? cxtravelCommercialActivation(row, id) : null;
       packages.add(MobilePackage.fromJson({
         ...row,
         'id': id,
@@ -173,8 +204,13 @@ class PackageCatalog {
         'final_price': visible ? amount : 0,
         'is_price_visible': visible,
         'isPriceVisible': visible,
+        if (cxtravel) 'cxtravel_activation_type': cxActivation,
+        if (cxtravel && cxActivation != null) ...{
+          'checkout_enabled': true, 'is_available': true, 'stock': true,
+          'catalogPreview': false, 'catalog_preview': false,
+        },
         // Dedicated mobile checkout adapters must be verified before release.
-        'purchase_enabled': (provider == 'activationsim' && !movistar && key == 'llamaya' &&
+        'purchase_enabled': (cxtravel && cxActivation != null) || (provider == 'activationsim' && !movistar && key == 'llamaya' &&
             row['is_available'] == true && row['catalog_status'] == 'active' &&
             row['is_price_visible'] == true && row['currency'] == 'USD' &&
             const ['esim', 'simcard'].contains(row['package_type'])) ||
@@ -250,6 +286,7 @@ class MobilePackage {
     this.purchaseEnabled = true,
     this.dailyQuoteUsd,
     this.dailyReleased = false,
+    this.cxtravelActivationType,
     this.publicOperatorKey = '',
     this.badgeLabel,
     this.description = '',
@@ -278,6 +315,7 @@ class MobilePackage {
   final bool purchaseEnabled;
   final double? dailyQuoteUsd;
   final bool dailyReleased;
+  final int? cxtravelActivationType;
   final String publicOperatorKey;
   final String? badgeLabel;
   final List<PackageCountry> supportedCountries;
@@ -403,6 +441,7 @@ class MobilePackage {
           json['checkout_enabled'] != false && json['is_available'] != false &&
           json['stock'] != false && json['catalogPreview'] != true && json['catalog_preview'] != true &&
           !const ['hidden', 'out_of_stock', 'coming_soon'].contains(json['sales_status']),
+      cxtravelActivationType: json['cxtravel_activation_type'] is int ? json['cxtravel_activation_type'] as int : null,
       dailyQuoteUsd: json['preview_pricing'] is Map &&
           json['preview_pricing']['currency'] == 'USD'
           ? double.tryParse('${json['preview_pricing']['charge_amount']}') : null,
@@ -470,6 +509,7 @@ class MobilePackage {
     purchaseEnabled: purchaseEnabled,
     dailyQuoteUsd: dailyQuoteUsd,
     dailyReleased: dailyReleased,
+    cxtravelActivationType: cxtravelActivationType,
     publicOperatorKey: publicOperatorKey,
     badgeLabel: badgeLabel,
     description: description,
@@ -486,6 +526,8 @@ class MobilePackage {
   }
 
   bool get canPurchase => isPriceAvailable && purchaseEnabled &&
+      (provider.toLowerCase() != 'cxtravel' || packageType != 'esim' ||
+        (const [0, 1, 2, 3].contains(cxtravelActivationType) && RegExp(r'^Pe_[A-Za-z0-9_-]{3,96}$').hasMatch(id))) &&
       (provider.toLowerCase() != 'tsim' || packageType != 'esim' || isMobileVerifiedTsimEsimSku(id)) &&
       (worldmoveDailyDays == null ||
         (dailyReleased && dailyQuoteUsd != null && dailyQuoteUsd!.isFinite &&

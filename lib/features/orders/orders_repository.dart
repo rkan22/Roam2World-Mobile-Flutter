@@ -132,6 +132,7 @@ class OrdersRepository {
     String? customerPaymentNote,
     TsimOtaQuote? otaQuote,
     LlamayaIdentity? llamayaIdentity,
+    String? activationDate,
   }) async {
     if (!package.canPurchase) {
       throw StateError('Package is not available for mobile checkout.');
@@ -161,6 +162,17 @@ class OrdersRepository {
     final worldmovePhysical =
         worldmove && package.packageType.toLowerCase() == 'simcard';
     final dailyDays = package.worldmoveDailyDays;
+    final cxtravel = package.provider.toLowerCase() == 'cxtravel';
+    if (cxtravel) {
+      final type = package.cxtravelActivationType;
+      final date = DateTime.tryParse(activationDate ?? '');
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      if (!const [0, 1, 2, 3].contains(type) ||
+          (type == 0 && (activationDate ?? '').isNotEmpty) ||
+          (type != 0 && (date == null || date.toIso8601String().substring(0, 10) != activationDate || activationDate!.compareTo(today) < 0))) {
+        throw StateError('Select a valid activation date for this package.');
+      }
+    }
     final tsim = package.provider.toLowerCase() == 'tsim';
     final llamaya =
         package.provider.toLowerCase() == 'activationsim' &&
@@ -189,7 +201,7 @@ class OrdersRepository {
         'TSIM physical or unverified SKU is not enabled for this checkout.',
       );
     }
-    if ((worldmove || tsim || llamaya) &&
+    if ((worldmove || tsim || llamaya || cxtravel) &&
         (clientId == null ||
             clientId <= 0 ||
             !const [
@@ -230,6 +242,16 @@ class OrdersRepository {
       _newClientOrderId,
     );
 
+    String? cxScope;
+    if (cxtravel) {
+      final profile = await _tokenStorage.readProfile();
+      final owner = profile?['id'] ?? profile?['user_id'];
+      if (owner == null || owner.toString().isEmpty) throw StateError('Account unavailable.');
+      cxScope = 'cxtravel-esim:$owner:$clientId:${package.id}';
+      final previous = await _tokenStorage.readPendingActivation(cxScope);
+      if (previous != null) throw StateError('Previous order $previous requires reconciliation. Check Orders.');
+      await _tokenStorage.savePendingActivation(cxScope, clientOrderId);
+    }
     String? activationScope;
     String? dailyScope;
     if (dailyDays != null) {
@@ -299,7 +321,13 @@ class OrdersRepository {
             : worldmoveEsim
             ? ApiEndpoints.mobileWorldmoveOrders
             : '/api/v1/mobile/b2b/checkout/',
-        data: llamaya
+        data: cxtravel ? {
+          'provider': 'cxtravel', 'category': 'cxtravel', 'package_id': package.id,
+          'client_order_id': clientOrderId, 'client_id': clientId, 'qty': 1,
+          if (package.cxtravelActivationType != 0) 'active_time': activationDate,
+          'customer_payment_method': customerPaymentMethod,
+          'customer_payment_note': customerPaymentNote ?? '',
+        } : llamaya
             ? {
                 'product_id': package.id,
                 'client_reference': clientOrderId,
@@ -349,6 +377,14 @@ class OrdersRepository {
                 if (normalizedSim.isNotEmpty) 'sim_iccid': normalizedSim,
               },
         parser: (response) {
+          if (cxtravel) {
+            final root = response as Map;
+            final body = root['data'] is Map ? root['data'] as Map : root;
+            if (body['code'] != 'CXTRAVEL_DELIVERED' || body['qr_ready'] != true) {
+              throw StateError('CXTravel order is not confirmed delivered. Check Orders before retrying.');
+            }
+            return MobileOrderResult.fromResponse(response);
+          }
           if (llamaya) {
             final body = response as Map;
             final status = body['status']?.toString();
@@ -416,6 +452,7 @@ class OrdersRepository {
           return result;
         },
       );
+      if (cxScope != null) await _tokenStorage.clearPendingActivation(cxScope);
       if (activationScope != null) {
         await _tokenStorage.clearPendingActivation(activationScope);
       }
