@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:roam2world_mobile_flutter/features/packages/widgets/package_coverage.dart';
 import 'package:roam2world_mobile_flutter/features/packages/package_catalog.dart';
 
 void main() {
@@ -267,4 +268,41 @@ void main() {
     expect(package.supportedCountries, hasLength(39));
     expect(package.supportedCountries.map((c) => c.code), containsAll(['XK', 'IM', 'TR', 'CH', 'GI']));
   });
+
+  test('AirHub retains all 43 supplier destinations in Coverage', () {
+    final package = MobilePackage.fromJson({
+      'id': '220110', 'provider': 'airhub', 'destination_key': 'europe',
+      'supported_countries': ['Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czech Republic', 'Denmark', 'Estonia', 'Faroe Islands', 'Finland', 'France', 'French Caribbean', 'French Guiana', 'Germany', 'Gibraltar', 'Greece', 'Guernsey', 'Hungary', 'Iceland', 'Ireland', 'Isle of Man', 'Italy', 'Jersey', 'Latvia', 'Liechtenstein', 'Lithuania', 'Luxembourg', 'Malta', 'Moldova', 'Monaco', 'Netherlands', 'Norway', 'Poland', 'Portugal', 'Reunion', 'Romania', 'Slovak Republic', 'Slovenia', 'Spain', 'Sweden', 'Switzerland', 'Ukraine', 'United Kingdom'],
+    });
+    final coverage = packageCoverageCountries(package);
+    expect(coverage, hasLength(43));
+    expect(coverage.keys, containsAll(['FO', 'GG', 'JE', 'SK', 'FRENCH-CARIBBEAN']));
+    expect(coverage.keys, isNot(contains('TR')));
+    expect(coverage.keys, isNot(contains('GP')));
+  });
+
+  test('CTExcel preserves 36 and 37 destinations without adding Switzerland', () {
+    final names = ['Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czech Republic', 'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Gibraltar', 'Greece', 'Hungary', 'Iceland', 'Isle of Man', 'Italy', 'Jersey', 'Latvia', 'Liechtenstein', 'Lithuania', 'Luxembourg', 'Malta', 'the Netherlands', 'Norway', 'Poland', 'Portugal', 'Republic of Ireland', 'Romania', 'San Marino', 'Slovakia', 'Slovenia', 'Spain', 'Sweden', 'United Kingdom', 'Türkiye'];
+    for (final withSwiss in [false, true]) {
+      final package = MobilePackage.fromJson({
+        'id': 'ctexcel-test', 'provider': 'cxtravel', 'destination_key': 'europe',
+        'supported_countries': [...names, if (withSwiss) 'Switzerland'],
+      });
+      final coverage = packageCoverageCountries(package);
+      expect(coverage, hasLength(withSwiss ? 37 : 36));
+      expect(coverage.keys, containsAll(['NL', 'IE', 'SM', 'JE', 'TR']));
+      expect(coverage.containsKey('CH'), withSwiss);
+    }
+  });
+
+  test('Orange Spain shows exactly EU27', () {
+    final package = MobilePackage.fromJson({
+      'id': 'Pe_6939307749127', 'provider': 'cxtravel', 'destination_key': 'europe',
+      'network_details': {'countries': 'Austria Belgium Bulgaria Cyprus Croatia Czechia Denmark Estonia Finland France Germany Greece Hungary Ireland Italy Latvia Lithuania Luxembourg Malta Netherlands Poland Portugal Romania Slovakia Slovenia Spain Sweden'.split(' ')},
+    });
+    final coverage = packageCoverageCountries(package);
+    expect(coverage, hasLength(27));
+    for (final code in ['TR', 'GB', 'CH']) { expect(coverage.containsKey(code), isFalse); }
+  });
+
 }

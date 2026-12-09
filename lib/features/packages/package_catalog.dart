@@ -784,7 +784,7 @@ PackageCountry? _countryFromCoverage(dynamic item) {
         '${m['name'] ?? m['country_name'] ?? m['country'] ?? m['countryName'] ?? rawCode}'
             .trim();
     final normalized = rawCode == 'UK' ? 'GB' : rawCode;
-    final code = RegExp(r'^[A-Z]{2}$').hasMatch(normalized) || const {'CHANNEL-ISLANDS', 'AZORES', 'MADEIRA'}.contains(normalized) ? normalized : _countryCode(rawName);
+    final code = RegExp(r'^[A-Z]{2}$').hasMatch(normalized) || const {'CHANNEL-ISLANDS', 'AZORES', 'MADEIRA', 'FRENCH-CARIBBEAN'}.contains(normalized) ? normalized : _countryCode(rawName);
     if (code.isEmpty && rawName.isEmpty) return null;
     return PackageCountry(
       name: rawName.isEmpty || rawName.length == 2
@@ -839,6 +839,14 @@ String _countryCode(String name) {
         'sweden': 'SE',
         'slovenia': 'SI',
         'slovakia': 'SK',
+        'slovak republic': 'SK',
+        'the netherlands': 'NL',
+        'republic of ireland': 'IE',
+        'san marino': 'SM',
+        'faroe islands': 'FO',
+        'guernsey': 'GG',
+        'jersey': 'JE',
+        'french caribbean': 'FRENCH-CARIBBEAN',
         'turkey': 'TR',
         'turkiye': 'TR',
         'türkiye': 'TR',
@@ -1031,6 +1039,11 @@ String _countryName(String code) =>
       'MF': 'Saint Martin',
       'MC': 'Monaco',
       'IM': 'Isle of Man',
+      'SM': 'San Marino',
+      'FO': 'Faroe Islands',
+      'GG': 'Guernsey',
+      'JE': 'Jersey',
+      'FRENCH-CARIBBEAN': 'French Caribbean',
       'XK': 'Kosovo',
       'AL': 'Albania',
       'BA': 'Bosnia and Herzegovina',

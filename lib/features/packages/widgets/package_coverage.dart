@@ -8,7 +8,7 @@ Map<String, String> packageCoverageCountries(MobilePackage package) {
   final countries = <String, String>{};
   for (final country in package.supportedCountries) {
     final code = country.code.trim().toUpperCase();
-    if ((RegExp(r'^[A-Z]{2}$').hasMatch(code) || const {'CHANNEL-ISLANDS', 'AZORES', 'MADEIRA'}.contains(code)) && code != 'EU' && code != 'WW') {
+    if ((RegExp(r'^[A-Z]{2}$').hasMatch(code) || const {'CHANNEL-ISLANDS', 'AZORES', 'MADEIRA', 'FRENCH-CARIBBEAN'}.contains(code)) && code != 'EU' && code != 'WW') {
       countries[code == 'UK' ? 'GB' : code] = country.name;
     }
   }
