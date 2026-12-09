@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/api/api_client.dart';
+import 'nationality_picker.dart';
 import '../../core/theme/app_colors.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/package_type_chip.dart';
@@ -42,6 +44,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   CustomerDirectoryItem? _customer;
   String? _paymentMethod;
   String _paymentNote = '';
+  String? _masorangeIccid, _masorangePreProof;
   bool _outcomeUncertain = false;
   TsimOtaQuote? _otaQuote;
   final _identityName = TextEditingController();
@@ -179,6 +182,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ? MasOrangePhysicalScreen(
                     package: widget.package,
                     clientId: _customer!.id!,
+                    initialIccid: _masorangeIccid,
+                    preRegistrationProof: _masorangePreProof,
                   )
                 : MasOrangeCheckoutScreen(
                     package: widget.package,
@@ -344,13 +349,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final registration = await showDialog<_CustomerRegistration>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _RegisterCustomerDialog(llamaya: _llamaya),
+      builder: (_) => _RegisterCustomerDialog(llamaya: _llamaya, masorangeSku: _masorange && widget.package.packageType == 'simcard' ? widget.package.id : null),
     );
     if (!mounted || registration == null) return;
     _selectCustomer(registration.customer);
     setState(() {
       _paymentMethod = registration.paymentMethod;
       _paymentNote = registration.paymentNote;
+      _masorangeIccid = registration.iccid;
+      _masorangePreProof = registration.preProof;
       final identity = registration.identity;
       if (identity != null) {
         _identityName.text = identity.name;
@@ -460,7 +467,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             if (_llamaya && _customer != null) ...[
                               const SizedBox(height: 8),
                               _SummaryRow(label: 'Identity', value: _paymentIdentityLabel(_identityType)),
-                              _SummaryRow(label: 'Nationality', value: _identityNationality.text),
+                              _SummaryRow(label: 'Nationality', value: nationalityNames[_identityNationality.text] ?? _identityNationality.text),
                             ],
                           ] else ...[
                             Row(
@@ -1096,15 +1103,17 @@ String _paymentIdentityLabel(String type) => switch (type) {
 };
 
 class _CustomerRegistration {
-  const _CustomerRegistration(this.customer, this.paymentMethod, this.paymentNote, this.identity);
+  const _CustomerRegistration(this.customer, this.paymentMethod, this.paymentNote, this.identity, {this.iccid, this.preProof});
+  final String? iccid, preProof;
   final CustomerDirectoryItem customer;
   final String paymentMethod, paymentNote;
   final LlamayaIdentity? identity;
 }
 
 class _RegisterCustomerDialog extends StatefulWidget {
-  const _RegisterCustomerDialog({required this.llamaya});
+  const _RegisterCustomerDialog({required this.llamaya, this.masorangeSku});
   final bool llamaya;
+  final String? masorangeSku;
   @override
   State<_RegisterCustomerDialog> createState() => _RegisterCustomerDialogState();
 }
@@ -1117,6 +1126,8 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
   final document = TextEditingController();
   final birth = TextEditingController();
   final nationality = TextEditingController();
+  final nationalityLabel = TextEditingController();
+  final iccid = TextEditingController();
   final paymentNote = TextEditingController();
   String identityType = 'passport';
   String? payment;
@@ -1126,7 +1137,7 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
 
   @override
   void dispose() {
-    for (final controller in [name, email, phone, document, birth, nationality, paymentNote]) {
+    for (final controller in [name, email, phone, document, birth, nationality, nationalityLabel, iccid, paymentNote]) {
       controller.dispose();
     }
     super.dispose();
@@ -1166,12 +1177,32 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
     if (payment == null) return;
     setState(() { busy = true; error = null; });
     try {
+      String? proof;
+      final sku = widget.masorangeSku;
+      if (sku != null) {
+        if (!const ['ALV1', 'ALV2', 'ALV3'].contains(sku)) throw const FormatException('Unsupported physical SIM');
+        final verification = await ApiClient().post<Map<String, dynamic>>(
+          '/api/v1/tiekom/physical-sim/iccid-verifica/',
+          data: {'iccid': iccid.text.trim(), 'supplier_code': sku, 'pre_registration': true},
+          parser: (body) => Map<String, dynamic>.from(body as Map),
+        );
+        final candidate = verification['registration_proof'];
+        if (verification['success'] != true || verification['registration_checked'] != true ||
+            verification['supplier_registered'] != false || verification['can_register_customer'] != true ||
+            verification['supplier_code'] != sku || verification['checkout_enabled'] != false ||
+            verification['supplier_activation_sent'] != false || candidate is! String || candidate.isEmpty) {
+          if (mounted) setState(() => error = 'ICCID verification failed. Customer was not registered.');
+          return;
+        }
+        proof = candidate;
+      }
+      if (!mounted) return;
       final customer = await CustomersRepository().registerCustomer(
         fullName: name.text, email: email.text, phone: phone.text,
         passportNumber: document.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(_CustomerRegistration(customer, payment!, paymentNote.text.trim(), value));
+      Navigator.of(context).pop(_CustomerRegistration(customer, payment!, paymentNote.text.trim(), value, iccid: widget.masorangeSku == null ? null : iccid.text.trim(), preProof: proof));
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
@@ -1204,6 +1235,9 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
       title: const Text('Register Customer'),
       content: SizedBox(width: 420, child: SingleChildScrollView(
         child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.masorangeSku != null)
+            field(iccid, 'SIM ICCID (19 digits)', keyboard: TextInputType.number, maxLength: 19,
+              validator: (v) => RegExp(r'^[0-9]{19}$').hasMatch((v ?? '').trim()) ? null : 'Enter exactly 19 digits'),
           field(name, 'Full name'),
           field(email, 'Email', keyboard: TextInputType.emailAddress,
             validator: (v) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((v ?? '').trim()) ? null : 'Enter a valid email'),
@@ -1223,8 +1257,16 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
               onTap: pickBirth, decoration: const InputDecoration(labelText: 'Date of birth', suffixIcon: Icon(Icons.calendar_today_outlined)),
               validator: (v) => (v ?? '').isEmpty ? 'Required' : null),
             const SizedBox(height: 10),
-            field(nationality, 'Nationality (ISO 2 letters)', maxLength: 2,
-              validator: (v) => RegExp(r'^[A-Za-z]{2}$').hasMatch((v ?? '').trim()) ? null : 'Enter ISO country code'),
+            TextFormField(controller: nationalityLabel, readOnly: true, enabled: !busy && !uncertain,
+              decoration: const InputDecoration(labelText: 'Nationality', suffixIcon: Icon(Icons.search)),
+              validator: (_) => nationalityNames.containsKey(nationality.text) ? null : 'Select nationality',
+              onTap: () async {
+                final selected = await showNationalityPicker(context);
+                if (!mounted || selected == null) return;
+                nationality.text = selected;
+                nationalityLabel.text = nationalityNames[selected]!;
+              }),
+            const SizedBox(height: 10),
           ],
           DropdownButtonFormField<String>(
             initialValue: payment,

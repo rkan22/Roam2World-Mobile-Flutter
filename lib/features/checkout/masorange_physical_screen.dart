@@ -9,7 +9,10 @@ class MasOrangePhysicalScreen extends StatefulWidget {
     super.key,
     required this.package,
     required this.clientId,
+    this.initialIccid,
+    this.preRegistrationProof,
   });
+  final String? initialIccid, preRegistrationProof;
   final MobilePackage package;
   final int clientId;
   @override
@@ -27,6 +30,17 @@ class _MasOrangePhysicalScreenState extends State<MasOrangePhysicalScreen> {
   int? _inventory, _draft;
   DateTime? _verifiedAt;
   double? _price;
+  String? _preRegistrationProof;
+
+  @override
+  void initState() {
+    super.initState();
+    _iccid.text = widget.initialIccid ?? '';
+    _preRegistrationProof = widget.preRegistrationProof;
+    if (_preRegistrationProof != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _run(); });
+    }
+  }
 
   @override
   void dispose() {
@@ -76,10 +90,13 @@ class _MasOrangePhysicalScreenState extends State<MasOrangePhysicalScreen> {
           _stage = 'unknown';
           return;
         }
+        final preProof = _preRegistrationProof;
+        _preRegistrationProof = null;
         final registration = await _post('iccid-verifica/', {
           'iccid': iccid,
           'client_id': client,
           'supplier_code': p.id,
+          if (preProof != null) 'registration_proof': preProof,
         });
         final inventory = _id(registration['inventory_id']);
         final proof = registration['registration_proof'];
@@ -97,7 +114,16 @@ class _MasOrangePhysicalScreenState extends State<MasOrangePhysicalScreen> {
               'SIM registration or ownership could not be verified. No activation sent.';
           return;
         }
-        _verifiedAt = DateTime.now();
+        if (preProof != null) {
+          final seconds = int.tryParse('${registration['verification_checked_at']}');
+          if (seconds == null) throw StateError('Verification timestamp missing.');
+          final checked = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+          final age = DateTime.now().difference(checked);
+          if (age.isNegative || age.inSeconds >= 300) throw StateError('Verification expired.');
+          _verifiedAt = checked;
+        } else {
+          _verifiedAt = DateTime.now();
+        }
         final quote = await _post('checkout-preview/', {
           'inventory_id': inventory,
           'client_id': client,
