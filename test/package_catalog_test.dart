@@ -305,4 +305,26 @@ void main() {
     for (final code in ['TR', 'GB', 'CH']) { expect(coverage.containsKey(code), isFalse); }
   });
 
+  test('Orange Spain names are readable without changing product identity or price', () {
+    const rows = {
+      'Pe_6939307749127': ['Orange-15GbEU80GbES', 'Orange Spain 80 GB + 15 GB EU'],
+      'Pe_693930774c083': ['Orange-22GbEU260GbES', 'Orange Spain 260 GB + 22 GB EU'],
+      'Pe_693930774d206': ['Orange-30GbEU350GbES', 'Orange Spain 350 GB + 30 GB EU'],
+    };
+    for (final e in rows.entries) {
+      final package = MobilePackage.fromJson({
+        'id': e.key, 'name': e.value.first, 'provider': 'cxtravel',
+        'price': 19.5, 'currency': 'EUR', 'data_gb': 15,
+        'validity_days': 27, 'supported_countries': ['Spain', 'France'],
+      });
+      expect(package.name, e.value.last);
+      expect(package.id, e.key);
+      expect(package.price, 19.5);
+      expect(package.currency, 'EUR');
+      expect(package.dataGb, 15);
+      expect(package.validityDays, 27);
+      expect(package.supportedCountries, hasLength(2));
+    }
+  });
+
 }

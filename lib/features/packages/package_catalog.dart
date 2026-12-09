@@ -510,6 +510,17 @@ class MobilePackage {
       'planName',
       'title',
     ]);
+    // Presentation only: preserve the exact catalog SKU and commercial data.
+    if (p == 'cxtravel') {
+      final sku = _text(j, ['id', 'package_id', 'sku']).toUpperCase();
+      const orangeSpainNames = {
+        'PE_6939307749127': 'Orange Spain 80 GB + 15 GB EU',
+        'PE_693930774C083': 'Orange Spain 260 GB + 22 GB EU',
+        'PE_693930774D206': 'Orange Spain 350 GB + 30 GB EU',
+      };
+      final label = orangeSpainNames[sku];
+      if (label != null) return label;
+    }
     final fallbackName = _simplifyRawName(
       rawName.isEmpty ? 'Package' : rawName,
     );
