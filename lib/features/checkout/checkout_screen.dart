@@ -9,6 +9,7 @@ import '../../shared/widgets/package_destination_visual.dart';
 import '../orders/orders_repository.dart';
 import '../customers/customers_repository.dart';
 import '../packages/package_catalog.dart';
+import '../packages/operator_cover_assets.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
 import 'widgets/checkout_progress.dart';
@@ -491,7 +492,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           onPressed: _submitting ? null : _goBack,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text('Checkout'),
+        title: const Text('B2B Checkout'),
       ),
       body: Stack(
         children: [
@@ -511,12 +512,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 children: [
                   CheckoutProgress(currentStep: _currentStep),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   Text(switch (_currentStep) {
-                    0 => 'Your cart',
+                    0 => 'Selected package',
                     1 => 'Customer details',
-                    _ => 'Review your order',
-                  }, style: Theme.of(context).textTheme.headlineMedium),
+                    _ => 'Confirm order',
+                  }, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 5),
                   Text(switch (_currentStep) {
                     0 => 'Review the selected B2B package before continuing.',
@@ -524,10 +525,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _ => 'Confirm the customer, package and wallet charge.',
                   }, style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: 18),
-                  if (_currentStep == 0 || _currentStep == 2)
-                    _PackageSummary(package: package),
+                  _PackageSummary(package: package),
                   if (_currentStep == 0) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     _CartSummary(package: package),
                   ],
                   if (_currentStep == 1) ...[
@@ -686,6 +686,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (_currentStep == 1 && _error != null)
                     _CheckoutError(message: _error!),
                   if (_currentStep == 2) ...[
+                    const SizedBox(height: 12),
+                    _SectionCard(
+                      step: '2',
+                      title: 'Customer',
+                      subtitle: 'Assigned end customer',
+                      child: Column(
+                        children: [
+                          _SummaryRow(label: 'Name', value: _customer?.name ?? '${_firstNameController.text} ${_lastNameController.text}'.trim()),
+                          if (_customer?.id != null)
+                            _SummaryRow(label: 'Client ID', value: '${_customer!.id}'),
+                          if ((_customer?.email ?? '').isNotEmpty)
+                            _SummaryRow(label: 'Email', value: _customer!.email),
+                          if (_phoneController.text.trim().isNotEmpty)
+                            _SummaryRow(label: 'Phone', value: _phoneController.text.trim()),
+                          if (requiresSimIdentifier)
+                            _SummaryRow(label: 'ICCID / SIM', value: _simNumberController.text.trim()),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(onPressed: _submitting || _outcomeUncertain ? null : _goBack, child: const Text('Edit customer')),
+                          ),
+                        ],
+                      ),
+                    ),
                     if (_tsimPhysical && _otaQuote != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -780,186 +803,101 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
 class _CartSummary extends StatelessWidget {
   const _CartSummary({required this.package});
-
   final MobilePackage package;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Column(
-        children: [
-          const _SummaryRow(label: 'Quantity', value: '1', emphasized: true),
-          const Divider(height: 26),
-          _SummaryRow(label: 'Subtotal', value: package.formattedPrice),
-          const _SummaryRow(label: 'Delivery', value: 'Free'),
-          const Divider(height: 26),
-          _SummaryRow(
-            label: 'Total',
-            value: package.formattedPrice,
-            emphasized: true,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _SectionCard(
+    step: '1',
+    title: 'Order details',
+    subtitle: 'Partner pricing',
+    child: Column(children: [
+      _SummaryRow(label: 'Partner price', value: package.formattedPrice),
+      const _SummaryRow(label: 'Quantity', value: '1'),
+      const Divider(height: 16),
+      _SummaryRow(label: 'Order total', value: package.formattedPrice, emphasized: true),
+    ]),
+  );
 }
 
 class _PackageSummary extends StatelessWidget {
   const _PackageSummary({required this.package});
-
   final MobilePackage package;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final title = _checkoutPlanTitle(package);
-    final type = package.packageType.toLowerCase() == 'simcard'
-        ? 'Physical SIM'
-        : 'eSIM';
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(B2BRadius.xl),
-        border: Border.all(color: scheme.outlineVariant),
-        boxShadow: theme.brightness == Brightness.light
-            ? B2BShadows.card
-            : null,
-      ),
+    final region = package.destinationKey;
+    final asset = operatorCoverAsset(package, region);
+    final coverage = package.supportedCountries.isEmpty
+        ? package.destination
+        : '${package.supportedCountries.length} countries';
+    return _SectionCard(
+      step: '1',
+      title: 'Selected package',
+      subtitle: '',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(B2BRadius.md),
+          Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                asset, width: 94, height: 68, fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, error, stack) => SizedBox(
+                  width: 94, height: 68,
+                  child: Center(child: PackageDestinationVisual(
+                    code: package.countryCode,
+                    destinationKey: region, size: 38,
+                  )),
+                ),
+              ),
             ),
-            child: Row(
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox.square(
-                  dimension: 38,
-                  child: Center(
-                    child: PackageDestinationVisual(
-                      code: package.countryCode,
-                      destinationKey: package.destinationKey,
-                      size: 36,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                PackageTypeChip(packageType: package.packageType),
+                Text(_checkoutPlanTitle(package), maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                if (package.displayProvider.trim().isNotEmpty)
+                  Text(package.displayProvider, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _PlanDetailRow(
-            icon: Icons.signal_cellular_alt_rounded,
-            label: 'Type',
-            value: type == 'eSIM' ? 'Data only' : 'Physical SIM',
-          ),
-          _PlanDetailRow(
-            icon: Icons.data_usage_rounded,
-            label: 'Data',
-            value: package.dataLabel,
-          ),
-          _PlanDetailRow(
-            icon: Icons.calendar_month_outlined,
-            label: 'Validity',
-            value: package.validityLabel,
-          ),
-          _PlanDetailRow(
-            icon: Icons.public_rounded,
-            label: 'Coverage',
-            value: package.destination,
-          ),
-          const Divider(height: 24),
-          _PlanDetailRow(
-            icon: Icons.account_balance_wallet_outlined,
-            label: 'B2B price',
-            value: package.formattedPrice,
-            emphasized: true,
-          ),
+            )),
+            PackageTypeChip(packageType: package.packageType),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            _CheckoutFact(icon: Icons.data_usage_rounded, value: package.dataLabel),
+            _CheckoutFact(icon: Icons.calendar_today_outlined, value: package.validityLabel),
+            _CheckoutFact(icon: Icons.public_rounded, value: coverage),
+          ]),
         ],
       ),
     );
   }
 }
 
-class _PlanDetailRow extends StatelessWidget {
-  const _PlanDetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.emphasized = false,
-  });
-
+class _CheckoutFact extends StatelessWidget {
+  const _CheckoutFact({required this.icon, required this.value});
   final IconData icon;
-  final String label;
   final String value;
-  final bool emphasized;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            size: 21,
-            color: emphasized ? AppColors.primary : AppColors.textSecondary,
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 82,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: emphasized
-                    ? AppColors.textPrimary
-                    : theme.colorScheme.onSurface,
-                fontWeight: emphasized ? FontWeight.w900 : FontWeight.w700,
-                fontSize: emphasized ? 17 : 15,
-              ),
-            ),
-          ),
-        ],
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
       ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 15, color: AppColors.primary),
+        const SizedBox(width: 5),
+        Text(value, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurface)),
+      ]),
     );
   }
 }
@@ -1006,6 +944,7 @@ class _WalletSummary extends StatelessWidget {
 
     final currency = wallet!.currency;
     final available = wallet!.availableAmount;
+    final comparable = package.isPriceAvailable && currency.trim().toUpperCase() == package.currency.trim().toUpperCase();
     final afterOrder = available - package.price;
     final sufficient = afterOrder >= 0;
 
@@ -1015,23 +954,29 @@ class _WalletSummary extends StatelessWidget {
 
     return _SectionCard(
       step: '2',
-      title: 'Business wallet',
-      subtitle: 'Review the wallet impact before confirming.',
+      title: 'Order details',
+      subtitle: 'Business wallet settlement',
       child: Column(
         children: [
-          _SummaryRow(label: 'Available balance', value: money(available)),
+          _SummaryRow(label: 'Partner price', value: package.formattedPrice),
+          const _SummaryRow(label: 'Quantity', value: '1'),
+          _SummaryRow(label: 'Wallet balance', value: money(available)),
           _SummaryRow(
             label: 'Order total',
-            value: '-${package.formattedPrice}',
+            value: package.formattedPrice,
           ),
           const Divider(height: 28),
           _SummaryRow(
-            label: 'Balance after order',
-            value: money(afterOrder),
+            label: 'Remaining balance',
+            value: comparable ? money(afterOrder) : 'Verified at checkout',
             emphasized: true,
-            valueColor: sufficient ? AppColors.success : AppColors.danger,
+            valueColor: !comparable ? null : sufficient ? AppColors.primary : AppColors.danger,
           ),
-          if (!sufficient) ...[
+          if (!comparable) ...[
+            const SizedBox(height: 8),
+            const Text('Wallet and package currencies differ or price is unavailable. The backend validates settlement.'),
+          ],
+          if (comparable && !sufficient) ...[
             const SizedBox(height: 10),
             const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1121,9 +1066,9 @@ class _CheckoutAction extends StatelessWidget {
                   submitting
                       ? 'Creating B2B order...'
                       : switch (currentStep) {
-                          0 => 'Continue',
+                          0 => 'Continue to customer',
                           1 => 'Review order',
-                          _ => 'Place order · ${package.formattedPrice}',
+                          _ => 'Confirm order · ${package.formattedPrice}',
                         },
                 ),
               ),
@@ -1187,7 +1132,7 @@ class _SectionCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(B2BRadius.xl),
@@ -1221,9 +1166,11 @@ class _SectionCard extends StatelessWidget {
               Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
             ],
           ),
-          const SizedBox(height: 5),
-          Text(subtitle, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 16),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(subtitle, style: theme.textTheme.bodySmall),
+          ],
+          const SizedBox(height: 12),
           child,
         ],
       ),
@@ -1255,22 +1202,23 @@ class _SummaryRow extends StatelessWidget {
               label,
               style: TextStyle(
                 color: emphasized
-                    ? AppColors.textPrimary
-                    : AppColors.textSecondary,
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
               ),
             ),
           ),
-          Text(
+          Flexible(child: Text(
             value,
+            textAlign: TextAlign.right,
             style: TextStyle(
               fontSize: emphasized ? 17 : 14,
               color:
                   valueColor ??
-                  (emphasized ? AppColors.primary : AppColors.textPrimary),
+                  (emphasized ? AppColors.primary : Theme.of(context).colorScheme.onSurface),
               fontWeight: FontWeight.w900,
             ),
-          ),
+          )),
         ],
       ),
     );

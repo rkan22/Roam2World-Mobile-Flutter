@@ -7,14 +7,15 @@ class CheckoutProgress extends StatelessWidget {
 
   final int currentStep;
 
-  static const _labels = <String>['Cart', 'Details', 'Review', 'Success'];
+  static const _labels = <String>['Package', 'Customer', 'Confirm'];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final step = currentStep.clamp(0, 2);
 
     return Semantics(
-      label: 'Checkout step ${currentStep + 1} of ${_labels.length}',
+      label: 'Checkout step ${step + 1} of ${_labels.length}',
       child: Row(
         children: [
           for (var index = 0; index < _labels.length; index++) ...[
@@ -23,8 +24,8 @@ class CheckoutProgress extends StatelessWidget {
               child: _ProgressStep(
                 number: index + 1,
                 label: _labels[index],
-                active: index <= currentStep,
-                current: index == currentStep,
+                active: index <= step,
+                current: index == step && currentStep < 3,
                 theme: theme,
               ),
             ),
@@ -33,7 +34,7 @@ class CheckoutProgress extends StatelessWidget {
                 child: Container(
                   height: 1.5,
                   margin: const EdgeInsets.symmetric(horizontal: 6),
-                  color: index < currentStep
+                  color: index < step
                       ? AppColors.primary
                       : theme.colorScheme.outlineVariant,
                 ),
@@ -66,7 +67,7 @@ class _ProgressStep extends StatelessWidget {
         ? AppColors.primary
         : theme.colorScheme.onSurfaceVariant;
 
-    return Row(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         AnimatedContainer(
@@ -87,7 +88,7 @@ class _ProgressStep extends StatelessWidget {
                   : theme.colorScheme.outlineVariant,
             ),
           ),
-          child: Text(
+          child: active && !current ? Icon(Icons.check_rounded, size: 15, color: foreground) : Text(
             '$number',
             style: theme.textTheme.labelSmall?.copyWith(
               color: current ? Colors.white : foreground,
@@ -95,7 +96,7 @@ class _ProgressStep extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(height: 5),
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
