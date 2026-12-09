@@ -162,11 +162,11 @@ class _ProductCard extends StatelessWidget {
       child: Stack(fit: StackFit.expand, children: [
         const ColoredBox(color: Color(0xFF123550)),
         Image.asset(operatorCoverAsset(package, region),
-          fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          fit: BoxFit.cover, filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => const SizedBox.shrink()),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Color(0xB5081421), Color(0x10081421), Color(0xE6081421)],
-          stops: [0, .32, 1],
+          colors: [Color(0x65081421), Colors.transparent, Color(0x00081421), Color(0xB8081421)],
+          stops: [0, .25, .48, 1],
         ))),
         Positioned(top: topInset + 8, left: 14, right: 14, child: Row(children: [
           Material(color: const Color(0xCC142131), borderRadius: BorderRadius.circular(15),
@@ -196,7 +196,8 @@ class _ProductCard extends StatelessWidget {
             const Icon(Icons.public_rounded, color: Colors.white, size: 46),
           const SizedBox(height: 9),
           Text(_regionLabel(package), textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
+            style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 8, offset: Offset(0, 2))])),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

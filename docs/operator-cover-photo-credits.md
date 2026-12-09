@@ -1,6 +1,6 @@
 # Bundled operator cover photography
 
-Source: https://github.com/tallyfy/denizen-assets (assets-small). The source repository identifies the photos as Unsplash-licensed: https://unsplash.com/license. Photographs are used as decorative destination imagery, not as proof of network coverage.
+Source: https://github.com/tallyfy/denizen-assets (assets-medium). The source repository identifies the photos as Unsplash-licensed: https://unsplash.com/license. Photographs are used as decorative destination imagery, not as proof of network coverage.
 
 - operator_france.jpg — FR-1.jpg
 - operator_italy.jpg — IT-2.jpg

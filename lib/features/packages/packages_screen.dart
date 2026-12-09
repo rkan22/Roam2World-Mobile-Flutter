@@ -500,8 +500,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
                     fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
                     begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                    colors: [Color(0x55000000), Colors.transparent, Color(0xE6000814)],
-                    stops: [0, .35, 1]))),
+                    colors: [Color(0x22000000), Colors.transparent, Color(0xB8000814)],
+                    stops: [0, .52, 1]))),
                   Positioned(top: MediaQuery.paddingOf(context).top + 4, left: 16,
                     child: Material(color: Colors.white, shape: const CircleBorder(),
                       child: IconButton(tooltip: 'Back to destinations',
@@ -686,12 +686,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
             stops: const [0, .72, 1]))),
           if (photoCover) ...[
             Positioned.fill(child: Image.asset(operatorCoverAsset(plans.first, coverRegion!),
-                fit: BoxFit.cover, alignment: Alignment.centerRight,
+                fit: BoxFit.cover, alignment: Alignment.centerRight, filterQuality: FilterQuality.high,
                 errorBuilder: (_, _, _) => const SizedBox.shrink())),
             const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-                colors: [Color(0xFFFDFDFD), Color(0xD9FFFFFF), Color(0x40FFFFFF), Color(0x00FFFFFF)],
-                stops: [0, .25, .58, 1]),
+                colors: [Color(0xFFFDFDFD), Color(0xEFFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+                stops: [0, .30, .62, 1]),
             ))),
           ] else ...[
           Positioned(right: -24, bottom: -42, child: Container(
@@ -1190,8 +1190,8 @@ class _DestinationHero extends StatelessWidget {
           fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.transparent, Color(0xEB000814)],
-          stops: [0, .5, 1]))),
+          colors: [Colors.transparent, Colors.transparent, Color(0xB8000814)],
+          stops: [0, .62, 1]))),
         Positioned(left: 10, right: 10, bottom: 10, child: Row(children: [
           if (const ['balkans', 'global', 'caucasus', 'asia'].contains(region))
             Container(
