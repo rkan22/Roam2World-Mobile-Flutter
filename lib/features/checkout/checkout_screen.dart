@@ -41,6 +41,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late Future<WalletData> _walletFuture;
   CustomerDirectoryItem? _customer;
   String? _paymentMethod;
+  String _paymentNote = '';
   bool _outcomeUncertain = false;
   TsimOtaQuote? _otaQuote;
   final _identityName = TextEditingController();
@@ -276,6 +277,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         clientId: _customer?.id,
         email: _customer?.email,
         customerPaymentMethod: _paymentMethod,
+        customerPaymentNote: _paymentNote,
         otaQuote: _otaQuote,
         llamayaIdentity: _llamaya ? _identity : null,
       );
@@ -317,72 +319,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  Widget _llamayaIdentityFields() {
-    Widget field(
-      TextEditingController controller,
-      String label, {
-      int? maxLength,
-      TextInputType? keyboard,
-    }) => Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: TextFormField(
-        controller: controller,
-        enabled: !_submitting,
-        maxLength: maxLength,
-        onChanged: (_) => setState(() => _accepted = false),
-        keyboardType: keyboard,
-        autocorrect: false,
-        decoration: InputDecoration(labelText: label, counterText: '', isDense: true),
-        validator: (value) => (value ?? '').trim().isEmpty ? 'Required' : null,
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 16),
-        const Text('Customer identity for activation'),
-        Row(children: [
-          Expanded(child: field(_identityName, 'Legal first name', maxLength: 100)),
-          const SizedBox(width: 8),
-          Expanded(child: field(_identitySurname, 'Legal surname', maxLength: 100)),
-        ]),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          initialValue: _identityType,
-          decoration: const InputDecoration(labelText: 'Identification type'),
-          items: const [
-            DropdownMenuItem(value: 'passport', child: Text('Passport')),
-            DropdownMenuItem(value: 'nie', child: Text('NIE')),
-            DropdownMenuItem(
-              value: 'personal-identity-code',
-              child: Text('Personal identity code'),
-            ),
-            DropdownMenuItem(
-              value: 'business-identity-code',
-              child: Text('Business identity code'),
-            ),
-          ],
-          onChanged: _submitting
-              ? null
-              : (value) => setState(() { _identityType = value ?? 'passport'; _accepted = false; }),
-        ),
-        field(_identityDocument, 'Document number', maxLength: 64),
-        field(
-          _identityBirth,
-          'Date of birth (YYYY-MM-DD)',
-          maxLength: 10,
-          keyboard: TextInputType.datetime,
-        ),
-        field(
-          _identityNationality,
-          'Nationality (ISO 2 letters)',
-          maxLength: 2,
-        ),
-        field(_identityEmail, 'Email', keyboard: TextInputType.emailAddress),
-      ],
-    );
-  }
-
   void _selectCustomer(CustomerDirectoryItem customer) {
     setState(() {
       _customer = customer;
@@ -405,13 +341,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _registerCustomer() async {
-    final customer = await showDialog<CustomerDirectoryItem>(
+    final registration = await showDialog<_CustomerRegistration>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const _RegisterCustomerDialog(),
+      builder: (_) => _RegisterCustomerDialog(llamaya: _llamaya),
     );
-    if (!mounted || customer == null) return;
-    _selectCustomer(customer);
+    if (!mounted || registration == null) return;
+    _selectCustomer(registration.customer);
+    setState(() {
+      _paymentMethod = registration.paymentMethod;
+      _paymentNote = registration.paymentNote;
+      final identity = registration.identity;
+      if (identity != null) {
+        _identityName.text = identity.name;
+        _identitySurname.text = identity.surname;
+        _identityDocument.text = identity.document;
+        _identityBirth.text = identity.birthDate;
+        _identityNationality.text = identity.nationality;
+        _identityEmail.text = identity.email;
+        _identityType = identity.type;
+      }
+    });
   }
 
   Widget _registeredCustomerFields() {
@@ -440,30 +390,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        if (!_masorange && !_cxphysical)
-          DropdownButtonFormField<String>(
-            initialValue: _paymentMethod,
-            decoration: const InputDecoration(
-              labelText: 'Customer payment method',
-            ),
-            items: const [
-              DropdownMenuItem(value: 'cash', child: Text('Cash')),
-              DropdownMenuItem(
-                value: 'bank_transfer',
-                child: Text('Bank transfer'),
-              ),
-              DropdownMenuItem(
-                value: 'credit_card',
-                child: Text('Credit card'),
-              ),
-            ],
-            onChanged: _submitting
-                ? null
-                : (value) => setState(() { _paymentMethod = value; _accepted = false; }),
-            validator: (value) =>
-                value == null ? 'Select payment method' : null,
-          ),
+        if (_customer != null && _paymentMethod != null) ...[
+          const SizedBox(height: 6),
+          _SummaryRow(label: 'Payment method', value: _paymentLabel(_paymentMethod!)),
+        ],
+
       ],
     );
   }
@@ -526,7 +457,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           if (_registeredCheckout) ...[
                             _registeredCustomerFields(),
-                            if (_llamaya && _customer != null) _llamayaIdentityFields(),
+                            if (_llamaya && _customer != null) ...[
+                              const SizedBox(height: 8),
+                              _SummaryRow(label: 'Identity', value: _paymentIdentityLabel(_identityType)),
+                              _SummaryRow(label: 'Nationality', value: _identityNationality.text),
+                            ],
                           ] else ...[
                             Row(
                               children: [
@@ -1151,8 +1086,25 @@ String _checkoutBrand(MobilePackage package) {
   return label;
 }
 
+String _paymentLabel(String method) => switch (method) {
+  'cash' => 'Cash', 'bank_transfer' => 'Bank transfer', 'credit_card' => 'Credit card', _ => method,
+};
+
+String _paymentIdentityLabel(String type) => switch (type) {
+  'passport' => 'Passport', 'nie' => 'NIE', 'personal-identity-code' => 'Personal identity code',
+  'business-identity-code' => 'Business identity code', _ => type,
+};
+
+class _CustomerRegistration {
+  const _CustomerRegistration(this.customer, this.paymentMethod, this.paymentNote, this.identity);
+  final CustomerDirectoryItem customer;
+  final String paymentMethod, paymentNote;
+  final LlamayaIdentity? identity;
+}
+
 class _RegisterCustomerDialog extends StatefulWidget {
-  const _RegisterCustomerDialog();
+  const _RegisterCustomerDialog({required this.llamaya});
+  final bool llamaya;
   @override
   State<_RegisterCustomerDialog> createState() => _RegisterCustomerDialogState();
 }
@@ -1162,44 +1114,134 @@ class _RegisterCustomerDialogState extends State<_RegisterCustomerDialog> {
   final name = TextEditingController();
   final email = TextEditingController();
   final phone = TextEditingController();
+  final document = TextEditingController();
+  final birth = TextEditingController();
+  final nationality = TextEditingController();
+  final paymentNote = TextEditingController();
+  String identityType = 'passport';
+  String? payment;
   bool busy = false;
+  bool uncertain = false;
   String? error;
+
   @override
   void dispose() {
-    name.dispose(); email.dispose(); phone.dispose();
+    for (final controller in [name, email, phone, document, birth, nationality, paymentNote]) {
+      controller.dispose();
+    }
     super.dispose();
   }
+
+  LlamayaIdentity get identity {
+    final parts = name.text.trim().split(RegExp(r'\s+'));
+    return LlamayaIdentity(
+      name: parts.first, surname: parts.skip(1).join(' '),
+      document: document.text.trim(), birthDate: birth.text,
+      nationality: nationality.text.trim().toUpperCase(), type: identityType,
+      email: email.text.trim().toLowerCase(),
+    );
+  }
+
+  Future<void> pickBirth() async {
+    final now = DateTime.now();
+    final cutoff = DateTime(now.year - 18, now.month, now.day);
+    final date = await showDatePicker(context: context,
+      initialDate: DateTime.tryParse(birth.text) ?? DateTime(now.year - 30, 1, 1),
+      firstDate: DateTime(1900), lastDate: cutoff);
+    if (!mounted || date == null) return;
+    birth.text = date.toIso8601String().substring(0, 10);
+  }
+
   Future<void> save() async {
-    if (busy || !(form.currentState?.validate() ?? false)) return;
+    if (busy || uncertain || !(form.currentState?.validate() ?? false)) return;
+    final value = widget.llamaya ? identity : null;
+    try {
+      // Validate the identity before registration. Physical ICCID is collected
+      // during the sale, not during customer registration, as on the web.
+      value?.toPayload(physical: false);
+    } on FormatException {
+      setState(() => error = 'Complete the legal name, document, adult birth date, nationality and email.');
+      return;
+    }
+    if (payment == null) return;
     setState(() { busy = true; error = null; });
     try {
-      final customer = await CustomersRepository().registerCustomer(fullName: name.text, email: email.text, phone: phone.text);
+      final customer = await CustomersRepository().registerCustomer(
+        fullName: name.text, email: email.text, phone: phone.text,
+        passportNumber: document.text,
+      );
       if (!mounted) return;
-      Navigator.of(context).pop(customer);
+      Navigator.of(context).pop(_CustomerRegistration(customer, payment!, paymentNote.text.trim(), value));
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
-      if (mounted) setState(() => error = 'Registration could not be confirmed. Check the customer directory before retrying.');
+      if (mounted) setState(() {
+        uncertain = true;
+        error = 'Registration could not be confirmed. Check the customer directory before retrying.';
+      });
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Widget field(TextEditingController controller, String label, {
+    TextInputType? keyboard, int? maxLength, bool required = true,
+    String? Function(String?)? validator,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextFormField(
+      controller: controller, enabled: !busy && !uncertain,
+      keyboardType: keyboard, maxLength: maxLength,
+      decoration: InputDecoration(labelText: label, counterText: '', isDense: true),
+      validator: validator ?? (required ? (v) => (v ?? '').trim().isEmpty ? 'Required' : null : null),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: AlertDialog(
       title: const Text('Register Customer'),
-      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(controller: name, enabled: !busy, decoration: const InputDecoration(labelText: 'Full name'), validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null),
-        const SizedBox(height: 10),
-        TextFormField(controller: email, enabled: !busy, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email'), validator: (v) => (v ?? '').trim().contains('@') ? null : 'Enter a valid email'),
-        const SizedBox(height: 10),
-        TextFormField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number'), validator: (v) => RegExp(r'^\+[0-9]{9,14}$').hasMatch((v ?? '').replaceAll(RegExp(r'\s'), '')) ? null : 'Include country code, e.g. +905551234567'),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-      ]))),
+      content: SizedBox(width: 420, child: SingleChildScrollView(
+        child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          field(name, 'Full name'),
+          field(email, 'Email', keyboard: TextInputType.emailAddress,
+            validator: (v) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((v ?? '').trim()) ? null : 'Enter a valid email'),
+          field(phone, 'Phone number (+ country code)', keyboard: TextInputType.phone,
+            validator: (v) => RegExp(r'^\+[0-9]{9,14}$').hasMatch((v ?? '').replaceAll(RegExp(r'\s'), '')) ? null : 'Include country code, e.g. +905551234567'),
+          if (widget.llamaya) ...[
+            DropdownButtonFormField<String>(
+              initialValue: identityType,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Identification type'),
+              items: ['passport', 'nie', 'personal-identity-code', 'business-identity-code'].map((v) => DropdownMenuItem(value: v, child: Text(_paymentIdentityLabel(v)))).toList(),
+              onChanged: busy || uncertain ? null : (v) => setState(() => identityType = v ?? 'passport'),
+            ),
+            const SizedBox(height: 10),
+            field(document, 'Document number', maxLength: 50),
+            TextFormField(controller: birth, readOnly: true, enabled: !busy && !uncertain,
+              onTap: pickBirth, decoration: const InputDecoration(labelText: 'Date of birth', suffixIcon: Icon(Icons.calendar_today_outlined)),
+              validator: (v) => (v ?? '').isEmpty ? 'Required' : null),
+            const SizedBox(height: 10),
+            field(nationality, 'Nationality (ISO 2 letters)', maxLength: 2,
+              validator: (v) => RegExp(r'^[A-Za-z]{2}$').hasMatch((v ?? '').trim()) ? null : 'Enter ISO country code'),
+          ],
+          DropdownButtonFormField<String>(
+            initialValue: payment,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Customer payment method'),
+            items: ['cash', 'credit_card', 'bank_transfer'].map((v) => DropdownMenuItem(value: v, child: Text(_paymentLabel(v)))).toList(),
+            onChanged: busy || uncertain ? null : (v) => setState(() => payment = v),
+            validator: (v) => v == null ? 'Select payment method' : null,
+          ),
+          const SizedBox(height: 10),
+          field(paymentNote, 'Payment note (optional)', required: false, maxLength: 250),
+          if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ])),
+      )),
       actions: [
         TextButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving...' : 'Register Customer')),
+        FilledButton(onPressed: busy || uncertain ? null : save, child: Text(busy ? 'Saving...' : 'Register Customer')),
       ],
     ),
   );
