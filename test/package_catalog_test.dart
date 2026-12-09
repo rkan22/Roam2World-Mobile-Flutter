@@ -228,4 +228,20 @@ void main() {
     expect(package.destination, 'Europe');
     expect(package.countryCode, 'EU');
   });
+
+  test('parses nested supplier country lists without expanding regional codes', () {
+    final package = MobilePackage.fromJson({
+      'id': 'coverage-test',
+      'provider': 'airhub',
+      'destination_key': 'europe',
+      'raw': {
+        'network_details': {
+          'countries': ['UK', {'countryCode': 'DE', 'countryName': 'Germany'}],
+        },
+        'countryList': ['France'],
+      },
+    });
+    expect(package.supportedCountries.map((item) => item.code), containsAll(['GB', 'DE', 'FR']));
+    expect(package.supportedCountries.map((item) => item.code), isNot(contains('ES')));
+  });
 }

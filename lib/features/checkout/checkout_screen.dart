@@ -10,6 +10,7 @@ import '../orders/orders_repository.dart';
 import '../customers/customers_repository.dart';
 import '../packages/package_catalog.dart';
 import '../packages/operator_cover_assets.dart';
+import '../packages/widgets/package_coverage.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
 import 'widgets/checkout_progress.dart';
@@ -829,9 +830,10 @@ class _PackageSummary extends StatelessWidget {
     final scheme = theme.colorScheme;
     final region = package.destinationKey;
     final asset = operatorCoverAsset(package, region);
-    final coverage = package.supportedCountries.isEmpty
+    final countries = packageCoverageCountries(package);
+    final coverage = countries.isEmpty
         ? package.destination
-        : '${package.supportedCountries.length} countries';
+        : '${countries.length} countries';
     return _SectionCard(
       step: '1',
       title: 'Selected package',
@@ -873,6 +875,7 @@ class _PackageSummary extends StatelessWidget {
             _CheckoutFact(icon: Icons.data_usage_rounded, value: package.dataLabel),
             _CheckoutFact(icon: Icons.calendar_today_outlined, value: package.validityLabel),
             _CheckoutFact(icon: Icons.public_rounded, value: coverage),
+            TextButton.icon(onPressed: () => showPackageCoverage(context, package), icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Coverage')),
           ]),
         ],
       ),

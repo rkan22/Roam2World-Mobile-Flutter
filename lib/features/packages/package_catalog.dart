@@ -626,6 +626,24 @@ class MobilePackage {
       j['countries'],
       j['coverage'],
       j['country'],
+      j['country_code'],
+      j['countryCode'],
+      j['country_names'],
+      j['countryNames'],
+      j['countryList'],
+      j['coveredCountries'],
+      j['covered_countries'],
+      j['coverageCountriesList'],
+      j['network_details'],
+      j['networkDetails'],
+      if (j['raw'] is Map) ...[
+        for (final key in const [
+          'supported_countries', 'supportedCountries', 'countries',
+          'countryList', 'countryCodes', 'country_codes', 'coverage_countries',
+          'coverageCountries', 'coverage', 'country', 'network_details',
+          'networkDetails',
+        ]) (j['raw'] as Map)[key],
+      ],
     ];
 
     final result = <PackageCountry>[];
@@ -731,7 +749,21 @@ Iterable<dynamic> _flattenCoverage(dynamic value) sync* {
     return;
   }
   if (value is Map) {
-    yield value;
+    const nestedKeys = [
+      'countries', 'supported_countries', 'supportedCountries',
+      'coverage_countries', 'coverageCountries', 'country_list',
+      'countryList', 'country_codes', 'countryCodes', 'coverage',
+      'coveredCountries', 'covered_countries',
+    ];
+    if (nestedKeys.any(value.containsKey)) {
+      for (final key in nestedKeys) {
+        yield* _flattenCoverage(value[key]);
+      }
+    } else if (const ['code', 'country_code', 'iso2', 'countryCode',
+        'country', 'country_name', 'countryName', 'iso', 'isoCode']
+        .any(value.containsKey)) {
+      yield value;
+    }
     return;
   }
   final text = '$value'.trim();
@@ -746,13 +778,623 @@ PackageCountry? _countryFromCoverage(dynamic item) {
   if (item is Map) {
     final m = Map<String, dynamic>.from(item);
     final rawCode =
-        '${m['code'] ?? m['country_code'] ?? m['iso2'] ?? m['countryCode'] ?? ''}'
+        '${m['code'] ?? m['country_code'] ?? m['iso2'] ?? m['countryCode'] ?? m['iso'] ?? m['isoCode'] ?? ''}'
             .trim()
             .toUpperCase();
     final rawName =
         '${m['name'] ?? m['country_name'] ?? m['country'] ?? m['countryName'] ?? rawCode}'
             .trim();
-    final code = rawCode.isNotEmpty ? rawCode : _countryCode(rawName);
+    final normalized = rawCode == 'UK' ? 'GB' : rawCode;
+    final code = RegExp(r'^[A-Z]{2}
+    if (code.isEmpty && rawName.isEmpty) return null;
+    return PackageCountry(
+      name: rawName.isEmpty || rawName.length == 2
+          ? _countryName(code)
+          : rawName,
+      code: code,
+    );
+  }
+
+  final text = '$item'.trim();
+  if (text.isEmpty) return null;
+  final raw = RegExp(r'^[a-zA-Z]{2}
+  if (code.isEmpty) return null;
+  return PackageCountry(name: _countryName(code), code: code);
+}
+
+String _countryCode(String name) {
+  final normalized = name.trim().toLowerCase();
+  return const {
+        'austria': 'AT',
+        'belgium': 'BE',
+        'bulgaria': 'BG',
+        'switzerland': 'CH',
+        'cyprus': 'CY',
+        'czechia': 'CZ',
+        'czech republic': 'CZ',
+        'germany': 'DE',
+        'denmark': 'DK',
+        'estonia': 'EE',
+        'spain': 'ES',
+        'finland': 'FI',
+        'france': 'FR',
+        'united kingdom': 'GB',
+        'uk': 'GB',
+        'greece': 'GR',
+        'croatia': 'HR',
+        'hungary': 'HU',
+        'ireland': 'IE',
+        'iceland': 'IS',
+        'italy': 'IT',
+        'lithuania': 'LT',
+        'luxembourg': 'LU',
+        'latvia': 'LV',
+        'malta': 'MT',
+        'netherlands': 'NL',
+        'norway': 'NO',
+        'poland': 'PL',
+        'portugal': 'PT',
+        'romania': 'RO',
+        'serbia': 'RS',
+        'sweden': 'SE',
+        'slovenia': 'SI',
+        'slovakia': 'SK',
+        'turkey': 'TR',
+        'turkiye': 'TR',
+        'türkiye': 'TR',
+        'ukraine': 'UA',
+        'united states': 'US',
+        'usa': 'US',
+        'canada': 'CA',
+        'mexico': 'MX',
+        'brazil': 'BR',
+        'australia': 'AU',
+        'new zealand': 'NZ',
+        'japan': 'JP',
+        'united arab emirates': 'AE',
+        'saudi arabia': 'SA',
+        'europe': 'EU',
+        'albania': 'AL',
+        'bosnia and herzegovina': 'BA',
+        'montenegro': 'ME',
+        'north macedonia': 'MK',
+        'moldova': 'MD',
+        'georgia': 'GE',
+        'armenia': 'AM',
+        'azerbaijan': 'AZ',
+        'liechtenstein': 'LI',
+        'andorra': 'AD',
+        'monaco': 'MC',
+      }[normalized] ??
+      '';
+}
+
+String _worldmoveCode(Map<String, dynamic> j) => _text(j, [
+  'wmproductId',
+  'wmproduct_id',
+  'wmProductId',
+  'productCode',
+  'product_code',
+  'code',
+  'sku',
+  'id',
+]).toUpperCase();
+
+String _identity(Map<String, dynamic> j) => [
+  j['id'],
+  j['wmproductId'],
+  j['wmproduct_id'],
+  j['wmProductId'],
+  j['package_id'],
+  j['planCode'],
+  j['productCode'],
+  j['product_code'],
+  j['code'],
+  j['sku'],
+  j['name'],
+  j['package_name'],
+  j['productName'],
+  j['product_name'],
+  j['planName'],
+  j['productRegion'],
+  j['operator_name'],
+  j['operator'],
+].where((v) => v != null && '$v'.trim().isNotEmpty).join(' ');
+
+String _text(Map<String, dynamic> j, List<String> keys) {
+  for (final key in keys) {
+    final v = j[key];
+    if (v != null && v.toString().trim().isNotEmpty) return v.toString().trim();
+  }
+  return '';
+}
+
+dynamic _first(List<dynamic> values) {
+  for (final v in values) {
+    if (v != null && v.toString().trim().isNotEmpty) return v;
+  }
+  return null;
+}
+
+String _clean(dynamic v) {
+  final n = num.tryParse('$v');
+  if (n == null) return '$v';
+  return n == n.roundToDouble() ? '${n.toInt()}' : '$n';
+}
+
+num? _dataFromText(String text) {
+  final match = RegExp(
+    r'(\d+(?:\.\d+)?)\s*GB',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match != null) return num.tryParse(match.group(1)!);
+  const fallbacks = {
+    'WM-E-J1-VDFES-M': 25,
+    'WM-E-J1-VDFES-XL': 45,
+    'WM-E-J1-VDFES-XXL': 60,
+    'WM-E-J1-WLD-O-14D': 20,
+    'WM-E-J1-WLD-O-MINI-30D': 3,
+  };
+  for (final e in fallbacks.entries) {
+    if (text.toUpperCase().contains(e.key)) return e.value;
+  }
+  return null;
+}
+
+int? _validityFromText(String text) {
+  final match = RegExp(
+    r'(\d+)\s*(?:D|DAY|DAYS)(?:\b|/)',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match != null) return int.tryParse(match.group(1)!);
+  if (text.toUpperCase().contains('WM-E-J1-VDFES-')) return 30;
+  return null;
+}
+
+String _countryName(String code) =>
+    const {
+      'AT': 'Austria',
+      'BE': 'Belgium',
+      'BG': 'Bulgaria',
+      'CH': 'Switzerland',
+      'CY': 'Cyprus',
+      'CZ': 'Czechia',
+      'DE': 'Germany',
+      'DK': 'Denmark',
+      'EE': 'Estonia',
+      'ES': 'Spain',
+      'FI': 'Finland',
+      'FR': 'France',
+      'GB': 'United Kingdom',
+      'GR': 'Greece',
+      'HR': 'Croatia',
+      'HU': 'Hungary',
+      'IE': 'Ireland',
+      'IS': 'Iceland',
+      'IT': 'Italy',
+      'LT': 'Lithuania',
+      'LU': 'Luxembourg',
+      'LV': 'Latvia',
+      'MT': 'Malta',
+      'NL': 'Netherlands',
+      'NO': 'Norway',
+      'PL': 'Poland',
+      'PT': 'Portugal',
+      'RO': 'Romania',
+      'RS': 'Serbia',
+      'SE': 'Sweden',
+      'SI': 'Slovenia',
+      'SK': 'Slovakia',
+      'TR': 'Turkey',
+      'UA': 'Ukraine',
+      'US': 'United States',
+      'CA': 'Canada',
+      'MX': 'Mexico',
+      'BR': 'Brazil',
+      'AU': 'Australia',
+      'NZ': 'New Zealand',
+      'JP': 'Japan',
+      'AE': 'United Arab Emirates',
+      'SA': 'Saudi Arabia',
+      'EU': 'Europe',
+    }[code] ??
+    code;
+).hasMatch(normalized) ? normalized : _countryCode(rawName);
+    if (code.isEmpty && rawName.isEmpty) return null;
+    return PackageCountry(
+      name: rawName.isEmpty || rawName.length == 2
+          ? _countryName(code)
+          : rawName,
+      code: code,
+    );
+  }
+
+  final text = '$item'.trim();
+  if (text.isEmpty) return null;
+  final code = text.length == 2 ? text.toUpperCase() : _countryCode(text);
+  if (code.isEmpty) return null;
+  return PackageCountry(name: _countryName(code), code: code);
+}
+
+String _countryCode(String name) {
+  final normalized = name.trim().toLowerCase();
+  return const {
+        'austria': 'AT',
+        'belgium': 'BE',
+        'bulgaria': 'BG',
+        'switzerland': 'CH',
+        'cyprus': 'CY',
+        'czechia': 'CZ',
+        'czech republic': 'CZ',
+        'germany': 'DE',
+        'denmark': 'DK',
+        'estonia': 'EE',
+        'spain': 'ES',
+        'finland': 'FI',
+        'france': 'FR',
+        'united kingdom': 'GB',
+        'uk': 'GB',
+        'greece': 'GR',
+        'croatia': 'HR',
+        'hungary': 'HU',
+        'ireland': 'IE',
+        'iceland': 'IS',
+        'italy': 'IT',
+        'lithuania': 'LT',
+        'luxembourg': 'LU',
+        'latvia': 'LV',
+        'malta': 'MT',
+        'netherlands': 'NL',
+        'norway': 'NO',
+        'poland': 'PL',
+        'portugal': 'PT',
+        'romania': 'RO',
+        'serbia': 'RS',
+        'sweden': 'SE',
+        'slovenia': 'SI',
+        'slovakia': 'SK',
+        'turkey': 'TR',
+        'turkiye': 'TR',
+        'türkiye': 'TR',
+        'ukraine': 'UA',
+        'united states': 'US',
+        'usa': 'US',
+        'canada': 'CA',
+        'mexico': 'MX',
+        'brazil': 'BR',
+        'australia': 'AU',
+        'new zealand': 'NZ',
+        'japan': 'JP',
+        'united arab emirates': 'AE',
+        'saudi arabia': 'SA',
+        'europe': 'EU',
+      }[normalized] ??
+      '';
+}
+
+String _worldmoveCode(Map<String, dynamic> j) => _text(j, [
+  'wmproductId',
+  'wmproduct_id',
+  'wmProductId',
+  'productCode',
+  'product_code',
+  'code',
+  'sku',
+  'id',
+]).toUpperCase();
+
+String _identity(Map<String, dynamic> j) => [
+  j['id'],
+  j['wmproductId'],
+  j['wmproduct_id'],
+  j['wmProductId'],
+  j['package_id'],
+  j['planCode'],
+  j['productCode'],
+  j['product_code'],
+  j['code'],
+  j['sku'],
+  j['name'],
+  j['package_name'],
+  j['productName'],
+  j['product_name'],
+  j['planName'],
+  j['productRegion'],
+  j['operator_name'],
+  j['operator'],
+].where((v) => v != null && '$v'.trim().isNotEmpty).join(' ');
+
+String _text(Map<String, dynamic> j, List<String> keys) {
+  for (final key in keys) {
+    final v = j[key];
+    if (v != null && v.toString().trim().isNotEmpty) return v.toString().trim();
+  }
+  return '';
+}
+
+dynamic _first(List<dynamic> values) {
+  for (final v in values) {
+    if (v != null && v.toString().trim().isNotEmpty) return v;
+  }
+  return null;
+}
+
+String _clean(dynamic v) {
+  final n = num.tryParse('$v');
+  if (n == null) return '$v';
+  return n == n.roundToDouble() ? '${n.toInt()}' : '$n';
+}
+
+num? _dataFromText(String text) {
+  final match = RegExp(
+    r'(\d+(?:\.\d+)?)\s*GB',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match != null) return num.tryParse(match.group(1)!);
+  const fallbacks = {
+    'WM-E-J1-VDFES-M': 25,
+    'WM-E-J1-VDFES-XL': 45,
+    'WM-E-J1-VDFES-XXL': 60,
+    'WM-E-J1-WLD-O-14D': 20,
+    'WM-E-J1-WLD-O-MINI-30D': 3,
+  };
+  for (final e in fallbacks.entries) {
+    if (text.toUpperCase().contains(e.key)) return e.value;
+  }
+  return null;
+}
+
+int? _validityFromText(String text) {
+  final match = RegExp(
+    r'(\d+)\s*(?:D|DAY|DAYS)(?:\b|/)',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match != null) return int.tryParse(match.group(1)!);
+  if (text.toUpperCase().contains('WM-E-J1-VDFES-')) return 30;
+  return null;
+}
+
+String _countryName(String code) =>
+    const {
+      'AT': 'Austria',
+      'BE': 'Belgium',
+      'BG': 'Bulgaria',
+      'CH': 'Switzerland',
+      'CY': 'Cyprus',
+      'CZ': 'Czechia',
+      'DE': 'Germany',
+      'DK': 'Denmark',
+      'EE': 'Estonia',
+      'ES': 'Spain',
+      'FI': 'Finland',
+      'FR': 'France',
+      'GB': 'United Kingdom',
+      'GR': 'Greece',
+      'HR': 'Croatia',
+      'HU': 'Hungary',
+      'IE': 'Ireland',
+      'IS': 'Iceland',
+      'IT': 'Italy',
+      'LT': 'Lithuania',
+      'LU': 'Luxembourg',
+      'LV': 'Latvia',
+      'MT': 'Malta',
+      'NL': 'Netherlands',
+      'NO': 'Norway',
+      'PL': 'Poland',
+      'PT': 'Portugal',
+      'RO': 'Romania',
+      'RS': 'Serbia',
+      'SE': 'Sweden',
+      'SI': 'Slovenia',
+      'SK': 'Slovakia',
+      'TR': 'Turkey',
+      'UA': 'Ukraine',
+      'US': 'United States',
+      'CA': 'Canada',
+      'MX': 'Mexico',
+      'BR': 'Brazil',
+      'AU': 'Australia',
+      'NZ': 'New Zealand',
+      'JP': 'Japan',
+      'AE': 'United Arab Emirates',
+      'SA': 'Saudi Arabia',
+      'EU': 'Europe',
+    }[code] ??
+    code;
+).hasMatch(text) ? text.toUpperCase() : _countryCode(text);
+  final code = raw == 'UK' ? 'GB' : raw;
+  if (code.isEmpty) return null;
+  return PackageCountry(name: _countryName(code), code: code);
+}
+
+String _countryCode(String name) {
+  final normalized = name.trim().toLowerCase();
+  return const {
+        'austria': 'AT',
+        'belgium': 'BE',
+        'bulgaria': 'BG',
+        'switzerland': 'CH',
+        'cyprus': 'CY',
+        'czechia': 'CZ',
+        'czech republic': 'CZ',
+        'germany': 'DE',
+        'denmark': 'DK',
+        'estonia': 'EE',
+        'spain': 'ES',
+        'finland': 'FI',
+        'france': 'FR',
+        'united kingdom': 'GB',
+        'uk': 'GB',
+        'greece': 'GR',
+        'croatia': 'HR',
+        'hungary': 'HU',
+        'ireland': 'IE',
+        'iceland': 'IS',
+        'italy': 'IT',
+        'lithuania': 'LT',
+        'luxembourg': 'LU',
+        'latvia': 'LV',
+        'malta': 'MT',
+        'netherlands': 'NL',
+        'norway': 'NO',
+        'poland': 'PL',
+        'portugal': 'PT',
+        'romania': 'RO',
+        'serbia': 'RS',
+        'sweden': 'SE',
+        'slovenia': 'SI',
+        'slovakia': 'SK',
+        'turkey': 'TR',
+        'turkiye': 'TR',
+        'türkiye': 'TR',
+        'ukraine': 'UA',
+        'united states': 'US',
+        'usa': 'US',
+        'canada': 'CA',
+        'mexico': 'MX',
+        'brazil': 'BR',
+        'australia': 'AU',
+        'new zealand': 'NZ',
+        'japan': 'JP',
+        'united arab emirates': 'AE',
+        'saudi arabia': 'SA',
+        'europe': 'EU',
+      }[normalized] ??
+      '';
+}
+
+String _worldmoveCode(Map<String, dynamic> j) => _text(j, [
+  'wmproductId',
+  'wmproduct_id',
+  'wmProductId',
+  'productCode',
+  'product_code',
+  'code',
+  'sku',
+  'id',
+]).toUpperCase();
+
+String _identity(Map<String, dynamic> j) => [
+  j['id'],
+  j['wmproductId'],
+  j['wmproduct_id'],
+  j['wmProductId'],
+  j['package_id'],
+  j['planCode'],
+  j['productCode'],
+  j['product_code'],
+  j['code'],
+  j['sku'],
+  j['name'],
+  j['package_name'],
+  j['productName'],
+  j['product_name'],
+  j['planName'],
+  j['productRegion'],
+  j['operator_name'],
+  j['operator'],
+].where((v) => v != null && '$v'.trim().isNotEmpty).join(' ');
+
+String _text(Map<String, dynamic> j, List<String> keys) {
+  for (final key in keys) {
+    final v = j[key];
+    if (v != null && v.toString().trim().isNotEmpty) return v.toString().trim();
+  }
+  return '';
+}
+
+dynamic _first(List<dynamic> values) {
+  for (final v in values) {
+    if (v != null && v.toString().trim().isNotEmpty) return v;
+  }
+  return null;
+}
+
+String _clean(dynamic v) {
+  final n = num.tryParse('$v');
+  if (n == null) return '$v';
+  return n == n.roundToDouble() ? '${n.toInt()}' : '$n';
+}
+
+num? _dataFromText(String text) {
+  final match = RegExp(
+    r'(\d+(?:\.\d+)?)\s*GB',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match != null) return num.tryParse(match.group(1)!);
+  const fallbacks = {
+    'WM-E-J1-VDFES-M': 25,
+    'WM-E-J1-VDFES-XL': 45,
+    'WM-E-J1-VDFES-XXL': 60,
+    'WM-E-J1-WLD-O-14D': 20,
+    'WM-E-J1-WLD-O-MINI-30D': 3,
+  };
+  for (final e in fallbacks.entries) {
+    if (text.toUpperCase().contains(e.key)) return e.value;
+  }
+  return null;
+}
+
+int? _validityFromText(String text) {
+  final match = RegExp(
+    r'(\d+)\s*(?:D|DAY|DAYS)(?:\b|/)',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match != null) return int.tryParse(match.group(1)!);
+  if (text.toUpperCase().contains('WM-E-J1-VDFES-')) return 30;
+  return null;
+}
+
+String _countryName(String code) =>
+    const {
+      'AT': 'Austria',
+      'BE': 'Belgium',
+      'BG': 'Bulgaria',
+      'CH': 'Switzerland',
+      'CY': 'Cyprus',
+      'CZ': 'Czechia',
+      'DE': 'Germany',
+      'DK': 'Denmark',
+      'EE': 'Estonia',
+      'ES': 'Spain',
+      'FI': 'Finland',
+      'FR': 'France',
+      'GB': 'United Kingdom',
+      'GR': 'Greece',
+      'HR': 'Croatia',
+      'HU': 'Hungary',
+      'IE': 'Ireland',
+      'IS': 'Iceland',
+      'IT': 'Italy',
+      'LT': 'Lithuania',
+      'LU': 'Luxembourg',
+      'LV': 'Latvia',
+      'MT': 'Malta',
+      'NL': 'Netherlands',
+      'NO': 'Norway',
+      'PL': 'Poland',
+      'PT': 'Portugal',
+      'RO': 'Romania',
+      'RS': 'Serbia',
+      'SE': 'Sweden',
+      'SI': 'Slovenia',
+      'SK': 'Slovakia',
+      'TR': 'Turkey',
+      'UA': 'Ukraine',
+      'US': 'United States',
+      'CA': 'Canada',
+      'MX': 'Mexico',
+      'BR': 'Brazil',
+      'AU': 'Australia',
+      'NZ': 'New Zealand',
+      'JP': 'Japan',
+      'AE': 'United Arab Emirates',
+      'SA': 'Saudi Arabia',
+      'EU': 'Europe',
+    }[code] ??
+    code;
+).hasMatch(normalized) ? normalized : _countryCode(rawName);
     if (code.isEmpty && rawName.isEmpty) return null;
     return PackageCountry(
       name: rawName.isEmpty || rawName.length == 2

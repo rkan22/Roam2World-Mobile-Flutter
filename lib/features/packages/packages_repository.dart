@@ -422,6 +422,12 @@ class PackagesRepository {
               'display_brand': 'Llamaya', 'name': 'Llamaya ${skus[id]} GB 27 Days',
               'package_type': 'simcard', 'data_gb': skus[id], 'validity_days': 27,
               'destination_key': 'europe', 'destination': 'Europe',
+              'supported_countries': row['supported_countries'],
+              'countries': row['countries'],
+              'coverage_countries': row['coverage_countries'],
+              'coverage': row['coverage'],
+              'network_details': row['network_details'],
+              'raw': row['raw'],
               'currency': 'EUR', 'price': visible ? price : 0,
               'is_price_visible': visible,
               // Allows entry to verification screen, not authorization to charge.

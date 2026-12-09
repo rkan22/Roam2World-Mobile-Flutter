@@ -37,7 +37,7 @@ Future<void> showPackageCoverage(BuildContext context, MobilePackage package) as
           Text('Coverage', style: Theme.of(ctx).textTheme.titleLarge),
           Text(package.name, maxLines: 2, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 12),
-          if (countries.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Coverage is not specified for this plan. Contact Admin for confirmation.'))
+          if (countries.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Text('Region: ${package.destination}. Country-level coverage is not specified for this plan. Contact Admin for confirmation.'))
           else ...[
             SizedBox(height: 200, child: _CoverageMap(codes: countries.keys.toSet())),
             const SizedBox(height: 8),
