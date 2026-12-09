@@ -1,3 +1,4 @@
+import '../../core/models/provider_line_number.dart';
 import '../../core/currency/display_currency_controller.dart';
 
 class EsimCatalog {
@@ -204,7 +205,7 @@ class MobileEsim {
       source: firstText([json['source']]),
       dataGb: counter(json['data_gb']),
       validityDays: int.tryParse('${json['validity_days']}'),
-      mobileNumber: firstText([json['mobile_number'], json['phone_number']]),
+      mobileNumber: providerLineNumber([json['mobile_number'], json['phone_number'], json['msisdn']]) ?? '',
       capabilities: json['capabilities'] is Map
           ? Map<String, dynamic>.from(json['capabilities'] as Map)
           : const {},

@@ -221,6 +221,8 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                             : result.orderId,
                       ),
                       _SuccessRow(label: 'Package', value: result.packageName),
+                      if (result.mobileNumber?.isNotEmpty == true)
+                        _SuccessRow(label: 'MSISDN', value: result.mobileNumber!),
                       _SuccessRow(
                         label: 'Customer',
                         value: result.customerName.isEmpty

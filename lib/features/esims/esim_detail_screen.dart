@@ -652,6 +652,7 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   esim: _esim,
                   expiryLabel: _date(_esim.expiresAt),
                   onCopyIccid: () => _copy(_esim.iccid, 'ICCID'),
+                  onCopyNumber: () => _copy(_esim.mobileNumber, 'MSISDN'),
                 ),
                 const SizedBox(height: B2BSpacing.lg),
                 Text('Actions', style: theme.textTheme.titleLarge),
@@ -795,11 +796,13 @@ class _InfoCard extends StatelessWidget {
     required this.esim,
     required this.expiryLabel,
     required this.onCopyIccid,
+    required this.onCopyNumber,
   });
 
   final MobileEsim esim;
   final String expiryLabel;
   final VoidCallback onCopyIccid;
+  final VoidCallback onCopyNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -833,6 +836,8 @@ class _InfoCard extends StatelessWidget {
             icon: esim.iccid.isEmpty ? null : Icons.copy_rounded,
             onTap: esim.iccid.isEmpty ? null : onCopyIccid,
           ),
+          if (esim.mobileNumber.isNotEmpty)
+            _InfoRow(label: 'MSISDN', value: esim.mobileNumber, icon: Icons.copy_rounded, onTap: onCopyNumber),
           _InfoRow(
             label: 'Install status',
             value: esimDisplayStatus(esim.installStatus),

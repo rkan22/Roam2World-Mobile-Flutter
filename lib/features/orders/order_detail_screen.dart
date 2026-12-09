@@ -9,6 +9,7 @@ import '../../core/currency/currency_controller.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../esims/esims_repository.dart';
+import '../esims/esim_catalog.dart';
 import 'order_history.dart';
 
 class OrderDetailScreen extends StatefulWidget {
@@ -23,6 +24,16 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final EsimsRepository _esimsRepository = EsimsRepository();
   bool _openingLinkedSim = false;
+  MobileEsim? _linkedLine;
+
+  Future<void> _loadLinkedLine() async {
+    final id = order.esimId;
+    if (id == null) return;
+    try {
+      final line = await _esimsRepository.fetchEsimDetail(id);
+      if (mounted && line.id == id) setState(() => _linkedLine = line);
+    } catch (_) { /* Order remains accessible when inventory detail is unavailable. */ }
+  }
 
   MobileOrderSummary get order => widget.order;
 
@@ -31,6 +42,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     super.initState();
     CurrencyController.instance.addListener(_onCurrencyChanged);
     CurrencyController.instance.initialize();
+    _loadLinkedLine();
   }
 
   void _onCurrencyChanged() {
@@ -58,6 +70,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     setState(() => _openingLinkedSim = true);
     try {
       final linked = await _esimsRepository.fetchEsimDetail(esimId);
+      if (linked.id != esimId) throw StateError('Linked line mismatch');
       if (!mounted) return;
       context.push('/esims/detail', extra: linked);
     } catch (_) {
@@ -209,6 +222,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   _DetailRow(label: 'Order', value: orderNumber),
                   _DetailRow(label: 'Customer', value: customer),
                   _DetailRow(label: 'Package', value: order.packageName),
+                  if (_linkedLine != null && _linkedLine!.mobileNumber.isNotEmpty)
+                    _DetailRow(label: 'MSISDN', value: _linkedLine!.mobileNumber),
                   _DetailRow(label: 'Amount', value: order.formattedAmount),
                   _DetailRow(
                     label: 'Status',

@@ -1,3 +1,5 @@
+import '../../core/models/provider_line_number.dart';
+
 class MobileOrderResult {
   const MobileOrderResult({
     required this.orderId,
@@ -38,6 +40,8 @@ class MobileOrderResult {
     final order = data['order'] is Map
         ? Map<String, dynamic>.from(data['order'] as Map)
         : data;
+    final activation = data['activation'] is Map ? data['activation'] as Map : const {};
+    final esim = data['esim'] is Map ? data['esim'] as Map : const {};
     final customerFirst = data['customer_first_name']?.toString() ?? '';
     final customerLast = data['customer_last_name']?.toString() ?? '';
     final rawAmount =
@@ -66,7 +70,7 @@ class MobileOrderResult {
       qrCode: data['qr_code']?.toString(),
       activationCode: data['activation_code']?.toString(),
       installAvailable: data['install_available'] == true,
-      mobileNumber: data['mobile_number']?.toString(),
+      mobileNumber: providerLineNumber([data['mobile_number'], data['phone_number'], data['msisdn'], activation['phone_number'], activation['msisdn'], esim['phone_number'], esim['msisdn']]),
       iccid: data['iccid']?.toString(),
       qrExpiresAt: DateTime.tryParse(data['qr_expires_at']?.toString() ?? ''),
     );

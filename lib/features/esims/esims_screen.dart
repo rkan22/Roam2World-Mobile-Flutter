@@ -100,6 +100,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
         return term.isEmpty ||
             [
               e.iccid,
+              e.mobileNumber,
               e.customerName,
               e.packageName,
             ].any((v) => v.toLowerCase().contains(term));
@@ -269,7 +270,7 @@ class _EsimsScreenState extends State<EsimsScreen> {
                                   style: const TextStyle(fontSize: 12),
                                   decoration: const InputDecoration(
                                     hintText:
-                                        'Search ICCID, package or customer',
+                                        'Search ICCID, MSISDN or customer',
                                     prefixIcon: Icon(
                                       Icons.search_rounded,
                                       size: 18,
@@ -866,7 +867,7 @@ class _EsimCard extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.labelSmall,
     );
-    final iccid = Row(
+    final iccidRow = Row(
       children: [
         Expanded(
           child: Text(
@@ -898,6 +899,12 @@ class _EsimCard extends StatelessWidget {
             ),
           ),
       ],
+    );
+    final iccid = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [iccidRow, if (esim.mobileNumber.isNotEmpty)
+        Text('MSISDN: ${esim.mobileNumber}', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall)],
     );
     final usageView = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
