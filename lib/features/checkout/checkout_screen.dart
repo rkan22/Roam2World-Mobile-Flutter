@@ -50,13 +50,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _identityNationality = TextEditingController();
   final _identityEmail = TextEditingController();
   String _identityType = 'passport';
-  bool get _llamaya => widget.package.provider.toLowerCase() == 'activationsim' && widget.package.operatorKey == 'llamaya';
-  bool get _llamayaPhysical => _llamaya && widget.package.packageType == 'simcard';
-  LlamayaIdentity get _identity => LlamayaIdentity(name: _identityName.text, surname: _identitySurname.text, document: _identityDocument.text, birthDate: _identityBirth.text, nationality: _identityNationality.text.trim().toUpperCase(), type: _identityType, email: _identityEmail.text.trim(), iccid: _simNumberController.text.trim());
-  bool get _tsimPhysical => widget.package.provider.toLowerCase() == 'tsim' && widget.package.packageType == 'simcard';
+  bool get _llamaya =>
+      widget.package.provider.toLowerCase() == 'activationsim' &&
+      widget.package.operatorKey == 'llamaya';
+  bool get _llamayaPhysical =>
+      _llamaya && widget.package.packageType == 'simcard';
+  LlamayaIdentity get _identity => LlamayaIdentity(
+    name: _identityName.text,
+    surname: _identitySurname.text,
+    document: _identityDocument.text,
+    birthDate: _identityBirth.text,
+    nationality: _identityNationality.text.trim().toUpperCase(),
+    type: _identityType,
+    email: _identityEmail.text.trim(),
+    iccid: _simNumberController.text.trim(),
+  );
+  bool get _tsimPhysical =>
+      widget.package.provider.toLowerCase() == 'tsim' &&
+      widget.package.packageType == 'simcard';
   bool get _masorange => widget.package.provider.toLowerCase() == 'tiekom';
-  bool get _cxphysical => widget.package.provider == 'cxtravel' && widget.package.packageType == 'simcard' && cxtravelPhysicalSkus.containsKey(widget.package.id);
-  bool get _registeredCheckout => _cxphysical || _masorange || _llamaya || const ['worldmove', 'tsim'].contains(widget.package.provider.toLowerCase());
+  bool get _cxphysical =>
+      widget.package.provider == 'cxtravel' &&
+      widget.package.packageType == 'simcard' &&
+      cxtravelPhysicalSkus.containsKey(widget.package.id);
+  bool get _registeredCheckout =>
+      _cxphysical ||
+      _masorange ||
+      _llamaya ||
+      const [
+        'worldmove',
+        'tsim',
+      ].contains(widget.package.provider.toLowerCase());
 
   int _currentStep = 0;
   bool _accepted = false;
@@ -67,7 +91,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _walletFuture = _walletRepository.fetchSmartWalletStatus();
-    if (_registeredCheckout) _customersFuture = CustomersRepository().fetchCustomers();
+    if (_registeredCheckout)
+      _customersFuture = CustomersRepository().fetchCustomers();
   }
 
   @override
@@ -76,13 +101,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _lastNameController.dispose();
     _phoneController.dispose();
     _simNumberController.dispose();
-    for (final controller in [_identityName, _identitySurname, _identityDocument, _identityBirth, _identityNationality, _identityEmail]) { controller.dispose(); }
+    for (final controller in [
+      _identityName,
+      _identitySurname,
+      _identityDocument,
+      _identityBirth,
+      _identityNationality,
+      _identityEmail,
+    ]) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
   void _goBack() {
     if (_submitting) return;
-    if (_outcomeUncertain) { context.go('/orders'); return; }
+    if (_outcomeUncertain) {
+      context.go('/orders');
+      return;
+    }
     _otaQuote = null;
     _accepted = false;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -110,42 +147,79 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
-      if (_registeredCheckout && (_customer == null || (!_masorange && !_cxphysical && _paymentMethod == null))) return;
+      if (_registeredCheckout &&
+          (_customer == null ||
+              (!_masorange && !_cxphysical && _paymentMethod == null)))
+        return;
       if (_cxphysical) {
         if (!widget.package.canPurchase) return;
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CxtravelPhysicalScreen(package: widget.package, clientId: _customer!.id!)));
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CxtravelPhysicalScreen(
+              package: widget.package,
+              clientId: _customer!.id!,
+            ),
+          ),
+        );
         return;
       }
       if (_masorange) {
         if (!widget.package.canPurchase) return;
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-          widget.package.packageType == 'simcard'
-            ? MasOrangePhysicalScreen(package: widget.package, clientId: _customer!.id!)
-            : MasOrangeCheckoutScreen(package: widget.package, clientId: _customer!.id!)));
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => widget.package.packageType == 'simcard'
+                ? MasOrangePhysicalScreen(
+                    package: widget.package,
+                    clientId: _customer!.id!,
+                  )
+                : MasOrangeCheckoutScreen(
+                    package: widget.package,
+                    clientId: _customer!.id!,
+                  ),
+          ),
+        );
         return;
       }
       if (_llamaya) {
-        try { _identity.toPayload(physical: _llamayaPhysical); }
-        on FormatException { setState(() => _error = 'Check the customer identity, adult birth date, email and ICCID.'); return; }
+        try {
+          _identity.toPayload(physical: _llamayaPhysical);
+        } on FormatException {
+          setState(
+            () => _error =
+                'Check the customer identity, adult birth date, email and ICCID.',
+          );
+          return;
+        }
       }
-      if (widget.package.worldmoveDailyDays != null && !widget.package.canPurchase) return;
+      if (widget.package.worldmoveDailyDays != null &&
+          !widget.package.canPurchase)
+        return;
       if (_tsimPhysical) {
-        setState(() { _submitting = true; _error = null; _otaQuote = null; });
+        setState(() {
+          _submitting = true;
+          _error = null;
+          _otaQuote = null;
+        });
         try {
           final quote = await TsimOtaRepository().preview(
             iccid: _simNumberController.text.trim(),
-            sku: widget.package.id, clientId: _customer!.id!,
+            sku: widget.package.id,
+            clientId: _customer!.id!,
           );
           if (!mounted) return;
           if (widget.package.currency != 'USD' ||
               (quote.amount - widget.package.price).abs() >= .005) {
-            throw StateError('Price changed. Refresh the catalog before purchasing.');
+            throw StateError(
+              'Price changed. Refresh the catalog before purchasing.',
+            );
           }
           _otaQuote = quote;
         } catch (_) {
-          if (mounted) setState(() {
-            _error = 'SIM verification or financial quote failed. Check inventory, price and balances, then try again.';
-          });
+          if (mounted)
+            setState(() {
+              _error =
+                  'SIM verification or financial quote failed. Check inventory, price and balances, then try again.';
+            });
           return;
         } finally {
           if (mounted) setState(() => _submitting = false);
@@ -171,7 +245,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    if (_outcomeUncertain || _submitting || !(_formKey.currentState?.validate() ?? false)) {
+    if (_outcomeUncertain ||
+        _submitting ||
+        !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
@@ -205,9 +281,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       _walletRepository.invalidateCache();
       if (_llamaya) {
-        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-          builder: (_) => LlamayaResultScreen(result: result),
-        ));
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => LlamayaResultScreen(result: result),
+          ),
+        );
       } else if (_registeredCheckout) {
         // The web endpoint does not return an authoritative final charge or
         // promise immediate QR delivery. Use persisted order history instead.
@@ -216,12 +294,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         context.go('/checkout/success', extra: result);
       }
     } on ApiException catch (error) {
-      if (mounted) setState(() {
-        _outcomeUncertain = _registeredCheckout;
-        _error = _registeredCheckout
-            ? '${error.message} Check Orders before starting another purchase.'
-            : error.message;
-      });
+      if (mounted)
+        setState(() {
+          _outcomeUncertain = _registeredCheckout;
+          _error = _registeredCheckout
+              ? '${error.message} Check Orders before starting another purchase.'
+              : error.message;
+        });
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -237,35 +316,65 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _llamayaIdentityFields() {
-    Widget field(TextEditingController controller, String label, {int? maxLength, TextInputType? keyboard}) => Padding(
+    Widget field(
+      TextEditingController controller,
+      String label, {
+      int? maxLength,
+      TextInputType? keyboard,
+    }) => Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: TextFormField(controller: controller, enabled: !_submitting,
-        maxLength: maxLength, keyboardType: keyboard, autocorrect: false,
+      child: TextFormField(
+        controller: controller,
+        enabled: !_submitting,
+        maxLength: maxLength,
+        keyboardType: keyboard,
+        autocorrect: false,
         decoration: InputDecoration(labelText: label),
-        validator: (value) => (value ?? '').trim().isEmpty ? 'Required' : null),
-    );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 16),
-      const Text('Customer identity for activation'),
-      field(_identityName, 'Legal first name', maxLength: 100),
-      field(_identitySurname, 'Legal surname', maxLength: 100),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-        initialValue: _identityType,
-        decoration: const InputDecoration(labelText: 'Identification type'),
-        items: const [
-          DropdownMenuItem(value: 'passport', child: Text('Passport')),
-          DropdownMenuItem(value: 'nie', child: Text('NIE')),
-          DropdownMenuItem(value: 'personal-identity-code', child: Text('Personal identity code')),
-          DropdownMenuItem(value: 'business-identity-code', child: Text('Business identity code')),
-        ],
-        onChanged: _submitting ? null : (value) => setState(() => _identityType = value ?? 'passport'),
+        validator: (value) => (value ?? '').trim().isEmpty ? 'Required' : null,
       ),
-      field(_identityDocument, 'Document number', maxLength: 64),
-      field(_identityBirth, 'Date of birth (YYYY-MM-DD)', maxLength: 10, keyboard: TextInputType.datetime),
-      field(_identityNationality, 'Nationality (ISO 2 letters)', maxLength: 2),
-      field(_identityEmail, 'Email', keyboard: TextInputType.emailAddress),
-    ]);
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        const Text('Customer identity for activation'),
+        field(_identityName, 'Legal first name', maxLength: 100),
+        field(_identitySurname, 'Legal surname', maxLength: 100),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _identityType,
+          decoration: const InputDecoration(labelText: 'Identification type'),
+          items: const [
+            DropdownMenuItem(value: 'passport', child: Text('Passport')),
+            DropdownMenuItem(value: 'nie', child: Text('NIE')),
+            DropdownMenuItem(
+              value: 'personal-identity-code',
+              child: Text('Personal identity code'),
+            ),
+            DropdownMenuItem(
+              value: 'business-identity-code',
+              child: Text('Business identity code'),
+            ),
+          ],
+          onChanged: _submitting
+              ? null
+              : (value) => setState(() => _identityType = value ?? 'passport'),
+        ),
+        field(_identityDocument, 'Document number', maxLength: 64),
+        field(
+          _identityBirth,
+          'Date of birth (YYYY-MM-DD)',
+          maxLength: 10,
+          keyboard: TextInputType.datetime,
+        ),
+        field(
+          _identityNationality,
+          'Nationality (ISO 2 letters)',
+          maxLength: 2,
+        ),
+        field(_identityEmail, 'Email', keyboard: TextInputType.emailAddress),
+      ],
+    );
   }
 
   Widget _registeredCustomerFields() {
@@ -279,51 +388,78 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               return const LinearProgressIndicator();
             }
             if (snapshot.hasError) {
-              return TextButton(onPressed: () => setState(() {
-                _customersFuture = CustomersRepository().fetchCustomers();
-              }), child: const Text('Could not load customers. Retry'));
+              return TextButton(
+                onPressed: () => setState(() {
+                  _customersFuture = CustomersRepository().fetchCustomers();
+                }),
+                child: const Text('Could not load customers. Retry'),
+              );
             }
             final customers = {
-              for (final item in snapshot.data?.customers ?? <CustomerDirectoryItem>[])
-                if (item.id != null && item.id! > 0 && item.isActive != false) item.id!: item,
+              for (final item
+                  in snapshot.data?.customers ?? <CustomerDirectoryItem>[])
+                if (item.id != null && item.id! > 0 && item.isActive != false)
+                  item.id!: item,
             }.values.toList();
             return DropdownButtonFormField<int>(
               initialValue: _customer?.id,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Registered customer'),
+              decoration: const InputDecoration(
+                labelText: 'Registered customer',
+              ),
               items: [
                 for (final item in customers)
-                  DropdownMenuItem(value: item.id, child: Text(item.name,
-                    overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(
+                    value: item.id,
+                    child: Text(item.name, overflow: TextOverflow.ellipsis),
+                  ),
               ],
-              onChanged: _submitting ? null : (id) => setState(() {
-                _customer = customers.firstWhere((item) => item.id == id);
-                _firstNameController.text = _customer!.name;
-                _lastNameController.clear();
-                _phoneController.text = _customer!.phoneNumber;
-                if (_llamaya) {
-                  _identityName.clear(); _identitySurname.clear(); _identityDocument.clear();
-                  _identityBirth.clear(); _identityNationality.clear();
-                  _identityEmail.text = _customer!.email;
-                  _simNumberController.clear();
-                }
-              }),
-              validator: (value) => value == null ? 'Select a registered customer' : null,
+              onChanged: _submitting
+                  ? null
+                  : (id) => setState(() {
+                      _customer = customers.firstWhere((item) => item.id == id);
+                      _firstNameController.text = _customer!.name;
+                      _lastNameController.clear();
+                      _phoneController.text = _customer!.phoneNumber;
+                      if (_llamaya) {
+                        _identityName.clear();
+                        _identitySurname.clear();
+                        _identityDocument.clear();
+                        _identityBirth.clear();
+                        _identityNationality.clear();
+                        _identityEmail.text = _customer!.email;
+                        _simNumberController.clear();
+                      }
+                    }),
+              validator: (value) =>
+                  value == null ? 'Select a registered customer' : null,
             );
           },
         ),
         const SizedBox(height: 12),
-        if (!_masorange && !_cxphysical) DropdownButtonFormField<String>(
-          initialValue: _paymentMethod,
-          decoration: const InputDecoration(labelText: 'Customer payment method'),
-          items: const [
-            DropdownMenuItem(value: 'cash', child: Text('Cash')),
-            DropdownMenuItem(value: 'bank_transfer', child: Text('Bank transfer')),
-            DropdownMenuItem(value: 'credit_card', child: Text('Credit card')),
-          ],
-          onChanged: _submitting ? null : (value) => setState(() => _paymentMethod = value),
-          validator: (value) => value == null ? 'Select payment method' : null,
-        ),
+        if (!_masorange && !_cxphysical)
+          DropdownButtonFormField<String>(
+            initialValue: _paymentMethod,
+            decoration: const InputDecoration(
+              labelText: 'Customer payment method',
+            ),
+            items: const [
+              DropdownMenuItem(value: 'cash', child: Text('Cash')),
+              DropdownMenuItem(
+                value: 'bank_transfer',
+                child: Text('Bank transfer'),
+              ),
+              DropdownMenuItem(
+                value: 'credit_card',
+                child: Text('Credit card'),
+              ),
+            ],
+            onChanged: _submitting
+                ? null
+                : (value) => setState(() => _paymentMethod = value),
+            validator: (value) =>
+                value == null ? 'Select payment method' : null,
+          ),
       ],
     );
   }
@@ -335,7 +471,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final isPhysicalSim = package.packageType.toLowerCase() == 'simcard';
     final requiresTgtIccid = provider == 'tgt' && isPhysicalSim;
     final requiresWorldmoveSim = provider == 'worldmove' && isPhysicalSim;
-    final requiresSimIdentifier = requiresTgtIccid || requiresWorldmoveSim || _tsimPhysical || _llamayaPhysical;
+    final requiresSimIdentifier =
+        requiresTgtIccid ||
+        requiresWorldmoveSim ||
+        _tsimPhysical ||
+        _llamayaPhysical;
 
     final media = MediaQuery.of(context);
     final keyboardInset = media.viewInsets.bottom;
@@ -403,80 +543,82 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             _registeredCustomerFields(),
                             if (_llamaya) _llamayaIdentityFields(),
                           ] else ...[
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _firstNameController,
-                                  enabled: !_submitting,
-                                  textInputAction: TextInputAction.next,
-                                  textCapitalization: TextCapitalization.words,
-                                  autofillHints: const [
-                                    AutofillHints.givenName,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    labelText: 'First name',
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _firstNameController,
+                                    enabled: !_submitting,
+                                    textInputAction: TextInputAction.next,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    autofillHints: const [
+                                      AutofillHints.givenName,
+                                    ],
+                                    decoration: const InputDecoration(
+                                      labelText: 'First name',
+                                    ),
+                                    validator: _required,
                                   ),
-                                  validator: _required,
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _lastNameController,
-                                  enabled: !_submitting,
-                                  textInputAction: TextInputAction.next,
-                                  textCapitalization: TextCapitalization.words,
-                                  autofillHints: const [
-                                    AutofillHints.familyName,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Last name',
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _lastNameController,
+                                    enabled: !_submitting,
+                                    textInputAction: TextInputAction.next,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    autofillHints: const [
+                                      AutofillHints.familyName,
+                                    ],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Last name',
+                                    ),
+                                    validator: _required,
                                   ),
-                                  validator: _required,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _phoneController,
-                            enabled: !_submitting,
-                            keyboardType: TextInputType.phone,
-                            textInputAction: requiresSimIdentifier
-                                ? TextInputAction.next
-                                : TextInputAction.done,
-                            autofillHints: const [
-                              AutofillHints.telephoneNumber,
-                            ],
-                            onFieldSubmitted: (_) {
-                              if (!requiresSimIdentifier) {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                              }
-                            },
-                            decoration: const InputDecoration(
-                              labelText: 'Customer phone',
-                              hintText: '+90 5xx xxx xx xx',
-                              prefixIcon: Icon(Icons.phone_outlined),
+                              ],
                             ),
-                            validator: (value) {
-                              final normalized = (value ?? '').replaceAll(
-                                RegExp(r'[^0-9+]'),
-                                '',
-                              );
-                              final digits = normalized.replaceAll(
-                                RegExp(r'\D'),
-                                '',
-                              );
-                              if (digits.isEmpty) {
-                                return 'Enter the customer phone number';
-                              }
-                              if (digits.length < 7) {
-                                return 'Enter a valid phone number';
-                              }
-                              return null;
-                            },
-                          ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _phoneController,
+                              enabled: !_submitting,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: requiresSimIdentifier
+                                  ? TextInputAction.next
+                                  : TextInputAction.done,
+                              autofillHints: const [
+                                AutofillHints.telephoneNumber,
+                              ],
+                              onFieldSubmitted: (_) {
+                                if (!requiresSimIdentifier) {
+                                  FocusManager.instance.primaryFocus?.unfocus();
+                                }
+                              },
+                              decoration: const InputDecoration(
+                                labelText: 'Customer phone',
+                                hintText: '+90 5xx xxx xx xx',
+                                prefixIcon: Icon(Icons.phone_outlined),
+                              ),
+                              validator: (value) {
+                                final normalized = (value ?? '').replaceAll(
+                                  RegExp(r'[^0-9+]'),
+                                  '',
+                                );
+                                final digits = normalized.replaceAll(
+                                  RegExp(r'\D'),
+                                  '',
+                                );
+                                if (digits.isEmpty) {
+                                  return 'Enter the customer phone number';
+                                }
+                                if (digits.length < 7) {
+                                  return 'Enter a valid phone number';
+                                }
+                                return null;
+                              },
+                            ),
                           ],
                           if (requiresSimIdentifier) ...[
                             const SizedBox(height: 12),
@@ -495,7 +637,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 FocusManager.instance.primaryFocus?.unfocus();
                               },
                               decoration: InputDecoration(
-                                labelText: _llamayaPhysical ? 'SIM ICCID (19–20 digits)' : _tsimPhysical ? 'Registered SIM ICCID' : requiresTgtIccid
+                                labelText: _llamayaPhysical
+                                    ? 'SIM ICCID (19–20 digits)'
+                                    : _tsimPhysical
+                                    ? 'Registered SIM ICCID'
+                                    : requiresTgtIccid
                                     ? 'SIM ICCID / barcode'
                                     : '20-digit SIM number',
                                 helperText: requiresTgtIccid
@@ -505,7 +651,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               ),
                               validator: (value) {
                                 if (_tsimPhysical || _llamayaPhysical) {
-                                  return RegExp(r'^[0-9]{19,20}$').hasMatch((value ?? '').trim()) ? null : 'Enter a registered 19–20 digit ICCID';
+                                  return RegExp(
+                                        r'^[0-9]{19,20}$',
+                                      ).hasMatch((value ?? '').trim())
+                                      ? null
+                                      : 'Enter a registered 19–20 digit ICCID';
                                 }
                                 if (requiresTgtIccid) {
                                   final normalized = _normalizeTgtIccid(
@@ -533,12 +683,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ),
                   ],
-                  if (_currentStep == 1 && _error != null) _CheckoutError(message: _error!),
+                  if (_currentStep == 1 && _error != null)
+                    _CheckoutError(message: _error!),
                   if (_currentStep == 2) ...[
                     if (_tsimPhysical && _otaQuote != null) ...[
                       const SizedBox(height: 12),
-                      Text('Verified server quote: USD ${_otaQuote!.amount.toStringAsFixed(2)}'),
-                      const Text('SIM inventory, wallet and provider allocation verified.'),
+                      Text(
+                        'Verified server quote: USD ${_otaQuote!.amount.toStringAsFixed(2)}',
+                      ),
+                      const Text(
+                        'SIM inventory, wallet and provider allocation verified.',
+                      ),
                     ],
                     const SizedBox(height: 14),
                     FutureBuilder<WalletData>(

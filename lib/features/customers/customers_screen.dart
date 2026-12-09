@@ -306,11 +306,17 @@ class _KpiGrid extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 14),
     child: Row(
       children: [
-        Expanded(child: _KpiValue(label: 'Toplam', value: '$totalClients')),
+        Expanded(
+          child: _KpiValue(label: 'Toplam', value: '$totalClients'),
+        ),
         const SizedBox(height: 50, child: VerticalDivider(width: 1)),
-        Expanded(child: _KpiValue(label: 'Aktif', value: '$activeClients')),
+        Expanded(
+          child: _KpiValue(label: 'Aktif', value: '$activeClients'),
+        ),
         const SizedBox(height: 50, child: VerticalDivider(width: 1)),
-        Expanded(child: _KpiValue(label: 'Aktif eSIM', value: '$activeEsims')),
+        Expanded(
+          child: _KpiValue(label: 'Aktif eSIM', value: '$activeEsims'),
+        ),
       ],
     ),
   );

@@ -5,18 +5,14 @@ void main() {
   group('release API environment', () {
     test('accepts a public HTTPS endpoint', () {
       expect(
-        AppEnvironment.isSafeReleaseApiUrl(
-          'https://api.roam2world.com',
-        ),
+        AppEnvironment.isSafeReleaseApiUrl('https://api.roam2world.com'),
         isTrue,
       );
     });
 
     test('rejects HTTP and local endpoints', () {
       expect(
-        AppEnvironment.isSafeReleaseApiUrl(
-          'http://api.roam2world.com',
-        ),
+        AppEnvironment.isSafeReleaseApiUrl('http://api.roam2world.com'),
         isFalse,
       );
       expect(

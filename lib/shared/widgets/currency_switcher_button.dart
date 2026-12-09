@@ -62,7 +62,11 @@ class _CurrencySwitcherButtonState extends State<CurrencySwitcherButton> {
                     const SizedBox(width: 10),
                     Expanded(child: Text('$currency · ${_name(currency)}')),
                     if (currency == current)
-                      Icon(Icons.check_rounded, color: scheme.primary, size: 18),
+                      Icon(
+                        Icons.check_rounded,
+                        color: scheme.primary,
+                        size: 18,
+                      ),
                   ],
                 ),
               ),
@@ -73,9 +77,7 @@ class _CurrencySwitcherButtonState extends State<CurrencySwitcherButton> {
             alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                _flag(current, widget.compact ? 28 : 30),
-              ],
+              children: [_flag(current, widget.compact ? 28 : 30)],
             ),
           ),
         );

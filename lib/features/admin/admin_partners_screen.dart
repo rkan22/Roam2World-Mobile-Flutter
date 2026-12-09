@@ -12,7 +12,8 @@ enum AdminPartnerType { resellers, dealers }
 class AdminPartnersScreen extends StatefulWidget {
   const AdminPartnersScreen({super.key, required this.type});
   final AdminPartnerType type;
-  @override State<AdminPartnersScreen> createState() => _AdminPartnersScreenState();
+  @override
+  State<AdminPartnersScreen> createState() => _AdminPartnersScreenState();
 }
 
 class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
@@ -23,46 +24,94 @@ class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
   bool get _isReseller => widget.type == AdminPartnerType.resellers;
   String get _title => _isReseller ? 'Resellers' : 'Dealers';
 
-  @override void initState() { super.initState(); _load(); }
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
     if (!mounted) return;
-    setState(() { _loading = _data == null; _error = null; });
+    setState(() {
+      _loading = _data == null;
+      _error = null;
+    });
     try {
-      final data = _isReseller ? await _repository.fetchResellers() : await _repository.fetchDealers();
+      final data = _isReseller
+          ? await _repository.fetchResellers()
+          : await _repository.fetchDealers();
       if (mounted) setState(() => _data = data);
-    } catch (error) { if (mounted) setState(() => _error = '$_title could not be loaded: $error'); }
-    finally { if (mounted) setState(() => _loading = false); }
+    } catch (error) {
+      if (mounted)
+        setState(() => _error = '$_title could not be loaded: $error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
-  @override Widget build(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final data = _data;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/operations'), icon: const Icon(Icons.arrow_back_rounded)),
+        leading: IconButton(
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/operations'),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
         title: Text('Admin $_title'),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(B2BSpacing.lg, B2BSpacing.sm, B2BSpacing.lg, B2BSpacing.xxl),
+          padding: const EdgeInsets.fromLTRB(
+            B2BSpacing.lg,
+            B2BSpacing.sm,
+            B2BSpacing.lg,
+            B2BSpacing.xxl,
+          ),
           children: [
-            Text('$_title workspace', style: Theme.of(context).textTheme.headlineMedium),
+            Text(
+              '$_title workspace',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
             const SizedBox(height: B2BSpacing.xs),
             const Text('Live account directory from the backend.'),
             const SizedBox(height: B2BSpacing.lg),
-            if (_loading && data == null) ContentLoadingState(label: 'Loading $_title...')
-            else if (_error != null && data == null) ContentErrorState(message: _error!, onRetry: _load)
+            if (_loading && data == null)
+              ContentLoadingState(label: 'Loading $_title...')
+            else if (_error != null && data == null)
+              ContentErrorState(message: _error!, onRetry: _load)
             else if (data != null) ...[
-              Row(children: [
-                Expanded(child: B2BMetricCard(label: 'Total', value: '${data.total}', icon: Icons.groups_2_outlined)),
-                const SizedBox(width: B2BSpacing.sm),
-                Expanded(child: B2BMetricCard(label: 'Active', value: '${data.active}', icon: Icons.verified_user_outlined)),
-              ]),
+              Row(
+                children: [
+                  Expanded(
+                    child: B2BMetricCard(
+                      label: 'Total',
+                      value: '${data.total}',
+                      icon: Icons.groups_2_outlined,
+                    ),
+                  ),
+                  const SizedBox(width: B2BSpacing.sm),
+                  Expanded(
+                    child: B2BMetricCard(
+                      label: 'Active',
+                      value: '${data.active}',
+                      icon: Icons.verified_user_outlined,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: B2BSpacing.lg),
-              _PartnerSearchField(title: _title, items: data.items, onDetail: _openDetail),
+              _PartnerSearchField(
+                title: _title,
+                items: data.items,
+                onDetail: _openDetail,
+              ),
             ],
           ],
         ),
@@ -72,39 +121,98 @@ class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
 
   Future<void> _openDetail(int id) async {
     if (_isReseller) {
-      await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _ResellerDetailSheet(repository: _repository, resellerId: id));
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) =>
+            _ResellerDetailSheet(repository: _repository, resellerId: id),
+      );
     } else {
-      await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _DealerDetailSheet(repository: _repository, dealerId: id));
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) =>
+            _DealerDetailSheet(repository: _repository, dealerId: id),
+      );
     }
     if (mounted) await _load();
   }
 }
 
 class _PartnerSearchField extends StatefulWidget {
-  const _PartnerSearchField({required this.title, required this.items, required this.onDetail});
+  const _PartnerSearchField({
+    required this.title,
+    required this.items,
+    required this.onDetail,
+  });
   final String title;
   final List<AdminPartnerItem> items;
   final Future<void> Function(int id) onDetail;
-  @override State<_PartnerSearchField> createState() => _PartnerSearchFieldState();
+  @override
+  State<_PartnerSearchField> createState() => _PartnerSearchFieldState();
 }
 
 class _PartnerSearchFieldState extends State<_PartnerSearchField> {
   late final TextEditingController _controller;
-  @override void initState() { super.initState(); _controller = TextEditingController(); }
-  @override void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
 
-  @override Widget build(BuildContext context) {
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final query = _controller.text.trim().toLowerCase();
-    final visible = widget.items.where((item) => query.isEmpty || item.companyName.toLowerCase().contains(query) || item.email.toLowerCase().contains(query) || item.resellerName.toLowerCase().contains(query)).toList(growable: false);
-    return Column(children: [
-      TextField(controller: _controller, onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: 'Search ${widget.title.toLowerCase()} by name, email or reseller', prefixIcon: const Icon(Icons.search_rounded), suffixIcon: _controller.text.isEmpty ? null : IconButton(onPressed: _controller.clear, icon: const Icon(Icons.close_rounded)))),
-      const SizedBox(height: B2BSpacing.md),
-      if (visible.isEmpty) ContentEmptyState(icon: Icons.people_outline_rounded, title: 'No ${widget.title.toLowerCase()} found', message: query.isEmpty ? 'The backend returned no rows.' : 'No partner matches your search.')
-      else for (final item in visible) ...[
-        _PartnerTile(item: item, onDetail: () => widget.onDetail(item.id)),
-        const SizedBox(height: B2BSpacing.sm),
+    final visible = widget.items
+        .where(
+          (item) =>
+              query.isEmpty ||
+              item.companyName.toLowerCase().contains(query) ||
+              item.email.toLowerCase().contains(query) ||
+              item.resellerName.toLowerCase().contains(query),
+        )
+        .toList(growable: false);
+    return Column(
+      children: [
+        TextField(
+          controller: _controller,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText:
+                'Search ${widget.title.toLowerCase()} by name, email or reseller',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _controller.text.isEmpty
+                ? null
+                : IconButton(
+                    onPressed: _controller.clear,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+        const SizedBox(height: B2BSpacing.md),
+        if (visible.isEmpty)
+          ContentEmptyState(
+            icon: Icons.people_outline_rounded,
+            title: 'No ${widget.title.toLowerCase()} found',
+            message: query.isEmpty
+                ? 'The backend returned no rows.'
+                : 'No partner matches your search.',
+          )
+        else
+          for (final item in visible) ...[
+            _PartnerTile(item: item, onDetail: () => widget.onDetail(item.id)),
+            const SizedBox(height: B2BSpacing.sm),
+          ],
       ],
-    ]);
+    );
   }
 }
 
@@ -112,27 +220,55 @@ class _PartnerTile extends StatelessWidget {
   const _PartnerTile({required this.item, required this.onDetail});
   final AdminPartnerItem item;
   final VoidCallback onDetail;
-  @override Widget build(BuildContext context) {
-    final status = item.isSuspended ? 'Suspended' : (item.isActive ? 'Active' : 'Inactive');
-    final last = item.lastActivity?.toLocal().toIso8601String().replaceFirst('T', ' ').split('.').first ?? 'No activity recorded';
-    return B2BSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(item.companyName, style: Theme.of(context).textTheme.titleLarge),
-      Text(item.email),
-      Text('Reseller: ${item.resellerName.isEmpty ? '—' : item.resellerName}'),
-      Text('Wallet: \$${item.walletBalance.toStringAsFixed(2)}'),
-      Text('Customers: ${item.customerCount} • Orders: ${item.orderCount}'),
-      Text('Status: $status • Last activity: $last'),
-      const SizedBox(height: B2BSpacing.sm),
-      Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: onDetail, icon: const Icon(Icons.open_in_new_rounded), label: const Text('Details'))),
-    ]));
+  @override
+  Widget build(BuildContext context) {
+    final status = item.isSuspended
+        ? 'Suspended'
+        : (item.isActive ? 'Active' : 'Inactive');
+    final last =
+        item.lastActivity
+            ?.toLocal()
+            .toIso8601String()
+            .replaceFirst('T', ' ')
+            .split('.')
+            .first ??
+        'No activity recorded';
+    return B2BSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.companyName, style: Theme.of(context).textTheme.titleLarge),
+          Text(item.email),
+          Text(
+            'Reseller: ${item.resellerName.isEmpty ? '—' : item.resellerName}',
+          ),
+          Text('Wallet: \$${item.walletBalance.toStringAsFixed(2)}'),
+          Text('Customers: ${item.customerCount} • Orders: ${item.orderCount}'),
+          Text('Status: $status • Last activity: $last'),
+          const SizedBox(height: B2BSpacing.sm),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: onDetail,
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Details'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
 class _ResellerDetailSheet extends StatefulWidget {
-  const _ResellerDetailSheet({required this.repository, required this.resellerId});
+  const _ResellerDetailSheet({
+    required this.repository,
+    required this.resellerId,
+  });
   final AdminPartnersRepository repository;
   final int resellerId;
-  @override State<_ResellerDetailSheet> createState() => _ResellerDetailSheetState();
+  @override
+  State<_ResellerDetailSheet> createState() => _ResellerDetailSheetState();
 }
 
 class _ResellerDetailSheetState extends State<_ResellerDetailSheet> {
@@ -147,7 +283,11 @@ class _ResellerDetailSheetState extends State<_ResellerDetailSheet> {
   late final TextEditingController _sims = TextEditingController();
   late final TextEditingController _credit = TextEditingController();
 
-  @override void initState() { super.initState(); _load(); }
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
     final d = await widget.repository.fetchResellerDetail(widget.resellerId);
@@ -185,7 +325,8 @@ class _ResellerDetailSheetState extends State<_ResellerDetailSheet> {
     }
   }
 
-  @override void dispose() {
+  @override
+  void dispose() {
     _first.dispose();
     _last.dispose();
     _email.dispose();
@@ -245,7 +386,8 @@ class _DealerDetailSheet extends StatefulWidget {
   const _DealerDetailSheet({required this.repository, required this.dealerId});
   final AdminPartnersRepository repository;
   final int dealerId;
-  @override State<_DealerDetailSheet> createState() => _DealerDetailSheetState();
+  @override
+  State<_DealerDetailSheet> createState() => _DealerDetailSheetState();
 }
 
 class _DealerDetailSheetState extends State<_DealerDetailSheet> {
@@ -260,7 +402,11 @@ class _DealerDetailSheetState extends State<_DealerDetailSheet> {
   late final TextEditingController _sims = TextEditingController();
   late final TextEditingController _credit = TextEditingController();
 
-  @override void initState() { super.initState(); _load(); }
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
     final d = await widget.repository.fetchDealerDetail(widget.dealerId);
@@ -295,7 +441,8 @@ class _DealerDetailSheetState extends State<_DealerDetailSheet> {
     }
   }
 
-  @override void dispose() {
+  @override
+  void dispose() {
     _first.dispose();
     _last.dispose();
     _email.dispose();
@@ -323,9 +470,7 @@ class _DealerDetailSheetState extends State<_DealerDetailSheet> {
                   ),
             if (_detail != null) ...[
               Text(
-                'Status: ${_detail!.isSuspended
-                    ? 'Suspended'
-                    : (_detail!.isActive ? 'Active' : 'Inactive')}',
+                'Status: ${_detail!.isSuspended ? 'Suspended' : (_detail!.isActive ? 'Active' : 'Inactive')}',
               ),
               Text('Wallet: \$${_detail!.currentBalance.toStringAsFixed(2)}'),
               const SizedBox(height: 16),
@@ -352,12 +497,15 @@ class _DealerDetailSheetState extends State<_DealerDetailSheet> {
   }
 }
 
-Widget _field(String label, TextEditingController controller, {TextInputType? keyboard}) =>
-    Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboard,
-        decoration: InputDecoration(labelText: label),
-      ),
-    );
+Widget _field(
+  String label,
+  TextEditingController controller, {
+  TextInputType? keyboard,
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 10),
+  child: TextField(
+    controller: controller,
+    keyboardType: keyboard,
+    decoration: InputDecoration(labelText: label),
+  ),
+);

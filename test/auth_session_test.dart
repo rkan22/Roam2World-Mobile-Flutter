@@ -13,14 +13,8 @@ void main() {
           'last_name': 'Lovelace',
           'role': 'dealer',
         },
-        'tokens': {
-          'access': 'access-token',
-          'refresh': 'refresh-token',
-        },
-        'account': {
-          'currency': 'USD',
-          'current_balance': '125.00',
-        },
+        'tokens': {'access': 'access-token', 'refresh': 'refresh-token'},
+        'account': {'currency': 'USD', 'current_balance': '125.00'},
       },
     });
 

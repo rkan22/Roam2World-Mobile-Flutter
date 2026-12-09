@@ -35,10 +35,7 @@ class CcidInstallUpdate {
 }
 
 class CcidReaderConnection {
-  const CcidReaderConnection({
-    required this.reader,
-    required this.atr,
-  });
+  const CcidReaderConnection({required this.reader, required this.atr});
 
   final String reader;
   final String atr;
@@ -155,11 +152,13 @@ class CcidProfileInstaller {
 
     Channel? channel;
     try {
-      onUpdate(const CcidInstallUpdate(
-        stage: CcidInstallStage.authenticating,
-        progress: .08,
-        message: 'eUICC doğrulanıyor…',
-      ));
+      onUpdate(
+        const CcidInstallUpdate(
+          stage: CcidInstallStage.authenticating,
+          progress: .08,
+          message: 'eUICC doğrulanıyor…',
+        ),
+      );
 
       channel = await _manager.openSession();
 
@@ -174,13 +173,14 @@ class CcidProfileInstaller {
       final challenge = await _manager.getEuiccChallenge(useChannel: channel);
       final info1 = await _manager.getEuiccInfo1(useChannel: channel);
 
-      final session = ProfileDownloadSession(
-        smdpAddress: activation.smdpAddress,
-        matchingId: activation.matchingId,
-        confirmationCode: activation.confirmationCode,
-      )
-        ..processEuiccInfo1(info1)
-        ..processEuiccChallenge(challenge);
+      final session =
+          ProfileDownloadSession(
+              smdpAddress: activation.smdpAddress,
+              matchingId: activation.matchingId,
+              confirmationCode: activation.confirmationCode,
+            )
+            ..processEuiccInfo1(info1)
+            ..processEuiccChallenge(challenge);
 
       final initiateRequest = session.getInitiateAuthenticationRequest();
       final initiate = await es9.initiateAuthentication(
@@ -212,8 +212,7 @@ class CcidProfileInstaller {
       );
       session.processAuthenticateServerResponse(authenticateServer);
 
-      final authenticateClientRequest =
-          session.getAuthenticateClientRequest();
+      final authenticateClientRequest = session.getAuthenticateClientRequest();
       final authenticateClient = await es9.authenticateClient(
         smdpAddress: activation.smdpAddress,
         transactionId: transactionText,
@@ -225,10 +224,7 @@ class CcidProfileInstaller {
       final signed2 = SmdpSigned2.decode(
         _decodeBase64(authenticateClient, 'smdpSigned2'),
       );
-      final signature2 = _decodeBase64(
-        authenticateClient,
-        'smdpSignature2',
-      );
+      final signature2 = _decodeBase64(authenticateClient, 'smdpSignature2');
       final certificate2 = Certificate.decode(
         _decodeBase64(authenticateClient, 'smdpCertificate'),
       );
@@ -252,11 +248,13 @@ class CcidProfileInstaller {
         ),
       );
 
-      onUpdate(const CcidInstallUpdate(
-        stage: CcidInstallStage.downloading,
-        progress: .36,
-        message: 'Profil paketi hazırlanıyor…',
-      ));
+      onUpdate(
+        const CcidInstallUpdate(
+          stage: CcidInstallStage.downloading,
+          progress: .36,
+          message: 'Profil paketi hazırlanıyor…',
+        ),
+      );
 
       Uint8List? hashCc;
       final confirmationCode = activation.confirmationCode;
@@ -272,57 +270,61 @@ class CcidProfileInstaller {
         useChannel: channel,
       );
 
-      final packageResponse =
-          await es9.getBoundProfilePackage(
+      final packageResponse = await es9.getBoundProfilePackage(
         smdpAddress: activation.smdpAddress,
         transactionId: transactionText,
         prepareDownloadResponse: base64Encode(prepare.encode()),
       );
-      final package = _decodeBase64(
-        packageResponse,
-        'boundProfilePackage',
-      );
+      final package = _decodeBase64(packageResponse, 'boundProfilePackage');
 
-      onUpdate(const CcidInstallUpdate(
-        stage: CcidInstallStage.installing,
-        progress: .55,
-        message: 'eSIM profili karta yazılıyor…',
-      ));
+      onUpdate(
+        const CcidInstallUpdate(
+          stage: CcidInstallStage.installing,
+          progress: .55,
+          message: 'eSIM profili karta yazılıyor…',
+        ),
+      );
 
       await _manager.loadBoundProfilePackage(
         package,
         useChannel: channel,
         onProgress: (sent, total) {
           final ratio = total == 0 ? 0.0 : sent / total;
-          onUpdate(CcidInstallUpdate(
-            stage: CcidInstallStage.installing,
-            progress: .55 + (ratio * .44),
-            message: 'Karta yükleniyor: $sent / $total byte',
-          ));
+          onUpdate(
+            CcidInstallUpdate(
+              stage: CcidInstallStage.installing,
+              progress: .55 + (ratio * .44),
+              message: 'Karta yükleniyor: $sent / $total byte',
+            ),
+          );
         },
       );
 
-      onUpdate(const CcidInstallUpdate(
-        stage: CcidInstallStage.installing,
-        progress: .99,
-        message: 'Yeni eSIM profili etkinleştiriliyor…',
-      ));
+      onUpdate(
+        const CcidInstallUpdate(
+          stage: CcidInstallStage.installing,
+          progress: .99,
+          message: 'Yeni eSIM profili etkinleştiriliyor…',
+        ),
+      );
 
       final profilesAfter = await _manager.listProfiles(useChannel: channel);
       final installedProfiles = profilesAfter
-          .where((profile) =>
-              profile.iccid.isNotEmpty &&
-              profile.iccid != 'Unknown' &&
-              !existingIccids.contains(profile.iccid))
+          .where(
+            (profile) =>
+                profile.iccid.isNotEmpty &&
+                profile.iccid != 'Unknown' &&
+                !existingIccids.contains(profile.iccid),
+          )
           .toList(growable: false);
 
       if (installedProfiles.length != 1) {
         throw StateError(
           installedProfiles.isEmpty
               ? 'Profil karta yazıldı ancak yeni ICCID doğrulanamadı. '
-                  'Güvenlik için otomatik aktivasyon yapılmadı.'
+                    'Güvenlik için otomatik aktivasyon yapılmadı.'
               : 'Birden fazla yeni profil bulundu. '
-                  'Güvenlik için otomatik aktivasyon yapılmadı.',
+                    'Güvenlik için otomatik aktivasyon yapılmadı.',
         );
       }
 
@@ -334,11 +336,13 @@ class CcidProfileInstaller {
         );
       }
 
-      onUpdate(const CcidInstallUpdate(
-        stage: CcidInstallStage.completed,
-        progress: 1,
-        message: 'eSIM profili yüklendi ve etkinleştirildi.',
-      ));
+      onUpdate(
+        const CcidInstallUpdate(
+          stage: CcidInstallStage.completed,
+          progress: 1,
+          message: 'eSIM profili yüklendi ve etkinleştirildi.',
+        ),
+      );
     } finally {
       if (channel != null) await channel.close();
       httpClient.close(force: true);

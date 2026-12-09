@@ -19,8 +19,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: subject())));
 
     final summary = tester.getTopLeft(find.byKey(const ValueKey('summary')));
-    final transactions =
-        tester.getTopLeft(find.byKey(const ValueKey('transactions')));
+    final transactions = tester.getTopLeft(
+      find.byKey(const ValueKey('transactions')),
+    );
 
     expect(transactions.dy, greaterThan(summary.dy));
   });
@@ -34,8 +35,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: subject())));
 
     final summary = tester.getTopLeft(find.byKey(const ValueKey('summary')));
-    final transactions =
-        tester.getTopLeft(find.byKey(const ValueKey('transactions')));
+    final transactions = tester.getTopLeft(
+      find.byKey(const ValueKey('transactions')),
+    );
 
     expect(transactions.dx, greaterThan(summary.dx));
     expect(transactions.dy, summary.dy);

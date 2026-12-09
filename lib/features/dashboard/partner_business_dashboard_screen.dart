@@ -165,32 +165,35 @@ class _PartnerBusinessDashboardScreenState
     return ListenableBuilder(
       listenable: CurrencyController.instance,
       builder: (context, _) => SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
-        onRefresh: _refreshDashboard,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-          children: [
-            _header(),
-            const SizedBox(height: 12),
-            _welcome(),
-            if (_error != null) ...[const SizedBox(height: 12), _inlineError()],
-            if (_isLowBalance(data)) ...[
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refreshDashboard,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+            children: [
+              _header(),
               const SizedBox(height: 12),
-              _lowBalanceBanner(data),
+              _welcome(),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                _inlineError(),
+              ],
+              if (_isLowBalance(data)) ...[
+                const SizedBox(height: 12),
+                _lowBalanceBanner(data),
+              ],
+              const SizedBox(height: 9),
+              _operationsCard(data),
+              const SizedBox(height: 9),
+              _quickActions(),
+              const SizedBox(height: 9),
+              _kpiGrid(data),
+              const SizedBox(height: 9),
+              _recentOrders(data),
             ],
-            const SizedBox(height: 9),
-            _operationsCard(data),
-            const SizedBox(height: 9),
-            _quickActions(),
-            const SizedBox(height: 9),
-            _kpiGrid(data),
-            const SizedBox(height: 9),
-            _recentOrders(data),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1009,7 +1012,10 @@ class _PartnerBusinessDashboardScreenState
   String _money(double value, String currency) {
     final normalized = currency.trim().toUpperCase();
     if (CurrencyController.supportedCurrencies.contains(normalized)) {
-      return CurrencyController.instance.format(value, fromCurrency: normalized);
+      return CurrencyController.instance.format(
+        value,
+        fromCurrency: normalized,
+      );
     }
     final symbol = switch (normalized) {
       'USD' => r'$',

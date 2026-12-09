@@ -89,7 +89,10 @@ class CatalogFilterToolbar extends StatelessWidget {
                   hintText: 'Search plans',
                   prefixIcon: Icon(Icons.search_rounded, size: 19),
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 10,
+                  ),
                 ),
               ),
             ),

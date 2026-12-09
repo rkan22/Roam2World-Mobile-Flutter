@@ -1,13 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 
 class _SimCardPackage {
-  const _SimCardPackage({required this.id, required this.name, required this.price, required this.currency});
+  const _SimCardPackage({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.currency,
+  });
   final String id;
   final String name;
   final double price;
   final String currency;
 
-  factory _SimCardPackage.fromJson(Map<String, dynamic> json) => _SimCardPackage(
+  factory _SimCardPackage.fromJson(Map<String, dynamic> json) =>
+      _SimCardPackage(
         id: json['productId']?.toString() ?? json['id']?.toString() ?? '',
         name: json['name']?.toString() ?? json['packageName']?.toString() ?? '',
         price: (json['price'] as num?)?.toDouble() ?? 0,

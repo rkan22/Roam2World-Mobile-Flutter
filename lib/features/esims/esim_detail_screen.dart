@@ -150,22 +150,33 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(live ? 'Verified provider usage' : 'Stored usage',
-                    style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  live ? 'Verified provider usage' : 'Stored usage',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 if (data['usage_stale'] == true)
                   const Text('This reading may be out of date.'),
                 if (data['has_usage_snapshot'] == false)
                   const Text('No usage snapshot available.')
                 else ...[
-                  for (final field in const [('Total', 'total_gb'), ('Used', 'used_gb'), ('Remaining', 'remaining_gb'), ('High-speed remaining', 'high_speed_remaining_gb')])
+                  for (final field in const [
+                    ('Total', 'total_gb'),
+                    ('Used', 'used_gb'),
+                    ('Remaining', 'remaining_gb'),
+                    ('High-speed remaining', 'high_speed_remaining_gb'),
+                  ])
                     ListTile(
                       title: Text(field.$1),
                       trailing: Text(_usageValue(data[field.$2])),
                     ),
                 ],
-                if ((data['checked_at'] ?? data['provider_usage_checked_at']) != null)
-                  Text('Checked: ${data['checked_at'] ?? data['provider_usage_checked_at']}'),
-                if (!live) const Text('Stored information, not a live reading.'),
+                if ((data['checked_at'] ?? data['provider_usage_checked_at']) !=
+                    null)
+                  Text(
+                    'Checked: ${data['checked_at'] ?? data['provider_usage_checked_at']}',
+                  ),
+                if (!live)
+                  const Text('Stored information, not a live reading.'),
               ],
             ),
           ),
@@ -190,7 +201,8 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       if (!mounted) return;
       final scope = 'worldmove_daily_${line.id}';
       final storage = TokenStorage();
-      final canCheckout = line.isPhysical && line.providerKey.toLowerCase() == 'worldmove';
+      final canCheckout =
+          line.isPhysical && line.providerKey.toLowerCase() == 'worldmove';
       if (canCheckout) {
         final pending = await storage.readPendingActivation(scope);
         if (!mounted) return;
@@ -209,24 +221,36 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               children: [
-                Text(line.isPhysical ? 'Top-up packages' : 'Renewal packages',
-                    style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  line.isPhysical ? 'Top-up packages' : 'Renewal packages',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
                 Text('ICCID: ${line.iccid}'),
-                Text(canCheckout ? 'Select a server-approved package.' : 'Server quoted prices. Paid renewal is not enabled in this app.'),
+                Text(
+                  canCheckout
+                      ? 'Select a server-approved package.'
+                      : 'Server quoted prices. Paid renewal is not enabled in this app.',
+                ),
                 if (options.isEmpty)
                   const ListTile(title: Text('No verified price available.')),
                 for (final quote in options)
                   ListTile(
                     enabled: canCheckout && quote.released,
-                    onTap: canCheckout && quote.released ? () => Navigator.pop(context, quote) : null,
+                    onTap: canCheckout && quote.released
+                        ? () => Navigator.pop(context, quote)
+                        : null,
                     title: Text(esimDisplayPackageName(quote.name)),
-                    subtitle: Text([
-                      if (quote.days != null) '${quote.days} days',
-                      quote.released ? 'Server approved' : 'Not released',
-                    ].join(' · ')),
-                    trailing: Text('USD ${quote.usdPrice!.toStringAsFixed(2)}',
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(
+                      [
+                        if (quote.days != null) '${quote.days} days',
+                        quote.released ? 'Server approved' : 'Not released',
+                      ].join(' · '),
+                    ),
+                    trailing: Text(
+                      'USD ${quote.usdPrice!.toStringAsFixed(2)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
               ],
             ),
@@ -236,14 +260,20 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       if (selected == null || !mounted) return;
       final payment = await _confirmTopup(line, selected);
       if (payment == null || !mounted) return;
-      final reference = 'wm_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 30)}';
+      final reference =
+          'wm_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 30)}';
       if (await storage.readPendingActivation(scope) != null) {
         throw StateError('A prior top-up is pending.');
       }
       await storage.savePendingActivation(scope, reference);
       if (!mounted) return;
       try {
-        await _repository.submitOwnedWorldmoveTopup(line, selected, reference: reference, payment: payment);
+        await _repository.submitOwnedWorldmoveTopup(
+          line,
+          selected,
+          reference: reference,
+          payment: payment,
+        );
       } catch (_) {
         // A transport or supplier error does not prove the order was unsent.
         // Keep the reference and check only the authoritative status endpoint.
@@ -280,27 +310,45 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   isExpanded: true,
                   items: const [
                     DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                    DropdownMenuItem(value: 'bank_transfer', child: Text('Bank transfer')),
-                    DropdownMenuItem(value: 'credit_card', child: Text('Credit card')),
+                    DropdownMenuItem(
+                      value: 'bank_transfer',
+                      child: Text('Bank transfer'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'credit_card',
+                      child: Text('Credit card'),
+                    ),
                   ],
                   onChanged: (value) {
                     if (value != null) update(() => payment = value);
                   },
                 ),
-                const Text('This submits one paid top-up. A pending result must be reconciled before another purchase.'),
+                const Text(
+                  'This submits one paid top-up. A pending result must be reconciled before another purchase.',
+                ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, payment), child: const Text('Confirm and pay')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, payment),
+              child: const Text('Confirm and pay'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Future<void> _checkPendingTopup(TokenStorage storage, String scope, String reference) async {
+  Future<void> _checkPendingTopup(
+    TokenStorage storage,
+    String scope,
+    String reference,
+  ) async {
     try {
       final status = await _repository.fetchWorldmoveTopupStatus(reference);
       if (status['unlock_allowed'] == true) {
@@ -322,8 +370,15 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Top-up status pending'),
-        content: Text('Do not submit another top-up. Check the order status again or contact support with reference: $reference'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        content: Text(
+          'Do not submit another top-up. Check the order status again or contact support with reference: $reference',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }
@@ -331,7 +386,8 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
   String _usageValue(dynamic value) {
     final number = double.tryParse('$value');
     return number != null && number.isFinite && number >= 0
-        ? '${number.toStringAsFixed(2)} GB' : 'Not available';
+        ? '${number.toStringAsFixed(2)} GB'
+        : 'Not available';
   }
 
   String _date(DateTime? value) {
@@ -370,7 +426,9 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                         ),
                         const SizedBox(height: B2BSpacing.xxs),
                         Text(
-                          _esim.isPhysical ? 'Physical SIM information' : 'Customer provisioning and installation',
+                          _esim.isPhysical
+                              ? 'Physical SIM information'
+                              : 'Customer provisioning and installation',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium,
@@ -501,92 +559,94 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                 ),
                 const SizedBox(height: B2BSpacing.lg),
                 if (!_esim.isPhysical && _esim.lineType != 'unknown') ...[
-                Text('Installation', style: theme.textTheme.titleLarge),
-                const SizedBox(height: B2BSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.all(B2BSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(B2BRadius.xl),
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _esim.hasQr
-                                  ? 'Installation QR'
-                                  : 'Installation pending',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          _StatusBadge(
-                            status: _esim.hasQr ? 'QR READY' : 'PENDING',
-                            color: statusColor,
-                          ),
-                        ],
+                  Text('Installation', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: B2BSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.all(B2BSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(B2BRadius.xl),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
                       ),
-                      const SizedBox(height: B2BSpacing.lg),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(B2BRadius.lg),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: _esim.hasQr
-                            ? QrImageView(
-                                data: _esim.qrCode.isNotEmpty
-                                    ? _esim.qrCode
-                                    : _esim.activationCode,
-                                size: 184,
-                              )
-                            : const SizedBox(
-                                height: 184,
-                                child: Center(
-                                  child: Icon(
-                                    Icons.hourglass_top_rounded,
-                                    size: 58,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                      ),
-                      if (_esim.hasQr) ...[
-                        const SizedBox(height: B2BSpacing.md),
+                    ),
+                    child: Column(
+                      children: [
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _copy(
-                                  _esim.qrCode.isNotEmpty
-                                      ? _esim.qrCode
-                                      : _esim.activationCode,
-                                  'QR data',
+                              child: Text(
+                                _esim.hasQr
+                                    ? 'Installation QR'
+                                    : 'Installation pending',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w900,
                                 ),
-                                icon: const Icon(Icons.copy_rounded),
-                                label: const Text('Copy data'),
                               ),
                             ),
-                            const SizedBox(width: B2BSpacing.sm),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: _shareQr,
-                                icon: const Icon(Icons.ios_share_rounded),
-                                label: const Text('Share QR'),
-                              ),
+                            _StatusBadge(
+                              status: _esim.hasQr ? 'QR READY' : 'PENDING',
+                              color: statusColor,
                             ),
                           ],
                         ),
+                        const SizedBox(height: B2BSpacing.lg),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(B2BRadius.lg),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: _esim.hasQr
+                              ? QrImageView(
+                                  data: _esim.qrCode.isNotEmpty
+                                      ? _esim.qrCode
+                                      : _esim.activationCode,
+                                  size: 184,
+                                )
+                              : const SizedBox(
+                                  height: 184,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.hourglass_top_rounded,
+                                      size: 58,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                        if (_esim.hasQr) ...[
+                          const SizedBox(height: B2BSpacing.md),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _copy(
+                                    _esim.qrCode.isNotEmpty
+                                        ? _esim.qrCode
+                                        : _esim.activationCode,
+                                    'QR data',
+                                  ),
+                                  icon: const Icon(Icons.copy_rounded),
+                                  label: const Text('Copy data'),
+                                ),
+                              ),
+                              const SizedBox(width: B2BSpacing.sm),
+                              Expanded(
+                                child: FilledButton.icon(
+                                  onPressed: _shareQr,
+                                  icon: const Icon(Icons.ios_share_rounded),
+                                  label: const Text('Share QR'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: B2BSpacing.lg),
+                  const SizedBox(height: B2BSpacing.lg),
                 ],
                 _InfoCard(
                   esim: _esim,
@@ -598,7 +658,9 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                 const SizedBox(height: B2BSpacing.sm),
                 if (_esim.capabilities['usage'] == true)
                   _ActionButton(
-                    onPressed: _operating ? null : () => _refreshProviderData(live: false),
+                    onPressed: _operating
+                        ? null
+                        : () => _refreshProviderData(live: false),
                     icon: Icons.history_rounded,
                     label: 'Stored usage',
                     filled: false,
@@ -607,7 +669,9 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                 if (_esim.capabilities['live_usage_request'] is Map) ...[
                   const SizedBox(height: B2BSpacing.sm),
                   _ActionButton(
-                    onPressed: _operating ? null : () => _refreshProviderData(live: true),
+                    onPressed: _operating
+                        ? null
+                        : () => _refreshProviderData(live: true),
                     icon: Icons.sync_rounded,
                     label: 'Check live usage',
                     filled: false,
@@ -620,7 +684,9 @@ class _EsimDetailScreenState extends State<EsimDetailScreen> {
                   _ActionButton(
                     onPressed: _operating ? null : _showOwnedPlanQuotes,
                     icon: Icons.add_card_rounded,
-                    label: _esim.isPhysical ? 'Top-up packages' : 'Renewal packages',
+                    label: _esim.isPhysical
+                        ? 'Top-up packages'
+                        : 'Renewal packages',
                     filled: false,
                     loading: _operating,
                   ),

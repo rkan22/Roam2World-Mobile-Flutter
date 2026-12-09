@@ -120,24 +120,39 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final fx = CurrencyController.instance;
     final converted = <double>[];
     for (final order in completed) {
-      final amount = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
+      final amount = fx.conversionOrNull(
+        order.amount,
+        fromCurrency: order.currency,
+      );
       if (amount != null) converted.add(amount);
     }
     final completeCoverage = converted.length == completed.length;
-    final approximate = !fx.hasVerifiedRate && completed.any((order) =>
-        order.currency.toUpperCase() != fx.selectedCurrency &&
-        (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
-    final averageOrder = completed.isEmpty ? 0.0 :
-        converted.fold<double>(0, (sum, amount) => sum + amount) / completed.length;
+    final approximate =
+        !fx.hasVerifiedRate &&
+        completed.any(
+          (order) =>
+              order.currency.toUpperCase() != fx.selectedCurrency &&
+              (order.currency.toUpperCase() == 'EUR' ||
+                  fx.selectedCurrency == 'EUR'),
+        );
+    final averageOrder = completed.isEmpty
+        ? 0.0
+        : converted.fold<double>(0, (sum, amount) => sum + amount) /
+              completed.length;
     final averageLabel = completeCoverage
         ? fx.format(averageOrder, fromCurrency: fx.selectedCurrency)
         : '—';
     // Keep the original currency for historical chart amounts; only
     // aggregate homogeneous source-currency records.
-    final homogeneous = completed.every((order) =>
-        order.currency.trim().toUpperCase() == data.currency.trim().toUpperCase());
+    final homogeneous = completed.every(
+      (order) =>
+          order.currency.trim().toUpperCase() ==
+          data.currency.trim().toUpperCase(),
+    );
     final daily = homogeneous ? _dailyRevenue(completed) : <_DailyRevenue>[];
-    final packages = homogeneous ? _topPackages(completed) : <_PackagePerformance>[];
+    final packages = homogeneous
+        ? _topPackages(completed)
+        : <_PackagePerformance>[];
 
     return [
       _ReportSummary(
@@ -166,22 +181,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           B2BMetricCard(
             label: 'Average order',
-            value: approximate && completeCoverage ? '≈$averageLabel' : averageLabel,
+            value: approximate && completeCoverage
+                ? '≈$averageLabel'
+                : averageLabel,
             icon: Icons.receipt_long_rounded,
           ),
         ],
       ),
       const SizedBox(height: B2BSpacing.xl),
       if (!homogeneous)
-        const Text('Revenue trend and package ranking unavailable for mixed source currencies.')
-      else ReportsInsightsLayout(
-        primary: _RevenuePanel(daily: daily),
-        secondary: _PackagesPanel(
-          packages: packages,
-          completedOrders: completed.length,
-          currency: data.currency,
+        const Text(
+          'Revenue trend and package ranking unavailable for mixed source currencies.',
+        )
+      else
+        ReportsInsightsLayout(
+          primary: _RevenuePanel(daily: daily),
+          secondary: _PackagesPanel(
+            packages: packages,
+            completedOrders: completed.length,
+            currency: data.currency,
+          ),
         ),
-      ),
       const SizedBox(height: B2BSpacing.xl),
       _PortfolioCard(
         active: data.activeEsimCount,
@@ -289,7 +309,10 @@ class _ReportSummary extends StatelessWidget {
           ),
           const SizedBox(height: B2BSpacing.md),
           Text(
-            CurrencyController.instance.format(monthlySales, fromCurrency: currency),
+            CurrencyController.instance.format(
+              monthlySales,
+              fromCurrency: currency,
+            ),
             style: const TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w900,
@@ -310,7 +333,10 @@ class _ReportSummary extends StatelessWidget {
               Expanded(
                 child: _HeroStat(
                   label: 'Bugün',
-                  value: CurrencyController.instance.format(todaySales, fromCurrency: currency),
+                  value: CurrencyController.instance.format(
+                    todaySales,
+                    fromCurrency: currency,
+                  ),
                 ),
               ),
               const SizedBox(width: B2BSpacing.sm),
@@ -357,9 +383,7 @@ class _HeroStat extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
         ],
       ),
@@ -443,8 +467,10 @@ class _PackagesPanel extends StatelessWidget {
                         rank: index + 1,
                         name: packages[index].name,
                         orders: packages[index].orders,
-                        revenue:
-                            CurrencyController.instance.format(packages[index].revenue, fromCurrency: currency),
+                        revenue: CurrencyController.instance.format(
+                          packages[index].revenue,
+                          fromCurrency: currency,
+                        ),
                       ),
                       if (index != packages.length - 1)
                         const Divider(height: B2BSpacing.xl),

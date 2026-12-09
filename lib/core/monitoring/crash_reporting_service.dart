@@ -41,7 +41,8 @@ abstract final class CrashReportingService {
   }
 
   static Future<void> recordApiFailure(DioException exception) async {
-    if (!_supportsCrashReporting || kDebugMode ||
+    if (!_supportsCrashReporting ||
+        kDebugMode ||
         exception.type == DioExceptionType.cancel) {
       return;
     }

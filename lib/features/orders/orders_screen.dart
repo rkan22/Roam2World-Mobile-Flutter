@@ -227,14 +227,22 @@ String _orderTotals(List<MobileOrderSummary> orders) {
   final fx = CurrencyController.instance;
   var total = 0.0;
   for (final order in orders) {
-    final converted = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
+    final converted = fx.conversionOrNull(
+      order.amount,
+      fromCurrency: order.currency,
+    );
     if (converted == null) return '—';
     total += converted;
   }
   final formatted = fx.format(total, fromCurrency: fx.selectedCurrency);
-  final approximate = !fx.hasVerifiedRate && orders.any((order) =>
-      order.currency.toUpperCase() != fx.selectedCurrency &&
-      (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
+  final approximate =
+      !fx.hasVerifiedRate &&
+      orders.any(
+        (order) =>
+            order.currency.toUpperCase() != fx.selectedCurrency &&
+            (order.currency.toUpperCase() == 'EUR' ||
+                fx.selectedCurrency == 'EUR'),
+      );
   return approximate ? '≈$formatted' : formatted;
 }
 
@@ -314,11 +322,7 @@ class _OrderCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ProductPackImage(
-                label: order.packageName,
-                width: 48,
-                height: 62,
-              ),
+              ProductPackImage(label: order.packageName, width: 48, height: 62),
               const SizedBox(width: B2BSpacing.sm),
               Expanded(
                 child: Column(
@@ -344,7 +348,10 @@ class _OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    CurrencyController.instance.format(order.amount, fromCurrency: order.currency),
+                    CurrencyController.instance.format(
+                      order.amount,
+                      fromCurrency: order.currency,
+                    ),
                     style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: B2BSpacing.xs),

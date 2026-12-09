@@ -276,9 +276,7 @@ class _StateCardState extends State<_StateCard>
             decoration: BoxDecoration(
               color: scheme.surface,
               borderRadius: BorderRadius.circular(B2BRadius.lg),
-              border: Border.all(
-                color: scheme.outlineVariant,
-              ),
+              border: Border.all(color: scheme.outlineVariant),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

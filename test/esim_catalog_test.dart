@@ -19,7 +19,7 @@ void main() {
             'activation_code': 'MATCH-001',
             'qr_code': 'LPA:1\$smdp.example\$MATCH-001',
             'expires_at': '2026-09-05T00:00:00Z',
-          }
+          },
         ],
       },
     });

@@ -79,9 +79,8 @@ class CurrencyController extends ChangeNotifier {
     }
   }
 
-  Future<void> toggle() => selectCurrency(
-    _selectedCurrency == 'USD' ? 'EUR' : 'USD',
-  );
+  Future<void> toggle() =>
+      selectCurrency(_selectedCurrency == 'USD' ? 'EUR' : 'USD');
 
   double? _usdRate(String currency) => switch (currency) {
     'USD' => 1.0,
@@ -90,7 +89,8 @@ class CurrencyController extends ChangeNotifier {
     _ => null,
   };
 
-  double? conversionOrNull(num amount, {
+  double? conversionOrNull(
+    num amount, {
     String fromCurrency = 'USD',
     String? toCurrency,
   }) {
@@ -101,15 +101,24 @@ class CurrencyController extends ChangeNotifier {
     final toRate = _usdRate(target);
     if (fromRate == null || toRate == null) return null;
     if ((source == 'TRY' || target == 'TRY') &&
-        (source == 'EUR' || target == 'EUR') && !_hasVerifiedRate) {
+        (source == 'EUR' || target == 'EUR') &&
+        !_hasVerifiedRate) {
       return null;
     }
     return amount.toDouble() / fromRate * toRate;
   }
 
   // Existing numeric callers must not receive an invented converted amount.
-  double convert(num amount, {String fromCurrency = 'USD', String? toCurrency}) =>
-      conversionOrNull(amount, fromCurrency: fromCurrency, toCurrency: toCurrency) ??
+  double convert(
+    num amount, {
+    String fromCurrency = 'USD',
+    String? toCurrency,
+  }) =>
+      conversionOrNull(
+        amount,
+        fromCurrency: fromCurrency,
+        toCurrency: toCurrency,
+      ) ??
       double.nan;
 
   String format(num amount, {String fromCurrency = 'USD'}) {
@@ -122,14 +131,19 @@ class CurrencyController extends ChangeNotifier {
     };
     if (converted == null || !converted.isFinite) return '$symbol —';
     final formatted = NumberFormat.currency(
-      locale: _selectedCurrency == 'EUR' ? 'en_IE' :
-          _selectedCurrency == 'TRY' ? 'tr_TR' : 'en_US',
+      locale: _selectedCurrency == 'EUR'
+          ? 'en_IE'
+          : _selectedCurrency == 'TRY'
+          ? 'tr_TR'
+          : 'en_US',
       name: _selectedCurrency,
       symbol: symbol,
       decimalDigits: 2,
     ).format(converted);
-    final approximate = source != _selectedCurrency &&
-        (source == 'EUR' || _selectedCurrency == 'EUR') && !_hasVerifiedRate;
+    final approximate =
+        source != _selectedCurrency &&
+        (source == 'EUR' || _selectedCurrency == 'EUR') &&
+        !_hasVerifiedRate;
     return approximate ? '≈$formatted' : formatted;
   }
 
@@ -139,7 +153,9 @@ class CurrencyController extends ChangeNotifier {
     if (value is! Map) return null;
     final rates = value['rates'];
     final candidates = [
-      value['exchange_rate'], value['rate'], value['exchangeRate'],
+      value['exchange_rate'],
+      value['rate'],
+      value['exchangeRate'],
       if (rates is Map) rates[target],
     ];
     for (final candidate in candidates) {

@@ -3,10 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/features/customers/widgets/customers_adaptive_grid.dart';
 
 void main() {
-  Future<void> pumpAtWidth(
-    WidgetTester tester,
-    double width,
-  ) async {
+  Future<void> pumpAtWidth(WidgetTester tester, double width) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

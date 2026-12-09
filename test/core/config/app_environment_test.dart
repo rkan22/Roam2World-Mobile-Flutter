@@ -47,11 +47,7 @@ void main() {
       });
 
       test('rejects malformed or hostless values', () {
-        const unsafeValues = <String>[
-          '',
-          'not-a-url',
-          'https://',
-        ];
+        const unsafeValues = <String>['', 'not-a-url', 'https://'];
 
         for (final value in unsafeValues) {
           expect(

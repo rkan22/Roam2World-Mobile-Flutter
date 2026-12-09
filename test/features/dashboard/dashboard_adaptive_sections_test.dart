@@ -19,15 +19,17 @@ void main() {
   }
 
   List<Widget> tiles(int count) => List.generate(
-        count,
-        (index) => SizedBox(
-          key: ValueKey('tile-$index'),
-          height: 80,
-          child: Text('Tile $index'),
-        ),
-      );
+    count,
+    (index) => SizedBox(
+      key: ValueKey('tile-$index'),
+      height: 80,
+      child: Text('Tile $index'),
+    ),
+  );
 
-  testWidgets('KPI layout wraps to two columns on phone widths', (tester) async {
+  testWidgets('KPI layout wraps to two columns on phone widths', (
+    tester,
+  ) async {
     await setViewport(tester, const Size(430, 900));
     await tester.pumpWidget(
       buildSubject(DashboardKpiLayout(children: tiles(4))),
@@ -41,7 +43,9 @@ void main() {
     expect(third.dy, greaterThan(first.dy));
   });
 
-  testWidgets('KPI layout renders four columns on tablet widths', (tester) async {
+  testWidgets('KPI layout renders four columns on tablet widths', (
+    tester,
+  ) async {
     await setViewport(tester, const Size(1180, 900));
     await tester.pumpWidget(
       buildSubject(DashboardKpiLayout(children: tiles(4))),

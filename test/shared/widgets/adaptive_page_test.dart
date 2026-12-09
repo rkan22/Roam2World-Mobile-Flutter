@@ -3,8 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/shared/widgets/adaptive_page.dart';
 
 void main() {
-  testWidgets('AdaptivePage keeps phone content within compact width',
-      (tester) async {
+  testWidgets('AdaptivePage keeps phone content within compact width', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(430, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -12,10 +13,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: AdaptivePage(
-            child: ColoredBox(
-              key: Key('content'),
-              color: Colors.black,
-            ),
+            child: ColoredBox(key: Key('content'), color: Colors.black),
           ),
         ),
       ),
@@ -32,10 +30,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: AdaptivePage(
-            child: ColoredBox(
-              key: Key('content'),
-              color: Colors.black,
-            ),
+            child: ColoredBox(key: Key('content'), color: Colors.black),
           ),
         ),
       ),
@@ -44,8 +39,9 @@ void main() {
     expect(tester.getSize(find.byKey(const Key('content'))).width, 1180);
   });
 
-  testWidgets('AdaptiveGrid increases columns when space is available',
-      (tester) async {
+  testWidgets('AdaptiveGrid increases columns when space is available', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -55,18 +51,20 @@ void main() {
           body: AdaptiveGrid(
             children: List.generate(
               4,
-              (index) => SizedBox(
-                key: Key('item-$index'),
-                height: 80,
-              ),
+              (index) => SizedBox(key: Key('item-$index'), height: 80),
             ),
           ),
         ),
       ),
     );
 
-    expect(tester.getSize(find.byKey(const Key('item-0'))).width, greaterThan(220));
-    expect(tester.getTopLeft(find.byKey(const Key('item-1'))).dy,
-        tester.getTopLeft(find.byKey(const Key('item-0'))).dy);
+    expect(
+      tester.getSize(find.byKey(const Key('item-0'))).width,
+      greaterThan(220),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('item-1'))).dy,
+      tester.getTopLeft(find.byKey(const Key('item-0'))).dy,
+    );
   });
 }

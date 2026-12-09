@@ -3,10 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/shared/widgets/adaptive_split_view.dart';
 
 void main() {
-  Future<void> pumpSubject(
-    WidgetTester tester, {
-    required Size size,
-  }) async {
+  Future<void> pumpSubject(WidgetTester tester, {required Size size}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -16,14 +13,8 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: AdaptiveSplitView(
-            primary: SizedBox(
-              key: ValueKey('primary'),
-              height: 120,
-            ),
-            secondary: SizedBox(
-              key: ValueKey('secondary'),
-              height: 120,
-            ),
+            primary: SizedBox(key: ValueKey('primary'), height: 120),
+            secondary: SizedBox(key: ValueKey('secondary'), height: 120),
           ),
         ),
       ),
@@ -34,7 +25,9 @@ void main() {
     await pumpSubject(tester, size: const Size(430, 900));
 
     final primary = tester.getTopLeft(find.byKey(const ValueKey('primary')));
-    final secondary = tester.getTopLeft(find.byKey(const ValueKey('secondary')));
+    final secondary = tester.getTopLeft(
+      find.byKey(const ValueKey('secondary')),
+    );
 
     expect(secondary.dy, greaterThan(primary.dy));
     expect(secondary.dx, primary.dx);
@@ -44,7 +37,9 @@ void main() {
     await pumpSubject(tester, size: const Size(1180, 900));
 
     final primary = tester.getTopLeft(find.byKey(const ValueKey('primary')));
-    final secondary = tester.getTopLeft(find.byKey(const ValueKey('secondary')));
+    final secondary = tester.getTopLeft(
+      find.byKey(const ValueKey('secondary')),
+    );
 
     expect(secondary.dx, greaterThan(primary.dx));
     expect(secondary.dy, primary.dy);

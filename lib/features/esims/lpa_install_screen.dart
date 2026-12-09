@@ -266,17 +266,17 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
       _InstallStage.reader => _readerView(),
       _InstallStage.card => _cardView(),
       _InstallStage.downloading => _progressView(
-          icon: Icons.cloud_download_outlined,
-          title: 'Profil İndiriliyor',
-          subtitle: _progressMessage,
-        ),
+        icon: Icons.cloud_download_outlined,
+        title: 'Profil İndiriliyor',
+        subtitle: _progressMessage,
+      ),
       _InstallStage.installing => _progressView(
-          icon: Icons.sim_card_download_outlined,
-          imageAsset: _euiccSimAsset,
-          title: 'Profil Yükleniyor',
-          subtitle: _progressMessage,
-          warning: 'Reader bağlantısını kesmeyin.',
-        ),
+        icon: Icons.sim_card_download_outlined,
+        imageAsset: _euiccSimAsset,
+        title: 'Profil Yükleniyor',
+        subtitle: _progressMessage,
+        warning: 'Reader bağlantısını kesmeyin.',
+      ),
       _InstallStage.success => _resultView(success: true),
       _InstallStage.failure => _resultView(success: false),
     };
@@ -284,7 +284,8 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
 
   Widget _compatibilityView() {
     final capability = _capability;
-    final ready = capability?.ccidAvailable == true ||
+    final ready =
+        capability?.ccidAvailable == true ||
         capability?.directInstallSupported == true;
     return _StageCard(
       icon: Icons.verified_user_outlined,
@@ -297,14 +298,12 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
       children: [
         _CheckRow(
           label: 'Android cihaz',
-          value: capability?.platform == 'android' ? 'Destekleniyor' : 'Kontrol edildi',
+          value: capability?.platform == 'android'
+              ? 'Destekleniyor'
+              : 'Kontrol edildi',
           passed: capability != null,
         ),
-        _CheckRow(
-          label: 'İnternet bağlantısı',
-          value: 'Gerekli',
-          passed: true,
-        ),
+        _CheckRow(label: 'İnternet bağlantısı', value: 'Gerekli', passed: true),
         _CheckRow(
           label: 'USB CCID reader',
           value: capability?.ccidAvailable == true
@@ -316,18 +315,16 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
         ),
         const SizedBox(height: 24),
         FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-          ),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: _busy || !ready ? null : _continueFromCompatibility,
           child: Text(_busy ? 'Kontrol ediliyor…' : 'Devam'),
         ),
         if (!ready && !_busy) ...[
           const SizedBox(height: 10),
           OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(50),
-          ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
             onPressed: _checkCompatibility,
             child: const Text('Tekrar Kontrol Et'),
           ),
@@ -353,9 +350,7 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
         ),
         const SizedBox(height: 18),
         FilledButton.icon(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-          ),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: _busy ? null : _connectReader,
           icon: _busy
               ? const SizedBox.square(
@@ -398,9 +393,7 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
         ),
         const SizedBox(height: 24),
         FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-          ),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: _busy ? null : _installWithCcid,
           child: const Text('Profili İndir ve Yükle'),
         ),
@@ -449,11 +442,16 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
             decoration: BoxDecoration(
               color: AppColors.warningSoft,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.warning.withValues(alpha: .25)),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: .25),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.warning,
+                ),
                 const SizedBox(width: 10),
                 Expanded(child: Text(warning)),
               ],
@@ -518,7 +516,9 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
             decoration: BoxDecoration(
               color: AppColors.dangerSoft,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.danger.withValues(alpha: .18)),
+              border: Border.all(
+                color: AppColors.danger.withValues(alpha: .18),
+              ),
             ),
             child: Text(
               _cleanError(_error),
@@ -527,12 +527,8 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
           ),
         const SizedBox(height: 24),
         FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-          ),
-          onPressed: success
-              ? () => Navigator.of(context).pop(true)
-              : _retry,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          onPressed: success ? () => Navigator.of(context).pop(true) : _retry,
           child: Text(success ? 'Tamam' : 'Tekrar Dene'),
         ),
         if (success) ...[
@@ -549,9 +545,9 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
         if (!success) ...[
           const SizedBox(height: 10),
           OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(50),
-          ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Destek'),
           ),
@@ -578,7 +574,6 @@ class _LpaInstallScreenState extends State<LpaInstallScreen> {
     return value.replaceFirst('Exception: ', '');
   }
 }
-
 
 class _StageMarker extends StatelessWidget {
   const _StageMarker({
@@ -682,10 +677,7 @@ class _StageCard extends StatelessWidget {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            height: 1.4,
-          ),
+          style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),
         const SizedBox(height: 24),
         ...children,
@@ -724,7 +716,10 @@ class _CheckRow extends StatelessWidget {
           ),
           const SizedBox(width: 11),
           Expanded(
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
           const SizedBox(width: 8),
           Flexible(
@@ -781,7 +776,10 @@ class _InfoSurface extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
@@ -796,7 +794,10 @@ class _InfoSurface extends StatelessWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: statusColor,
+              shape: BoxShape.circle,
+            ),
           ),
         ],
       ),

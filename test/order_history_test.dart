@@ -18,7 +18,7 @@ void main() {
             'currency': 'USD',
             'created_at': '2026-08-05T20:00:00Z',
             'esim_id': 8,
-          }
+          },
         ],
       },
     });

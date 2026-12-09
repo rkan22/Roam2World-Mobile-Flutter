@@ -179,7 +179,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       Expanded(
                         child: _MetricTile(
                           label: 'Amount',
-                          value: CurrencyController.instance.format(order.amount, fromCurrency: order.currency),
+                          value: CurrencyController.instance.format(
+                            order.amount,
+                            fromCurrency: order.currency,
+                          ),
                           icon: Icons.payments_outlined,
                         ),
                       ),

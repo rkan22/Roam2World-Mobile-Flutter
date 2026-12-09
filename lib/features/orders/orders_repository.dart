@@ -136,7 +136,8 @@ class OrdersRepository {
     if (package.provider.toLowerCase() == 'tiekom') {
       throw StateError('Use the dedicated MasOrange staged checkout.');
     }
-    if (package.provider.toLowerCase() == 'cxtravel' && package.packageType == 'simcard') {
+    if (package.provider.toLowerCase() == 'cxtravel' &&
+        package.packageType == 'simcard') {
       throw StateError('Use the dedicated physical SIM verification checkout.');
     }
     final isAdmin = package.provider.toLowerCase() == 'manual';
@@ -152,45 +153,74 @@ class OrdersRepository {
     }
 
     final worldmove = package.provider.toLowerCase() == 'worldmove';
-    final worldmoveEsim = worldmove && package.packageType.toLowerCase() == 'esim';
-    final worldmovePhysical = worldmove && package.packageType.toLowerCase() == 'simcard';
+    final worldmoveEsim =
+        worldmove && package.packageType.toLowerCase() == 'esim';
+    final worldmovePhysical =
+        worldmove && package.packageType.toLowerCase() == 'simcard';
     final dailyDays = package.worldmoveDailyDays;
     final tsim = package.provider.toLowerCase() == 'tsim';
-    final llamaya = package.provider.toLowerCase() == 'activationsim' && package.operatorKey == 'llamaya';
+    final llamaya =
+        package.provider.toLowerCase() == 'activationsim' &&
+        package.operatorKey == 'llamaya';
     if (package.provider.toLowerCase() == 'activationsim' && !llamaya) {
-      throw StateError('This activation product is not enabled for mobile checkout.');
+      throw StateError(
+        'This activation product is not enabled for mobile checkout.',
+      );
     }
-    if (llamaya && (llamayaIdentity == null || package.currency != 'USD' || !package.price.isFinite || package.price <= 0)) {
+    if (llamaya &&
+        (llamayaIdentity == null ||
+            package.currency != 'USD' ||
+            !package.price.isFinite ||
+            package.price <= 0)) {
       throw StateError('Verified USD price and customer identity required.');
     }
-    final identityPayload = llamaya ? llamayaIdentity!.toPayload(physical: package.packageType == 'simcard') : null;
+    final identityPayload = llamaya
+        ? llamayaIdentity!.toPayload(physical: package.packageType == 'simcard')
+        : null;
     final tsimPhysical = tsim && package.packageType == 'simcard';
-    if (tsim && (!const ['esim', 'simcard'].contains(package.packageType) || !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
-      throw StateError('TSIM physical or unverified SKU is not enabled for this checkout.');
+    if (tsim &&
+        (!const ['esim', 'simcard'].contains(package.packageType) ||
+            !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(package.id))) {
+      throw StateError(
+        'TSIM physical or unverified SKU is not enabled for this checkout.',
+      );
     }
     if ((worldmove || tsim || llamaya) &&
-        (clientId == null || clientId <= 0 ||
-         !const ['cash', 'bank_transfer', 'credit_card'].contains(customerPaymentMethod))) {
+        (clientId == null ||
+            clientId <= 0 ||
+            !const [
+              'cash',
+              'bank_transfer',
+              'credit_card',
+            ].contains(customerPaymentMethod))) {
       throw StateError('Select a registered customer and payment method.');
     }
     final normalizedSim = _normalizedSimIdentifier(package, simNumber ?? '');
     if (worldmovePhysical && !RegExp(r'^\d{20}$').hasMatch(normalizedSim)) {
       throw StateError('Enter the complete 20-digit SIM number.');
     }
-    if (tsimPhysical && (otaQuote == null || otaQuote.clientId != clientId ||
-        otaQuote.sku != package.id || otaQuote.iccid != normalizedSim ||
-        package.currency != 'USD' || (otaQuote.amount - package.price).abs() >= .005)) {
-      throw StateError('A matching server financial quote is required. Refresh the catalog if the price changed.');
+    if (tsimPhysical &&
+        (otaQuote == null ||
+            otaQuote.clientId != clientId ||
+            otaQuote.sku != package.id ||
+            otaQuote.iccid != normalizedSim ||
+            package.currency != 'USD' ||
+            (otaQuote.amount - package.price).abs() >= .005)) {
+      throw StateError(
+        'A matching server financial quote is required. Refresh the catalog if the price changed.',
+      );
     }
-    final key = _checkoutKey(
-      package: package,
-      firstName: firstName,
-      lastName: lastName,
-      phone: phone,
-      email: email,
-      imei: imei,
-      simNumber: normalizedSim,
-    ) + '|$clientId|$customerPaymentMethod';
+    final key =
+        _checkoutKey(
+          package: package,
+          firstName: firstName,
+          lastName: lastName,
+          phone: phone,
+          email: email,
+          imei: imei,
+          simNumber: normalizedSim,
+        ) +
+        '|$clientId|$customerPaymentMethod';
     final clientOrderId = _checkoutClientOrderIds.putIfAbsent(
       key,
       _newClientOrderId,
@@ -204,108 +234,150 @@ class OrdersRepository {
         throw StateError('Authenticated account identity unavailable.');
       }
       activationScope = '$owner:$clientId:${package.id}';
-      final previous = await _tokenStorage.readPendingActivation(activationScope);
+      final previous = await _tokenStorage.readPendingActivation(
+        activationScope,
+      );
       if (previous != null) {
         // Only a read-only status check can release a previously attempted order.
         final terminal = await _apiClient.get<bool>(
           '/api/v1/activationsim/sales/orders/$previous/',
-          parser: (response) => response is Map &&
+          parser: (response) =>
+              response is Map &&
               const ['completed', 'refunded'].contains(response['status']),
         );
         if (terminal) {
           await _tokenStorage.clearPendingActivation(activationScope);
         }
-        throw StateError('Previous activation: $previous. Check Orders before a new purchase.');
+        throw StateError(
+          'Previous activation: $previous. Check Orders before a new purchase.',
+        );
       }
       await _tokenStorage.savePendingActivation(activationScope, clientOrderId);
     }
 
     try {
       final result = await _apiClient.post<MobileOrderResult>(
-        llamaya ? '/api/v1/activationsim/sales/checkout/' :
-            tsimPhysical ? '/api/v1/tsim/physical-ota-pay/' :
-            tsim ? '/api/v1/tsim/esim-checkout/' :
-            worldmovePhysical ? ApiEndpoints.mobileWorldmoveTopup :
-            worldmoveEsim ? ApiEndpoints.mobileWorldmoveOrders : '/api/v1/mobile/b2b/checkout/',
-        data: llamaya ? {
-          'product_id': package.id,
-          'client_reference': clientOrderId,
-          'client_id': clientId,
-          'customer': identityPayload,
-          'total_periods': 1,
-          'expected_amount_usd': package.price.toStringAsFixed(2),
-          'customer_payment_method': customerPaymentMethod,
-          'customer_payment_note': customerPaymentNote ?? '',
-        } : tsim ? {
-          if (tsimPhysical) 'inventory_id': otaQuote!.inventoryId,
-          'channel_dataplan_id': package.id,
-          'client_id': clientId,
-          'client_order_id': clientOrderId,
-          'customer_payment_method': customerPaymentMethod,
-          'customer_payment_note': customerPaymentNote ?? '',
-        } : {
-          if (worldmove) ...{
-            'provider': 'worldmove',
-            'wmproductId': package.id,
-            'qty': 1,
-            if (worldmoveEsim) 'qrcodeType': 2,
-            if (worldmovePhysical) 'simNum': normalizedSim,
-            if (worldmovePhysical) 'day': dailyDays ?? 1,
-            if (dailyDays != null) 'quoted_charge_usd': package.dailyQuoteUsd!.toStringAsFixed(2),
-            'client_id': clientId,
-            'customer_payment_method': customerPaymentMethod,
-            'customer_payment_note': customerPaymentNote ?? '',
-          } else 'category': package.packageType.isNotEmpty
-              ? package.packageType : package.destinationKey,
-          'package_id': package.id,
-          'quantity': 1,
-          'customer_first_name': firstName.trim(),
-          'customer_last_name': lastName.trim(),
-          'customer_phone': phone.trim(),
-          if (email != null && email.trim().isNotEmpty)
-            'customer_email': email.trim(),
-          'client_order_id': clientOrderId,
-          if (normalizedSim.isNotEmpty) 'sim_iccid': normalizedSim,
-        },
+        llamaya
+            ? '/api/v1/activationsim/sales/checkout/'
+            : tsimPhysical
+            ? '/api/v1/tsim/physical-ota-pay/'
+            : tsim
+            ? '/api/v1/tsim/esim-checkout/'
+            : worldmovePhysical
+            ? ApiEndpoints.mobileWorldmoveTopup
+            : worldmoveEsim
+            ? ApiEndpoints.mobileWorldmoveOrders
+            : '/api/v1/mobile/b2b/checkout/',
+        data: llamaya
+            ? {
+                'product_id': package.id,
+                'client_reference': clientOrderId,
+                'client_id': clientId,
+                'customer': identityPayload,
+                'total_periods': 1,
+                'expected_amount_usd': package.price.toStringAsFixed(2),
+                'customer_payment_method': customerPaymentMethod,
+                'customer_payment_note': customerPaymentNote ?? '',
+              }
+            : tsim
+            ? {
+                if (tsimPhysical) 'inventory_id': otaQuote!.inventoryId,
+                'channel_dataplan_id': package.id,
+                'client_id': clientId,
+                'client_order_id': clientOrderId,
+                'customer_payment_method': customerPaymentMethod,
+                'customer_payment_note': customerPaymentNote ?? '',
+              }
+            : {
+                if (worldmove) ...{
+                  'provider': 'worldmove',
+                  'wmproductId': package.id,
+                  'qty': 1,
+                  if (worldmoveEsim) 'qrcodeType': 2,
+                  if (worldmovePhysical) 'simNum': normalizedSim,
+                  if (worldmovePhysical) 'day': dailyDays ?? 1,
+                  if (dailyDays != null)
+                    'quoted_charge_usd': package.dailyQuoteUsd!.toStringAsFixed(
+                      2,
+                    ),
+                  'client_id': clientId,
+                  'customer_payment_method': customerPaymentMethod,
+                  'customer_payment_note': customerPaymentNote ?? '',
+                } else
+                  'category': package.packageType.isNotEmpty
+                      ? package.packageType
+                      : package.destinationKey,
+                'package_id': package.id,
+                'quantity': 1,
+                'customer_first_name': firstName.trim(),
+                'customer_last_name': lastName.trim(),
+                'customer_phone': phone.trim(),
+                if (email != null && email.trim().isNotEmpty)
+                  'customer_email': email.trim(),
+                'client_order_id': clientOrderId,
+                if (normalizedSim.isNotEmpty) 'sim_iccid': normalizedSim,
+              },
         parser: (response) {
           if (llamaya) {
             final body = response as Map;
             final status = body['status']?.toString();
             if (status != 'completed' && status != 'refunded') {
-              throw StateError('Activation outcome is pending. Check Orders before retrying.');
+              throw StateError(
+                'Activation outcome is pending. Check Orders before retrying.',
+              );
             }
-            final expiry = DateTime.tryParse(body['qr_expires_at']?.toString() ?? '');
+            final expiry = DateTime.tryParse(
+              body['qr_expires_at']?.toString() ?? '',
+            );
             final code = body['activation_code']?.toString() ?? '';
-            final install = status == 'completed' && package.packageType == 'esim' &&
-                expiry != null && expiry.isAfter(DateTime.now()) && code.startsWith('LPA:');
+            final install =
+                status == 'completed' &&
+                package.packageType == 'esim' &&
+                expiry != null &&
+                expiry.isAfter(DateTime.now()) &&
+                code.startsWith('LPA:');
             return MobileOrderResult.fromResponse({
               'order_id': body['order_id'] ?? '',
               'order_number': body['public_reference'] ?? body['order_number'],
-              'order_status': status, 'package_name': package.name,
-              'total_amount': body['amount'], 'currency': body['currency'],
-              'esim_id': body['esim_id'], 'mobile_number': body['mobile_number'],
-              'iccid': body['iccid'], 'qr_expires_at': body['qr_expires_at'],
-              'activation_code': install ? code : null, 'install_available': install,
+              'order_status': status,
+              'package_name': package.name,
+              'total_amount': body['amount'],
+              'currency': body['currency'],
+              'esim_id': body['esim_id'],
+              'mobile_number': body['mobile_number'],
+              'iccid': body['iccid'],
+              'qr_expires_at': body['qr_expires_at'],
+              'activation_code': install ? code : null,
+              'install_available': install,
             });
           }
           if (tsim) {
             final body = response as Map;
             final id = body['financial_order_id'];
-            if (body['success'] != true || (int.tryParse('$id') ?? 0) <= 0 || body['do_not_retry'] == true) {
-              throw StateError('TSIM order outcome requires review. Check Orders before retrying.');
+            if (body['success'] != true ||
+                (int.tryParse('$id') ?? 0) <= 0 ||
+                body['do_not_retry'] == true) {
+              throw StateError(
+                'TSIM order outcome requires review. Check Orders before retrying.',
+              );
             }
             return MobileOrderResult.fromResponse({
-              'order_id': id, 'order_status': 'processing',
+              'order_id': id,
+              'order_status': 'processing',
               'package_name': package.name,
             });
           }
           final result = MobileOrderResult.fromResponse(response);
           if (worldmove) {
             final body = response as Map;
-            if (body['success'] != true || result.orderId.isEmpty ||
-                body['manual_review_required'] == true || body['do_not_retry'] == true ||
+            if (body['success'] != true ||
+                result.orderId.isEmpty ||
+                body['manual_review_required'] == true ||
+                body['do_not_retry'] == true ||
                 body['order_reconciliation_required'] == true) {
-              throw StateError('Order outcome requires review. Check Orders before retrying.');
+              throw StateError(
+                'Order outcome requires review. Check Orders before retrying.',
+              );
             }
           }
           return result;

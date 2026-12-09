@@ -43,10 +43,12 @@ class PackagesRepository {
       limit.toString(),
     ].join('|');
 
-    final cache = account == null ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)) : _caches.putIfAbsent(
-      cacheKey,
-      () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
-    );
+    final cache = account == null
+        ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3))
+        : _caches.putIfAbsent(
+            cacheKey,
+            () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
+          );
     if (!forceRefresh) {
       final cached = cache.value;
       if (cached != null) return cached;
@@ -200,7 +202,11 @@ class PackagesRepository {
     try {
       return await _apiClient.get<PackageCatalog>(
         ApiEndpoints.mobileWorldmovePackages,
-        queryParameters: const {'scope': 'all', 'daily_topup_preview': '1', 'turkey_premium_preview': '1'},
+        queryParameters: const {
+          'scope': 'all',
+          'daily_topup_preview': '1',
+          'turkey_premium_preview': '1',
+        },
         parser: PackageCatalog.fromWorldmoveResponse,
       );
     } catch (_) {
@@ -283,8 +289,13 @@ class PackagesRepository {
             }
             if (pricing['is_price_visible'] != true) continue;
             final price = double.tryParse('${pricing['charge_amount']}');
-            final currency = pricing['currency']?.toString().trim().toUpperCase();
-            if (price == null || !price.isFinite || price <= 0 ||
+            final currency = pricing['currency']
+                ?.toString()
+                .trim()
+                .toUpperCase();
+            if (price == null ||
+                !price.isFinite ||
+                price <= 0 ||
                 currency != item.currency.toUpperCase()) {
               lastPricingIncomplete = true;
               continue;
@@ -338,15 +349,31 @@ class PackagesRepository {
       _fetchMasOrangePreviews(),
       _fetchCxtravelPhysical(),
       _fetchPartner('/api/v1/tsim/combined-catalog/', 'tsim', 'Pluscell'),
-      _fetchPartner('/api/v1/tsim/physical-ota-catalog/', 'tsim', 'Pluscell',
-          physicalOta: true),
-      _fetchPartner('/api/v1/activationsim/sales/packages/', 'activationsim', 'Llamaya'),
-      _fetchPartner('/api/v1/activationsim/sales/movistar/catalog-preview/',
-          'activationsim', 'Movistar', movistar: true),
-      _fetchPartner(role == 'dealer'
-          ? '/api/v1/cxtravel/dealer-catalog-preview/'
-          : '/api/v1/cxtravel/reseller-pricing-catalog/',
-          'cxtravel', 'Travel plans', cxtravel: true),
+      _fetchPartner(
+        '/api/v1/tsim/physical-ota-catalog/',
+        'tsim',
+        'Pluscell',
+        physicalOta: true,
+      ),
+      _fetchPartner(
+        '/api/v1/activationsim/sales/packages/',
+        'activationsim',
+        'Llamaya',
+      ),
+      _fetchPartner(
+        '/api/v1/activationsim/sales/movistar/catalog-preview/',
+        'activationsim',
+        'Movistar',
+        movistar: true,
+      ),
+      _fetchPartner(
+        role == 'dealer'
+            ? '/api/v1/cxtravel/dealer-catalog-preview/'
+            : '/api/v1/cxtravel/reseller-pricing-catalog/',
+        'cxtravel',
+        'Travel plans',
+        cxtravel: true,
+      ),
     ]);
   }
 
@@ -358,26 +385,41 @@ class PackagesRepository {
         parser: (response) {
           final root = response as Map;
           final rows = root['packages'];
-          if (rows is! List) throw const FormatException('Invalid physical catalog');
-          const skus = {'Ps_6afbfc0892b9a': 25, 'Ps_6afbfc089461c': 50, 'Ps_6afbfc089611c': 80};
+          if (rows is! List)
+            throw const FormatException('Invalid physical catalog');
+          const skus = {
+            'Ps_6afbfc0892b9a': 25,
+            'Ps_6afbfc089461c': 50,
+            'Ps_6afbfc089611c': 80,
+          };
           final plans = <MobilePackage>[];
           for (final row in rows.whereType<Map>()) {
             final id = row['package_id'];
-            if (!skus.containsKey(id) || row['allowance_gb'] != skus[id] ||
-                row['duration_days'] != 27) continue;
+            if (!skus.containsKey(id) ||
+                row['allowance_gb'] != skus[id] ||
+                row['duration_days'] != 27)
+              continue;
             final price = double.tryParse('${row['price_eur']}');
-            final visible = row['pricing_configured'] == true &&
-                price != null && price.isFinite && price > 0;
-            plans.add(MobilePackage.fromJson({
-              'id': id, 'provider': 'cxtravel', 'operator_id': 'llamaya',
-              'display_brand': 'Llamaya', 'name': 'Llamaya ${skus[id]} GB 27 Days',
-              'package_type': 'simcard', 'data_gb': skus[id], 'validity_days': 27,
-              'destination_key': 'europe', 'destination': 'Europe',
-              'currency': 'EUR', 'price': visible ? price : 0,
-              'is_price_visible': visible,
-              // Allows entry to verification screen, not authorization to charge.
-              'purchase_enabled': visible,
-            }));
+            final visible =
+                row['pricing_configured'] == true &&
+                price != null &&
+                price.isFinite &&
+                price > 0;
+            plans.add(
+              MobilePackage.fromJson({
+                'id': id, 'provider': 'cxtravel', 'operator_id': 'llamaya',
+                'display_brand': 'Llamaya',
+                'name': 'Llamaya ${skus[id]} GB 27 Days',
+                'package_type': 'simcard',
+                'data_gb': skus[id],
+                'validity_days': 27,
+                'destination_key': 'europe', 'destination': 'Europe',
+                'currency': 'EUR', 'price': visible ? price : 0,
+                'is_price_visible': visible,
+                // Allows entry to verification screen, not authorization to charge.
+                'purchase_enabled': visible,
+              }),
+            );
           }
           return PackageCatalog(packages: plans, hasMore: false);
         },
@@ -421,13 +463,26 @@ class PackagesRepository {
     }
   }
 
-  Future<PackageCatalog> _fetchPartner(String path, String provider, String label,
-      {bool physicalOta = false, bool movistar = false, bool cxtravel = false}) async {
+  Future<PackageCatalog> _fetchPartner(
+    String path,
+    String provider,
+    String label, {
+    bool physicalOta = false,
+    bool movistar = false,
+    bool cxtravel = false,
+  }) async {
     try {
-      return await _apiClient.get<PackageCatalog>(path,
-        parser: (response) => PackageCatalog.fromPartnerResponse(response,
-          provider: provider, displayProvider: label,
-          physicalOta: physicalOta, movistar: movistar, cxtravel: cxtravel));
+      return await _apiClient.get<PackageCatalog>(
+        path,
+        parser: (response) => PackageCatalog.fromPartnerResponse(
+          response,
+          provider: provider,
+          displayProvider: label,
+          physicalOta: physicalOta,
+          movistar: movistar,
+          cxtravel: cxtravel,
+        ),
+      );
     } catch (_) {
       lastFetchIncomplete = true;
       return const PackageCatalog(packages: [], hasMore: false);

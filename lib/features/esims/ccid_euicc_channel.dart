@@ -32,7 +32,8 @@ class CcidEuiccChannel implements EuiccChannel {
       return const CcidEuiccCapability(
         available: false,
         readers: <String>[],
-        reason: 'CCID transport yalnızca Android ve iOS mobil cihazlarda kullanılabilir.',
+        reason:
+            'CCID transport yalnızca Android ve iOS mobil cihazlarda kullanılabilir.',
       );
     }
 
@@ -105,7 +106,9 @@ class CcidEuiccChannel implements EuiccChannel {
       throw StateError('APDU göndermeden önce CCID kanalını açın.');
     }
     if (apdu.length < 4 || apdu.any((value) => value < 0 || value > 255)) {
-      throw const FormatException('APDU byte değerleri 0..255 aralığında olmalı.');
+      throw const FormatException(
+        'APDU byte değerleri 0..255 aralığında olmalı.',
+      );
     }
 
     final responseHex = await card.transceive(_encodeHex(apdu));
@@ -133,7 +136,9 @@ class CcidEuiccChannel implements EuiccChannel {
   static List<int> _decodeHex(String value) {
     final hex = value.replaceAll(RegExp(r'\s+'), '');
     if (hex.length.isOdd || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(hex)) {
-      throw const FormatException('CCID reader geçersiz hexadecimal yanıt döndürdü.');
+      throw const FormatException(
+        'CCID reader geçersiz hexadecimal yanıt döndürdü.',
+      );
     }
     return <int>[
       for (var offset = 0; offset < hex.length; offset += 2)
