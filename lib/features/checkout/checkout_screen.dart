@@ -13,7 +13,6 @@ import '../packages/operator_cover_assets.dart';
 import '../packages/widgets/package_coverage.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_repository.dart';
-import 'widgets/checkout_progress.dart';
 import 'tsim_ota_repository.dart';
 import 'llamaya_identity.dart';
 import 'llamaya_result_screen.dart';
@@ -40,7 +39,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _walletRepository = WalletRepository();
 
   late Future<WalletData> _walletFuture;
-  late Future<CustomerDirectory> _customersFuture;
   CustomerDirectoryItem? _customer;
   String? _paymentMethod;
   bool _outcomeUncertain = false;
@@ -84,7 +82,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'tsim',
       ].contains(widget.package.provider.toLowerCase());
 
-  int _currentStep = 0;
   bool _accepted = false;
   bool _submitting = false;
   String? _error;
@@ -93,8 +90,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _walletFuture = _walletRepository.fetchSmartWalletStatus();
-    if (_registeredCheckout)
-      _customersFuture = CustomersRepository().fetchCustomers();
   }
 
   @override
@@ -125,13 +120,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _otaQuote = null;
     _accepted = false;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_currentStep > 0) {
-      setState(() {
-        _currentStep -= 1;
-        _error = null;
-      });
-      return;
-    }
     context.pop();
   }
 
@@ -139,15 +127,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_submitting || _outcomeUncertain) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    if (_currentStep == 0) {
-      setState(() {
-        _currentStep = 1;
-        _error = null;
-      });
-      return;
-    }
-
-    if (_currentStep == 1) {
+    if (!widget.package.canPurchase) return;
+    if (!_masorange && !_cxphysical && !_accepted) return;
+    {
       if (!(_formKey.currentState?.validate() ?? false)) return;
       if (_registeredCheckout &&
           (_customer == null ||
@@ -227,14 +209,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           if (mounted) setState(() => _submitting = false);
         }
       }
-      setState(() {
-        _currentStep = 2;
-        _error = null;
-      });
-      return;
     }
 
-    _submit();
+    await _submit();
   }
 
   Future<void> _submit() async {
@@ -407,62 +384,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
     if (!mounted || customer == null) return;
     _selectCustomer(customer);
-    setState(() => _customersFuture = CustomersRepository().fetchCustomers());
   }
 
   Widget _registeredCustomerFields() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FutureBuilder<CustomerDirectory>(
-          future: _customersFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LinearProgressIndicator();
-            }
-            if (snapshot.hasError) {
-              return TextButton(
-                onPressed: () => setState(() {
-                  _customersFuture = CustomersRepository().fetchCustomers();
-                }),
-                child: const Text('Could not load customers. Retry'),
-              );
-            }
-            final customers = {
-              for (final item in snapshot.data?.customers ?? <CustomerDirectoryItem>[])
-                if (item.id != null && item.id! > 0 && item.isActive != false) item.id!: item,
-              if (_customer?.id != null) _customer!.id!: _customer!,
-            }.values.toList();
-            return FormField<int>(
-              key: ValueKey(_customer?.id),
-              initialValue: _customer?.id,
-              validator: (value) => value == null ? 'Select a registered customer' : null,
-              builder: (field) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _submitting ? null : () async {
-                      final selected = await showDialog<CustomerDirectoryItem>(
-                        context: context,
-                        builder: (_) => _CustomerPicker(customers: customers),
-                      );
-                      if (!mounted || selected == null) return;
-                      _selectCustomer(selected);
-                    },
-                    icon: const Icon(Icons.search_rounded, size: 18),
-                    label: Text(_customer?.name ?? 'Select customer', overflow: TextOverflow.ellipsis),
-                  ),
-                  if (field.hasError) Text(field.errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  if (_customer != null) ...[
-                    if (_customer!.email.isNotEmpty) Text(_customer!.email, style: Theme.of(context).textTheme.bodySmall),
-                    if (_customer!.phoneNumber.isNotEmpty) Text(_customer!.phoneNumber, style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ],
+        FormField<int>(
+          key: ValueKey(_customer?.id),
+          initialValue: _customer?.id,
+          validator: (value) => value == null || value <= 0 ? 'Register a customer before continuing' : null,
+          builder: (field) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_customer != null) ...[
+                _SummaryRow(label: 'Name', value: _customer!.name),
+                if (_customer!.email.isNotEmpty) _SummaryRow(label: 'Email', value: _customer!.email),
+                if (_customer!.phoneNumber.isNotEmpty) _SummaryRow(label: 'Phone', value: _customer!.phoneNumber),
+              ],
+              OutlinedButton.icon(
+                onPressed: _submitting || _outcomeUncertain ? null : _registerCustomer,
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                label: Text(_customer == null ? 'Register Customer' : 'Register another customer'),
               ),
-            );
-          },
+              if (field.hasError)
+                Text(field.errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ),
         ),
-        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _submitting ? null : _registerCustomer, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: const Text('Register Customer'))),
         const SizedBox(height: 6),
         if (!_masorange && !_cxphysical)
           DropdownButtonFormField<String>(
@@ -537,14 +486,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   keyboardInset + (keyboardOpen ? 24 : 126),
                 ),
                 children: [
-                  CheckoutProgress(currentStep: _currentStep),
-                  const SizedBox(height: 14),
                   _PackageSummary(package: package),
-                  if (_currentStep == 0) ...[
-                    const SizedBox(height: 12),
-                    _CartSummary(package: package),
-                  ],
-                  if (_currentStep == 1) ...[
+                  ...[
                     const SizedBox(height: 16),
                     _SectionCard(
                       step: '1',
@@ -697,41 +640,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ),
                   ],
-                  if (_currentStep == 1 && _error != null)
-                    _CheckoutError(message: _error!),
-                  if (_currentStep == 2) ...[
-                    const SizedBox(height: 12),
-                    _SectionCard(
-                      step: '2',
-                      title: 'Customer',
-                      subtitle: 'Assigned end customer',
-                      child: Column(
-                        children: [
-                          _SummaryRow(label: 'Name', value: _customer?.name ?? '${_firstNameController.text} ${_lastNameController.text}'.trim()),
-                          if (_customer?.id != null)
-                            _SummaryRow(label: 'Client ID', value: '${_customer!.id}'),
-                          if ((_customer?.email ?? '').isNotEmpty)
-                            _SummaryRow(label: 'Email', value: _customer!.email),
-                          if (_phoneController.text.trim().isNotEmpty)
-                            _SummaryRow(label: 'Phone', value: _phoneController.text.trim()),
-                          if (requiresSimIdentifier)
-                            _SummaryRow(label: 'ICCID / SIM', value: _simNumberController.text.trim()),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(onPressed: _submitting || _outcomeUncertain ? null : _goBack, child: const Text('Edit customer')),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_tsimPhysical && _otaQuote != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Verified server quote: USD ${_otaQuote!.amount.toStringAsFixed(2)}',
-                      ),
-                      const Text(
-                        'SIM inventory, wallet and provider allocation verified.',
-                      ),
-                    ],
+                  if (!_masorange && !_cxphysical) ...[
                     const SizedBox(height: 14),
                     FutureBuilder<WalletData>(
                       future: _walletFuture,
@@ -780,10 +689,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                       ),
                     ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 14),
-                      _CheckoutError(message: _error!),
-                    ],
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 14),
+                    _CheckoutError(message: _error!),
                   ],
                 ],
               ),
@@ -796,9 +705,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: _CheckoutAction(
               package: package,
               keyboardOpen: keyboardOpen,
-              currentStep: _currentStep,
+              dedicated: _masorange || _cxphysical,
               accepted: _accepted,
-              submitting: _submitting || _outcomeUncertain,
+              submitting: _submitting,
+              outcomeUncertain: _outcomeUncertain,
+              onCheckOrders: () => context.go('/orders'),
               onCloseKeyboard: () {
                 FocusManager.instance.primaryFocus?.unfocus();
               },
@@ -813,23 +724,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   static String? _required(String? value) {
     return (value?.trim().isEmpty ?? true) ? 'Required' : null;
   }
-}
-
-class _CartSummary extends StatelessWidget {
-  const _CartSummary({required this.package});
-  final MobilePackage package;
-
-  @override
-  Widget build(BuildContext context) => _SectionCard(
-    step: '1',
-    title: 'Order details',
-    subtitle: 'Partner pricing',
-    child: Column(children: [
-      _SummaryRow(label: 'Partner price', value: package.formattedPrice),
-      const Divider(height: 16),
-      _SummaryRow(label: 'Order total', value: package.formattedPrice, emphasized: true),
-    ]),
-  );
 }
 
 class _PackageSummary extends StatelessWidget {
@@ -1023,7 +917,9 @@ class _CheckoutAction extends StatelessWidget {
   const _CheckoutAction({
     required this.package,
     required this.keyboardOpen,
-    required this.currentStep,
+    required this.dedicated,
+    required this.outcomeUncertain,
+    required this.onCheckOrders,
     required this.accepted,
     required this.submitting,
     required this.onCloseKeyboard,
@@ -1032,7 +928,9 @@ class _CheckoutAction extends StatelessWidget {
 
   final MobilePackage package;
   final bool keyboardOpen;
-  final int currentStep;
+  final bool dedicated;
+  final bool outcomeUncertain;
+  final VoidCallback onCheckOrders;
   final bool accepted;
   final bool submitting;
   final VoidCallback onCloseKeyboard;
@@ -1061,11 +959,9 @@ class _CheckoutAction extends StatelessWidget {
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF03A9F4), foregroundColor: Colors.white, elevation: 0, shadowColor: Colors.transparent, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed:
-                    package.isPriceAvailable &&
-                        !submitting &&
-                        (currentStep < 2 || accepted)
-                    ? onSubmit
-                    : null,
+                    outcomeUncertain ? onCheckOrders :
+                    package.canPurchase && !submitting && (dedicated || accepted)
+                    ? onSubmit : null,
                 icon: submitting
                     ? const SizedBox(
                         height: 20,
@@ -1073,18 +969,12 @@ class _CheckoutAction extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2.3),
                       )
                     : Icon(
-                        currentStep == 2
-                            ? Icons.lock_outline_rounded
-                            : Icons.arrow_forward_rounded,
+                        dedicated || outcomeUncertain ? Icons.arrow_forward_rounded : Icons.lock_outline_rounded,
                       ),
                 label: Text(
-                  submitting
-                      ? 'Creating B2B order...'
-                      : switch (currentStep) {
-                          0 => 'Continue to customer',
-                          1 => 'Review order',
-                          _ => 'Confirm order · ${package.formattedPrice}',
-                        },
+                  outcomeUncertain ? 'Check Orders' : submitting
+                      ? 'Processing...'
+                      : dedicated ? 'Continue to verification' : 'Confirm Purchase · ${package.formattedPrice}',
                 ),
               ),
             ),
@@ -1232,37 +1122,6 @@ String _checkoutBrand(MobilePackage package) {
   if (brands.containsKey(key)) return brands[key]!;
   if (const ['worldmove', 'tsim', 'cxtravel', 'activationsim', 'airhub', 'tgt'].contains(label.toLowerCase())) return '';
   return label;
-}
-
-class _CustomerPicker extends StatefulWidget {
-  const _CustomerPicker({required this.customers});
-  final List<CustomerDirectoryItem> customers;
-  @override
-  State<_CustomerPicker> createState() => _CustomerPickerState();
-}
-
-class _CustomerPickerState extends State<_CustomerPicker> {
-  String query = '';
-  @override
-  Widget build(BuildContext context) {
-    final matches = widget.customers.where((c) => '${c.name} ${c.email} ${c.phoneNumber}'.toLowerCase().contains(query.toLowerCase().trim())).toList();
-    return AlertDialog(
-      title: const Text('Select customer'),
-      content: SizedBox(width: 420, height: 340, child: Column(children: [
-        TextField(onChanged: (v) => setState(() => query = v), decoration: const InputDecoration(hintText: 'Name, email or phone', prefixIcon: Icon(Icons.search))),
-        const SizedBox(height: 8),
-        Expanded(child: matches.isEmpty ? const Center(child: Text('No matching customers')) : ListView.builder(
-          itemCount: matches.length,
-          itemBuilder: (context, i) => ListTile(
-            title: Text(matches[i].name),
-            subtitle: Text(matches[i].email.isNotEmpty ? matches[i].email : matches[i].phoneNumber),
-            onTap: () => Navigator.of(context).pop(matches[i]),
-          ),
-        )),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel'))],
-    );
-  }
 }
 
 class _RegisterCustomerDialog extends StatefulWidget {
