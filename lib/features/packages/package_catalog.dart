@@ -767,7 +767,7 @@ Iterable<dynamic> _flattenCoverage(dynamic value) sync* {
   }
   final text = '$value'.trim();
   if (text.isEmpty) return;
-  for (final token in text.split(RegExp(r'[,;/|]'))) {
+  for (final token in text.split(RegExp(r'[,、;/|\n]'))) {
     final trimmed = token.trim();
     if (trimmed.isNotEmpty) yield trimmed;
   }
@@ -784,7 +784,7 @@ PackageCountry? _countryFromCoverage(dynamic item) {
         '${m['name'] ?? m['country_name'] ?? m['country'] ?? m['countryName'] ?? rawCode}'
             .trim();
     final normalized = rawCode == 'UK' ? 'GB' : rawCode;
-    final code = RegExp(r'^[A-Z]{2}$').hasMatch(normalized) ? normalized : _countryCode(rawName);
+    final code = RegExp(r'^[A-Z]{2}$').hasMatch(normalized) || const {'CHANNEL-ISLANDS', 'AZORES', 'MADEIRA'}.contains(normalized) ? normalized : _countryCode(rawName);
     if (code.isEmpty && rawName.isEmpty) return null;
     return PackageCountry(
       name: rawName.isEmpty || rawName.length == 2
@@ -794,7 +794,7 @@ PackageCountry? _countryFromCoverage(dynamic item) {
     );
   }
 
-  final text = '$item'.trim();
+  final text = '$item'.trim().replaceFirst(RegExp(r'^and\s+', caseSensitive: false), '');
   if (text.isEmpty) return null;
   final raw = RegExp(r'^[a-zA-Z]{2}$').hasMatch(text) ? text.toUpperCase() : _countryCode(text);
   final code = raw == 'UK' ? 'GB' : raw;
@@ -865,6 +865,23 @@ String _countryCode(String name) {
         'liechtenstein': 'LI',
         'andorra': 'AD',
         'monaco': 'MC',
+        'vatican city': 'VA',
+        'gibraltar': 'GI',
+        'guadeloupe': 'GP',
+        'french guiana': 'GF',
+        'canary islands': 'IC',
+        'åland islands': 'AX',
+        'channel islands': 'CHANNEL-ISLANDS',
+        'azores': 'AZORES',
+        'madeira': 'MADEIRA',
+        'martinique': 'MQ',
+        'mayotte': 'YT',
+        'réunion': 'RE',
+        'saint martin': 'MF',
+        'isle of man': 'IM',
+        'kosovo': 'XK',
+        'aland islands': 'AX',
+        'reunion': 'RE',
       }[normalized] ??
       '';
 }
@@ -997,5 +1014,31 @@ String _countryName(String code) =>
       'AE': 'United Arab Emirates',
       'SA': 'Saudi Arabia',
       'EU': 'Europe',
+      'VA': 'Vatican City',
+      'GI': 'Gibraltar',
+      'GP': 'Guadeloupe',
+      'GF': 'French Guiana',
+      'IC': 'Canary Islands',
+      'AX': 'Åland Islands',
+      'CHANNEL-ISLANDS': 'Channel Islands',
+      'AZORES': 'Azores',
+      'LI': 'Liechtenstein',
+      'MADEIRA': 'Madeira',
+      'MQ': 'Martinique',
+      'YT': 'Mayotte',
+      'MD': 'Moldova',
+      'RE': 'Réunion',
+      'MF': 'Saint Martin',
+      'MC': 'Monaco',
+      'IM': 'Isle of Man',
+      'XK': 'Kosovo',
+      'AL': 'Albania',
+      'BA': 'Bosnia and Herzegovina',
+      'ME': 'Montenegro',
+      'MK': 'North Macedonia',
+      'GE': 'Georgia',
+      'AM': 'Armenia',
+      'AZ': 'Azerbaijan',
+      'AD': 'Andorra',
     }[code] ??
     code;

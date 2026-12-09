@@ -8,7 +8,7 @@ Map<String, String> packageCoverageCountries(MobilePackage package) {
   final countries = <String, String>{};
   for (final country in package.supportedCountries) {
     final code = country.code.trim().toUpperCase();
-    if (RegExp(r'^[A-Z]{2}$').hasMatch(code) && code != 'EU' && code != 'WW') {
+    if ((RegExp(r'^[A-Z]{2}$').hasMatch(code) || const {'CHANNEL-ISLANDS', 'AZORES', 'MADEIRA'}.contains(code)) && code != 'EU' && code != 'WW') {
       countries[code == 'UK' ? 'GB' : code] = country.name;
     }
   }
@@ -41,9 +41,9 @@ Future<void> showPackageCoverage(BuildContext context, MobilePackage package) as
           else ...[
             SizedBox(height: 200, child: _CoverageMap(codes: countries.keys.toSet())),
             const SizedBox(height: 8),
-            Text('${countries.length} countries · Blue: listed coverage'),
+            Text('${countries.length} countries and territories · Blue: listed coverage'),
             const Text('Small territories may not be visible on the map; see the full list below.', style: TextStyle(fontSize: 11)),
-            Expanded(child: ListView(children: [for (final e in countries.entries) ListTile(dense: true, title: Text(e.value.isEmpty ? e.key : e.value), trailing: Text(e.key))])),
+            Expanded(child: ListView(children: [for (final e in countries.entries) ListTile(dense: true, title: Text(e.value.isEmpty ? e.key : e.value), trailing: e.key.length == 2 ? Text(e.key) : null)])),
           ],
         ],
       )),

@@ -244,4 +244,27 @@ void main() {
     expect(package.supportedCountries.map((item) => item.code), containsAll(['GB', 'DE', 'FR']));
     expect(package.supportedCountries.map((item) => item.code), isNot(contains('ES')));
   });
+
+  test('retains all reviewed Llamaya countries and territories', () {
+    final package = MobilePackage.fromJson({
+      'id': 'Pe_6a351b0d2b962',
+      'provider': 'cxtravel',
+      'destination_key': 'europe',
+      'network_details': {'countries': ["Germany", "Austria", "Belgium", "Bulgaria", "Cyprus", "Croatia", "Denmark", "Vatican City", "Slovakia", "Slovenia", "Spain", "Estonia", "Finland", "France", "Gibraltar", "Greece", "Guadeloupe", "French Guiana", "Hungary", "Canary Islands", "Ireland", "Iceland", "Åland Islands", "Channel Islands", "Italy", "Azores", "Latvia", "Liechtenstein", "Lithuania", "Luxembourg", "Madeira", "Malta", "Martinique", "Mayotte", "Moldova", "Norway", "Netherlands", "Poland", "Portugal", "Czech Republic", "United Kingdom", "Réunion", "Romania", "Saint Martin", "Sweden", "Switzerland", "Ukraine"]},
+    });
+    expect(package.supportedCountries, hasLength(47));
+    expect(package.supportedCountries.map((c) => c.code), containsAll(['IC', 'AZORES', 'MADEIRA', 'CHANNEL-ISLANDS', 'AX', 'CH']));
+    expect(package.supportedCountries.map((c) => c.code), isNot(contains('TR')));
+  });
+
+  test('retains all reviewed Vodafone countries and territories', () {
+    final package = MobilePackage.fromJson({
+      'id': 'Pe_698ad269e7883',
+      'provider': 'cxtravel',
+      'destination_key': 'europe',
+      'network_details': {'countries': ["Spain", "Belgium", "France", "Germany", "Italy", "Luxembourg", "Netherlands", "Denmark", "Ireland", "Greece", "Portugal", "Austria", "Finland", "Sweden", "Cyprus", "Czech Republic", "Estonia", "Hungary", "Latvia", "Lithuania", "Malta", "Poland", "Slovakia", "Slovenia", "Bulgaria", "Romania", "Croatia", "Iceland", "Liechtenstein", "Norway", "Switzerland", "Turkey", "Kosovo", "Vatican City", "Monaco", "United Kingdom", "Isle of Man", "Saint Martin", "Gibraltar"]},
+    });
+    expect(package.supportedCountries, hasLength(39));
+    expect(package.supportedCountries.map((c) => c.code), containsAll(['XK', 'IM', 'TR', 'CH', 'GI']));
+  });
 }
