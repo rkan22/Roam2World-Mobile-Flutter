@@ -1,10 +1,17 @@
 import '../../shared/formatters/order_package_name_formatter.dart';
 
 class OrderHistory {
-  const OrderHistory({required this.orders, required this.count});
+  const OrderHistory({
+    required this.orders,
+    required this.count,
+    this.hasMore = false,
+    this.totalCount,
+  });
 
   final List<MobileOrderSummary> orders;
   final int count;
+  final bool hasMore;
+  final int? totalCount;
 
   factory OrderHistory.fromResponse(dynamic response) {
     final root = Map<String, dynamic>.from(response as Map);
@@ -25,6 +32,8 @@ class OrderHistory {
         : const <MobileOrderSummary>[];
     return OrderHistory(
       orders: orders,
+      hasMore: data['has_more'] == true,
+      totalCount: int.tryParse('${data['total_count'] ?? ''}'),
       count:
           int.tryParse(
             (data['count'] ?? data['total'] ?? orders.length).toString(),
@@ -45,6 +54,11 @@ class MobileOrderSummary {
     required this.currency,
     required this.createdAt,
     required this.esimId,
+    this.provider = '',
+    this.paymentMethod = '',
+    this.orderType = '',
+    this.currencyStatus = 'verified',
+    this.physicalIccid = '',
   });
 
   final int id;
@@ -56,10 +70,26 @@ class MobileOrderSummary {
   final String currency;
   final DateTime? createdAt;
   final int? esimId;
+  final String provider;
+  final String paymentMethod;
+  final String orderType;
+  final String currencyStatus;
+  final String physicalIccid;
+  bool get hasVerifiedAmount =>
+      currencyStatus == 'verified' &&
+      const ['USD', 'EUR', 'TRY', 'GBP'].contains(currency) &&
+      amount.isFinite &&
+      amount >= 0;
+  bool get isPhysical => orderType == 'sim';
 
   factory MobileOrderSummary.fromJson(Map<String, dynamic> json) {
-    final rawAmount =
-        json['total_amount'] ?? json['price'] ?? json['amount'] ?? 0;
+    final rawAmount = json['total_amount'] ?? json['price'] ?? json['amount'];
+    final parsedAmount = double.tryParse(rawAmount?.toString() ?? '');
+    final validAmount =
+        parsedAmount != null && parsedAmount.isFinite && parsedAmount >= 0;
+    final verification = validAmount
+        ? (json['currency_status']?.toString() ?? 'unverified')
+        : 'unverified';
     final rawDate = json['created_at'] ?? json['created'] ?? json['order_date'];
     final rawPackageName =
         json['package_name']?.toString() ??
@@ -74,10 +104,17 @@ class MobileOrderSummary {
           json['delivery_recipient_name']?.toString() ??
           '',
       status: json['status']?.toString() ?? 'pending',
-      amount: double.tryParse(rawAmount.toString()) ?? 0,
-      currency: json['currency']?.toString() ?? 'USD',
+      amount: validAmount ? parsedAmount : 0,
+      currency: verification == 'verified'
+          ? (json['currency']?.toString().trim().toUpperCase() ?? '')
+          : '',
+      currencyStatus: verification,
+      physicalIccid: json['physical_iccid']?.toString() ?? '',
       createdAt: rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
       esimId: int.tryParse((json['esim_id'] ?? '').toString()),
+      provider: json['provider']?.toString() ?? '',
+      paymentMethod: json['customer_payment_method']?.toString() ?? '',
+      orderType: json['order_type']?.toString().toLowerCase() ?? '',
     );
   }
 
@@ -91,7 +128,14 @@ class MobileOrderSummary {
     currency: currency,
     createdAt: createdAt,
     esimId: esimId,
+    provider: provider,
+    paymentMethod: paymentMethod,
+    orderType: orderType,
+    currencyStatus: currencyStatus,
+    physicalIccid: physicalIccid,
   );
 
-  String get formattedAmount => '$currency ${amount.toStringAsFixed(2)}';
+  String get formattedAmount => hasVerifiedAmount
+      ? '$currency ${amount.toStringAsFixed(2)}'
+      : 'Unverified amount';
 }

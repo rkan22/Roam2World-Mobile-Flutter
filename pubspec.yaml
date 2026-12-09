@@ -14,6 +14,7 @@ dependencies:
     sdk: flutter
 
   flutter_svg: ^2.0.10+1
+  country_icons: ^3.0.0
   cupertino_icons: ^1.0.8
   dio: ^5.10.0
   flutter_secure_storage: ^10.3.1
@@ -55,6 +56,9 @@ dependencies:
   local_auth: ^3.0.2
   firebase_crashlytics: ^5.2.7
   share_plus: ^12.0.2
+  pdf: ^3.11.3
+  # Keep compatible with the archive version supported by pdf.
+  image: 4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -67,9 +71,11 @@ flutter:
   assets:
     - assets/catalog/europe.png
     - assets/branding/
+    - assets/fonts/
     - assets/onboarding/
     - assets/images/lpa/
     - assets/images/products/
     - assets/images/dashboard/
+    - assets/images/profile/
   config:
     enable-swift-package-manager: false

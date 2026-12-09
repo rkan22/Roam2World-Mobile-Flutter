@@ -11,6 +11,7 @@ class _FakePackagesRepository extends PackagesRepository {
 
   @override
   Future<PackageCatalog> fetchPackages({
+    bool forCatalogControls = false,
     String? search,
     String? destination,
     String? packageType,

@@ -6,6 +6,7 @@ import '../../core/cache/timed_cache.dart';
 import '../../core/storage/token_storage.dart';
 import 'package_catalog.dart';
 import 'masorange_catalog.dart';
+import 'airhub_catalog.dart';
 
 class PackagesRepository {
   PackagesRepository({ApiClient? apiClient})
@@ -24,12 +25,13 @@ class PackagesRepository {
     String? packageType,
     int limit = 250,
     bool forceRefresh = false,
+    bool forCatalogControls = false,
   }) async {
     lastFetchUsedStale = false;
     lastFetchIncomplete = false;
     lastPricingIncomplete = false;
     final profile = await TokenStorage().readProfile();
-    final role = profile?['role']?.toString() ?? '';
+    final role = (profile?['role']?.toString() ?? '').trim().toLowerCase();
     final account = profile?['id'] ?? profile?['user_id'] ?? profile?['email'];
     final normalizedSearch = search?.trim() ?? '';
     final normalizedDestination = destination?.trim() ?? '';
@@ -41,14 +43,13 @@ class PackagesRepository {
       normalizedDestination.toLowerCase(),
       normalizedType.toLowerCase(),
       limit.toString(),
+      forCatalogControls.toString(),
     ].join('|');
 
-    final cache = account == null
-        ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3))
-        : _caches.putIfAbsent(
-            cacheKey,
-            () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
-          );
+    final cache = account == null ? TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)) : _caches.putIfAbsent(
+      cacheKey,
+      () => TimedCache<PackageCatalog>(ttl: const Duration(minutes: 3)),
+    );
     if (!forceRefresh) {
       final cached = cache.value;
       if (cached != null) return cached;
@@ -66,11 +67,6 @@ class PackagesRepository {
       final externalCatalogsFuture = Future.wait<PackageCatalog>([
         _fetchWorldmoveCatalog(),
         _fetchManualCatalog(),
-        _fetchFirstProviderSource(
-          ApiEndpoints.airhubCatalogSources,
-          provider: 'airhub',
-          displayProvider: 'Vodafone',
-        ),
         _fetchFirstProviderSource(
           ApiEndpoints.flexnetCatalogSources,
           provider: 'flexnet',
@@ -93,7 +89,7 @@ class PackagesRepository {
         for (final package in page.packages) {
           // TGT catalog has a dedicated backend-authoritative endpoint.
           // Ignore stale or duplicated TGT rows from the unified endpoint.
-          if (_isTgtProvider(package) ||
+          if (package.provider.toLowerCase() == 'airhub' || _isTgtProvider(package) ||
               _isHiddenProvider(package) ||
               !_providerPackageAllowed(package)) {
             continue;
@@ -115,6 +111,18 @@ class PackagesRepository {
 
       final partnerCatalogs = await partnerCatalogsFuture;
       final externalCatalogs = await externalCatalogsFuture;
+      if (kDebugMode) {
+        for (var i = 0; i < partnerCatalogs.length; i++) {
+          final rows = partnerCatalogs[i].packages;
+          debugPrint('[catalog] partner source $i: ${rows.length} rows');
+          for (final p in rows) {
+            debugPrint('[catalog] partner: ${p.provider} | ${p.id} | ${p.operatorKey} | ${p.packageType}');
+          }
+        }
+        for (final p in externalCatalogs.expand((catalog) => catalog.packages)) {
+          debugPrint('[catalog] external: ${p.provider} | ${p.id} | ${p.operatorKey}');
+        }
+      }
       // Prefer account-priced partner DTOs over legacy curated rows.
       for (final catalog in partnerCatalogs) {
         for (final package in catalog.packages) {
@@ -136,6 +144,28 @@ class PackagesRepository {
 
       packages.addAll(await _applyCentralPricing(externalPackages));
 
+      final governance = <String, Map<String, dynamic>>{};
+      if (role == 'reseller' || role == 'dealer') {
+        final rules = await _apiClient.get<List<dynamic>>(
+          '/api/v1/catalog-governance/effective/',
+          parser: (raw) {
+            if (raw is! Map || raw['success'] != true || raw['rules'] is! List) {
+              throw const FormatException('Catalog governance unavailable');
+            }
+            return raw['rules'] as List;
+          },
+        );
+        for (final row in rules) {
+          if (row is! Map || row['package_id'] is! String) {
+            throw const FormatException('Invalid catalog governance rule');
+          }
+          final id = row['package_id'] as String;
+          if (governance.containsKey(id)) {
+            throw const FormatException('Duplicate catalog governance rule');
+          }
+          governance[id] = Map<String, dynamic>.from(row);
+        }
+      }
       final term = normalizedSearch.toLowerCase();
       final filtered =
           packages.where((package) {
@@ -143,6 +173,8 @@ class PackagesRepository {
                 !_providerPackageAllowed(package)) {
               return false;
             }
+            final rule = governance[package.id];
+            if (!forCatalogControls && (rule?['hidden'] == true || rule?['available'] == false)) return false;
             if (normalizedDestination.isNotEmpty &&
                 package.destinationKey.toLowerCase() !=
                     normalizedDestination.toLowerCase()) {
@@ -171,18 +203,30 @@ class PackagesRepository {
             final bTurkey = b.operatorKey == 'turkey';
             if (aTurkey != bTurkey) return aTurkey ? -1 : 1;
 
+            final aFeatured = governance[a.id]?['featured'] == true || governance[a.id]?['recommended'] == true;
+            final bFeatured = governance[b.id]?['featured'] == true || governance[b.id]?['recommended'] == true;
+            if (!forCatalogControls && aFeatured != bFeatured) return aFeatured ? -1 : 1;
             final priceCompare = a.price.compareTo(b.price);
             if (priceCompare != 0) return priceCompare;
 
             return a.name.toLowerCase().compareTo(b.name.toLowerCase());
           });
 
+      if (kDebugMode) {
+        debugPrint('[catalog] role=$role, merged=${packages.length}, visible=${filtered.length}, incomplete=$lastFetchIncomplete');
+        for (final p in packages) {
+          final rule = governance[p.id];
+          if (rule?['hidden'] == true || rule?['available'] == false) {
+            debugPrint('[catalog] governance excluded: ${p.provider} | ${p.id}');
+          }
+        }
+      }
       final catalog = PackageCatalog(packages: filtered, hasMore: hasMore);
       if (!lastFetchIncomplete && !lastPricingIncomplete) cache.set(catalog);
       return catalog;
     } catch (_) {
       final stale = cache.staleValue;
-      if (stale != null) {
+      if (stale != null && role != 'reseller' && role != 'dealer') {
         lastFetchUsedStale = true;
         return stale;
       }
@@ -202,11 +246,7 @@ class PackagesRepository {
     try {
       return await _apiClient.get<PackageCatalog>(
         ApiEndpoints.mobileWorldmovePackages,
-        queryParameters: const {
-          'scope': 'all',
-          'daily_topup_preview': '1',
-          'turkey_premium_preview': '1',
-        },
+        queryParameters: const {'scope': 'all', 'daily_topup_preview': '1', 'turkey_premium_preview': '1'},
         parser: PackageCatalog.fromWorldmoveResponse,
       );
     } catch (_) {
@@ -289,13 +329,8 @@ class PackagesRepository {
             }
             if (pricing['is_price_visible'] != true) continue;
             final price = double.tryParse('${pricing['charge_amount']}');
-            final currency = pricing['currency']
-                ?.toString()
-                .trim()
-                .toUpperCase();
-            if (price == null ||
-                !price.isFinite ||
-                price <= 0 ||
+            final currency = pricing['currency']?.toString().trim().toUpperCase();
+            if (price == null || !price.isFinite || price <= 0 ||
                 currency != item.currency.toUpperCase()) {
               lastPricingIncomplete = true;
               continue;
@@ -347,33 +382,18 @@ class PackagesRepository {
     if (role != 'reseller' && role != 'dealer') return const [];
     return Future.wait([
       _fetchMasOrangePreviews(),
+      _fetchAirhubCatalog(),
       _fetchCxtravelPhysical(),
       _fetchPartner('/api/v1/tsim/combined-catalog/', 'tsim', 'Pluscell'),
-      _fetchPartner(
-        '/api/v1/tsim/physical-ota-catalog/',
-        'tsim',
-        'Pluscell',
-        physicalOta: true,
-      ),
-      _fetchPartner(
-        '/api/v1/activationsim/sales/packages/',
-        'activationsim',
-        'Llamaya',
-      ),
-      _fetchPartner(
-        '/api/v1/activationsim/sales/movistar/catalog-preview/',
-        'activationsim',
-        'Movistar',
-        movistar: true,
-      ),
-      _fetchPartner(
-        role == 'dealer'
-            ? '/api/v1/cxtravel/dealer-catalog-preview/'
-            : '/api/v1/cxtravel/reseller-pricing-catalog/',
-        'cxtravel',
-        'Travel plans',
-        cxtravel: true,
-      ),
+      _fetchPartner('/api/v1/tsim/physical-ota-catalog/', 'tsim', 'Pluscell',
+          physicalOta: true),
+      _fetchPartner('/api/v1/activationsim/sales/packages/', 'activationsim', 'Llamaya'),
+      _fetchPartner('/api/v1/activationsim/sales/movistar/catalog-preview/',
+          'activationsim', 'Movistar', movistar: true),
+      _fetchPartner(role == 'dealer'
+          ? '/api/v1/cxtravel/dealer-catalog-preview/'
+          : '/api/v1/cxtravel/reseller-pricing-catalog/',
+          'cxtravel', 'Travel plans', cxtravel: true),
     ]);
   }
 
@@ -385,44 +405,43 @@ class PackagesRepository {
         parser: (response) {
           final root = response as Map;
           final rows = root['packages'];
-          if (rows is! List)
-            throw const FormatException('Invalid physical catalog');
-          const skus = {
-            'Ps_6afbfc0892b9a': 25,
-            'Ps_6afbfc089461c': 50,
-            'Ps_6afbfc089611c': 80,
-          };
+          if (rows is! List) throw const FormatException('Invalid physical catalog');
+          const skus = {'Ps_6afbfc0892b9a': 25, 'Ps_6afbfc089461c': 50, 'Ps_6afbfc089611c': 80};
           final plans = <MobilePackage>[];
           for (final row in rows.whereType<Map>()) {
             final id = row['package_id'];
-            if (!skus.containsKey(id) ||
-                row['allowance_gb'] != skus[id] ||
-                row['duration_days'] != 27)
+            if (!skus.containsKey(id) || row['allowance_gb'] != skus[id] ||
+                row['duration_days'] != 27) {
               continue;
+            }
             final price = double.tryParse('${row['price_eur']}');
-            final visible =
-                row['pricing_configured'] == true &&
-                price != null &&
-                price.isFinite &&
-                price > 0;
-            plans.add(
-              MobilePackage.fromJson({
-                'id': id, 'provider': 'cxtravel', 'operator_id': 'llamaya',
-                'display_brand': 'Llamaya',
-                'name': 'Llamaya ${skus[id]} GB 27 Days',
-                'package_type': 'simcard',
-                'data_gb': skus[id],
-                'validity_days': 27,
-                'destination_key': 'europe', 'destination': 'Europe',
-                'currency': 'EUR', 'price': visible ? price : 0,
-                'is_price_visible': visible,
-                // Allows entry to verification screen, not authorization to charge.
-                'purchase_enabled': visible,
-              }),
-            );
+            final visible = row['pricing_configured'] == true &&
+                price != null && price.isFinite && price > 0;
+            plans.add(MobilePackage.fromJson({
+              'id': id, 'provider': 'cxtravel', 'operator_id': 'llamaya',
+              'display_brand': 'Llamaya', 'name': 'Llamaya ${skus[id]} GB 27 Days',
+              'package_type': 'simcard', 'data_gb': skus[id], 'validity_days': 27,
+              'destination_key': 'europe', 'destination': 'Europe',
+              'currency': 'EUR', 'price': visible ? price : 0,
+              'is_price_visible': visible,
+              // Allows entry to verification screen, not authorization to charge.
+              'purchase_enabled': visible,
+            }));
           }
           return PackageCatalog(packages: plans, hasMore: false);
         },
+      );
+    } catch (_) {
+      lastFetchIncomplete = true;
+      return const PackageCatalog(packages: [], hasMore: false);
+    }
+  }
+
+  Future<PackageCatalog> _fetchAirhubCatalog() async {
+    try {
+      return await _apiClient.get<PackageCatalog>(
+        '/api/v1/mobile/b2b/airhub/vodafone-europe/packages/',
+        parser: parseAirhubCatalog,
       );
     } catch (_) {
       lastFetchIncomplete = true;
@@ -463,27 +482,15 @@ class PackagesRepository {
     }
   }
 
-  Future<PackageCatalog> _fetchPartner(
-    String path,
-    String provider,
-    String label, {
-    bool physicalOta = false,
-    bool movistar = false,
-    bool cxtravel = false,
-  }) async {
+  Future<PackageCatalog> _fetchPartner(String path, String provider, String label,
+      {bool physicalOta = false, bool movistar = false, bool cxtravel = false}) async {
     try {
-      return await _apiClient.get<PackageCatalog>(
-        path,
-        parser: (response) => PackageCatalog.fromPartnerResponse(
-          response,
-          provider: provider,
-          displayProvider: label,
-          physicalOta: physicalOta,
-          movistar: movistar,
-          cxtravel: cxtravel,
-        ),
-      );
-    } catch (_) {
+      return await _apiClient.get<PackageCatalog>(path,
+        parser: (response) => PackageCatalog.fromPartnerResponse(response,
+          provider: provider, displayProvider: label,
+          physicalOta: physicalOta, movistar: movistar, cxtravel: cxtravel));
+    } catch (error) {
+      if (kDebugMode) debugPrint('[catalog] partner failure: $provider $path (${error.runtimeType})');
       lastFetchIncomplete = true;
       return const PackageCatalog(packages: [], hasMore: false);
     }

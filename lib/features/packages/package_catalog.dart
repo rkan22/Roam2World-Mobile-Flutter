@@ -83,12 +83,8 @@ class PackageCatalog {
       if (value['success'] == false) {
         throw const FormatException('Partner catalog unavailable');
       }
-      value =
-          value['products'] ??
-          value['data'] ??
-          value['results'] ??
-          value['packages'] ??
-          value['items'];
+      value = value['products'] ?? value['data'] ?? value['results'] ??
+          value['packages'] ?? value['items'];
     }
     if (value is! List) throw const FormatException('Invalid partner catalog');
     final packages = <MobilePackage>[];
@@ -96,32 +92,15 @@ class PackageCatalog {
       final row = Map<String, dynamic>.from(raw);
       if (row['is_hidden'] == true || row['sales_status'] == 'hidden') continue;
       if (physicalOta && row['physical_ota_catalog'] != true) continue;
-      final id =
-          (row['id'] ??
-                  row['package_id'] ??
-                  row['channel_dataplan_id'] ??
-                  row['sku'] ??
-                  '')
-              .toString()
-              .trim();
+      final id = (row['id'] ?? row['package_id'] ?? row['channel_dataplan_id'] ??
+          row['sku'] ?? '').toString().trim();
       if (id.isEmpty || (movistar && !id.startsWith('MOVISTAR-UNL-'))) continue;
       if (physicalOta && !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(id)) continue;
-      final brand =
-          (row['display_brand'] ??
-                  row['operatorName'] ??
-                  row['display_provider'] ??
-                  row['operator'] ??
-                  displayProvider)
-              .toString();
-      var key = (row['operator_id'] ?? row['operatorId'] ?? '')
-          .toString()
-          .toLowerCase();
+      final brand = (row['display_brand'] ?? row['operatorName'] ??
+          row['display_provider'] ?? row['operator'] ?? displayProvider).toString();
+      var key = (row['operator_id'] ?? row['operatorId'] ?? '').toString().toLowerCase();
       if (provider == 'activationsim' &&
-          const [
-            'lyca',
-            'lycamobile',
-            'llamaya',
-          ].contains(brand.toLowerCase())) {
+          const ['lyca', 'lycamobile', 'llamaya'].contains(brand.toLowerCase())) {
         key = 'llamaya';
       }
       if (provider == 'tsim' && key == 'pluscell') key = 'balcell';
@@ -132,69 +111,56 @@ class PackageCatalog {
           ? (row['dealer_price_eur'] ?? row['reseller_buy_price_eur'])
           : row['price'];
       final amount = double.tryParse('$rawPrice');
-      final visible =
-          amount != null &&
-          amount.isFinite &&
-          amount > 0 &&
+      final visible = amount != null && amount.isFinite && amount > 0 &&
           (cxtravel || row['is_price_visible'] == true);
-      if (cxtravel &&
-          (!visible ||
-              row['kind'] != 'esim' ||
-              row['catalog_visible'] != false ||
-              row['checkout_enabled'] != false))
+      // Both priced previews and released commercial DTOs are valid catalog
+      // entries. Checkout remains independently guarded below.
+      if (cxtravel && (!visible || row['kind'] != 'esim' ||
+          row['test_order'] == true)) {
         continue;
-      packages.add(
-        MobilePackage.fromJson({
-          ...row,
-          'id': id,
-          'provider': provider,
-          'operator_id': key,
-          'display_brand': key == 'llamaya'
-              ? 'Llamaya'
-              : key == 'ctexcel'
-              ? 'CTExcel'
-              : movistar
-              ? 'Movistar'
-              : brand,
-          'display_provider': key == 'llamaya' ? 'Llamaya' : brand,
-          'name':
-              row['name'] ??
-              row['product_name'] ??
-              row['channel_dataplan_name'] ??
-              id,
-          'package_type': physicalOta
-              ? 'simcard'
-              : row['package_type'] ?? row['type'] ?? 'esim',
-          'validity_days':
-              row['validity_days'] ??
-              row['validityDays'] ??
-              row['duration_days'],
-          'data_gb': row['data_gb'] ?? row['dataGb'],
-          'data_unlimited': movistar || row['data_unlimited'] == true,
-          'currency': cxtravel || movistar ? 'EUR' : row['currency'] ?? 'USD',
-          'price': visible ? amount : 0,
-          'final_price': visible ? amount : 0,
-          'is_price_visible': visible,
-          'isPriceVisible': visible,
-          // Dedicated mobile checkout adapters must be verified before release.
-          'purchase_enabled':
-              (provider == 'activationsim' &&
-                  !movistar &&
-                  key == 'llamaya' &&
-                  row['is_available'] == true &&
-                  row['catalog_status'] == 'active' &&
-                  row['is_price_visible'] == true &&
-                  row['currency'] == 'USD' &&
-                  const ['esim', 'simcard'].contains(row['package_type'])) ||
-              provider == 'tsim' &&
-                  row['purchase_enabled'] == true &&
-                  row['is_available'] != false &&
-                  row['stock'] != false &&
-                  row['catalogPreview'] != true &&
-                  row['catalog_preview'] != true &&
-                  RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(id),
-        }),
-      );
+      }
+      if (cxtravel && key.isEmpty) {
+        final operator = (row['operator'] ?? brand).toString().toLowerCase();
+        if (operator == 'orange-es') key = 'orange-spain';
+        if (operator == 'llamaya-es') key = 'llamaya';
+        if (operator == 'ctexcel-uk') key = 'ctexcel';
+        if (operator.startsWith('vodafone')) key = 'vodafone';
+      }
+      packages.add(MobilePackage.fromJson({
+        ...row,
+        'id': id,
+        'provider': provider,
+        'operator_id': key,
+        'display_brand': key == 'llamaya' ? 'Llamaya' :
+            key == 'ctexcel' ? 'CTExcel' : movistar ? 'Movistar' : brand,
+        'display_provider': key == 'llamaya' ? 'Llamaya' : brand,
+        'name': row['name'] ?? row['product_name'] ?? row['channel_dataplan_name'] ?? id,
+        'package_type': physicalOta ? 'simcard' : row['package_type'] ?? row['type'] ?? 'esim',
+        'validity_days': row['validity_days'] ?? row['validityDays'] ?? row['duration_days'],
+        if (cxtravel && const {'orange-spain', 'llamaya', 'ctexcel', 'vodafone'}.contains(key))
+          'destination_key': 'europe',
+        if (cxtravel && const {'orange-spain', 'llamaya', 'ctexcel', 'vodafone'}.contains(key))
+          'destination': 'Europe',
+        if (cxtravel && row['supported_countries'] == null && row['network_details'] is Map)
+          'supported_countries': (row['network_details'] as Map)['countries'],
+        'data_gb': row['data_gb'] ?? row['dataGb'],
+        'data_unlimited': movistar || row['data_unlimited'] == true,
+        'currency': cxtravel || movistar ? 'EUR' : row['currency'] ?? 'USD',
+        'price': visible ? amount : 0,
+        'final_price': visible ? amount : 0,
+        'is_price_visible': visible,
+        'isPriceVisible': visible,
+        // Dedicated mobile checkout adapters must be verified before release.
+        'purchase_enabled': (provider == 'activationsim' && !movistar && key == 'llamaya' &&
+            row['is_available'] == true && row['catalog_status'] == 'active' &&
+            row['is_price_visible'] == true && row['currency'] == 'USD' &&
+            const ['esim', 'simcard'].contains(row['package_type'])) ||
+            provider == 'tsim' &&
+            row['purchase_enabled'] == true &&
+            row['is_available'] != false && row['stock'] != false &&
+            row['catalogPreview'] != true && row['catalog_preview'] != true &&
+            RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(id),
+      }));
     }
     return PackageCatalog(packages: packages, hasMore: false);
   }
@@ -396,28 +362,16 @@ class MobilePackage {
       packageType: _type(json, identity, provider),
       countryCode: countryCode,
       isFeatured: json['is_featured'] == true || json['isFeatured'] == true,
-      purchaseEnabled:
-          json['purchase_enabled'] != false &&
-          json['checkout_enabled'] != false &&
-          json['is_available'] != false &&
-          json['stock'] != false &&
-          json['catalogPreview'] != true &&
-          !const [
-            'hidden',
-            'out_of_stock',
-            'coming_soon',
-          ].contains(json['sales_status']),
-      dailyQuoteUsd:
-          json['preview_pricing'] is Map &&
-              json['preview_pricing']['currency'] == 'USD'
-          ? double.tryParse('${json['preview_pricing']['charge_amount']}')
-          : null,
-      dailyReleased:
-          json['purchase_enabled'] == true &&
-          json['checkout_enabled'] == true &&
-          json['stock'] == true &&
-          json['is_available'] == true &&
-          json['catalogPreview'] != true &&
+      purchaseEnabled: json['purchase_enabled'] != false &&
+          json['checkout_enabled'] != false && json['is_available'] != false &&
+          json['stock'] != false && json['catalogPreview'] != true &&
+          !const ['hidden', 'out_of_stock', 'coming_soon'].contains(json['sales_status']),
+      dailyQuoteUsd: json['preview_pricing'] is Map &&
+          json['preview_pricing']['currency'] == 'USD'
+          ? double.tryParse('${json['preview_pricing']['charge_amount']}') : null,
+      dailyReleased: json['purchase_enabled'] == true &&
+          json['checkout_enabled'] == true && json['stock'] == true &&
+          json['is_available'] == true && json['catalogPreview'] != true &&
           json['catalog_preview'] != true,
       publicOperatorKey: _text(json, ['operator_id', 'operatorId']),
       isPriceVisible:
@@ -488,25 +442,17 @@ class MobilePackage {
   );
 
   int? get worldmoveDailyDays {
-    if (provider.toLowerCase() != 'worldmove' || packageType != 'simcard')
-      return null;
-    final match = RegExp(
-      r'^(?:WM-EU-B-10GB-(7|10|15|20|30)|WM-TR-10MAX-(5|10|15|20|30))D$',
-      caseSensitive: false,
-    ).firstMatch(id);
+    if (provider.toLowerCase() != 'worldmove' || packageType != 'simcard') return null;
+    final match = RegExp(r'^(?:WM-EU-B-10GB-(7|10|15|20|30)|WM-TR-10MAX-(5|10|15|20|30))D$',
+        caseSensitive: false).firstMatch(id);
     return int.tryParse(match?.group(1) ?? match?.group(2) ?? '');
   }
 
-  bool get canPurchase =>
-      isPriceAvailable &&
-      purchaseEnabled &&
+  bool get canPurchase => isPriceAvailable && purchaseEnabled &&
       (worldmoveDailyDays == null ||
-          (dailyReleased &&
-              dailyQuoteUsd != null &&
-              dailyQuoteUsd!.isFinite &&
-              dailyQuoteUsd! > 0 &&
-              currency == 'USD' &&
-              (price - dailyQuoteUsd!).abs() < .005));
+        (dailyReleased && dailyQuoteUsd != null && dailyQuoteUsd!.isFinite &&
+         dailyQuoteUsd! > 0 && currency == 'USD' &&
+         (price - dailyQuoteUsd!).abs() < .005));
 
   String get operatorKey {
     if (publicOperatorKey.isNotEmpty) {
