@@ -114,7 +114,7 @@ class PackageDetailScreen extends StatelessWidget {
           _CoverageInformationRow(package: package),
           if (package.description.trim().isNotEmpty || !package.canPurchase) ...[
             const SizedBox(height: 12),
-            _OverviewCard(package: package, isPhysical: physical),
+            _OverviewCard(package: package),
           ],
 
               ]),
@@ -205,10 +205,9 @@ class _ProductCard extends StatelessWidget {
 }
 
 class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.package, required this.isPhysical});
+  const _OverviewCard({required this.package});
 
   final MobilePackage package;
-  final bool isPhysical;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +224,7 @@ class _OverviewCard extends StatelessWidget {
             package.description.trim().isEmpty ? fallback : package.description,
             style: TextStyle(color: _muted(context), height: 1.5),
           ),
+          if (!package.canPurchase) ...[
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
@@ -242,11 +242,7 @@ class _OverviewCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    !package.canPurchase
-                        ? 'This package is currently unavailable for checkout.'
-                        : isPhysical
-                            ? 'This SIM Card is available for B2B ordering.'
-                            : 'This eSIM can be provisioned after checkout.',
+                    'This package is currently unavailable for checkout.',
                     style: TextStyle(
                       color: _ink(context),
                       fontWeight: FontWeight.w700,
@@ -256,6 +252,7 @@ class _OverviewCard extends StatelessWidget {
               ],
             ),
           ),
+          ],
         ],
       ),
     );

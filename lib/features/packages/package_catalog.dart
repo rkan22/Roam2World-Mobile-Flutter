@@ -315,7 +315,12 @@ class MobilePackage {
     if (destinationKey == 'world') destinationKey = 'global';
     if (destinationKey == 'turkiye') destinationKey = 'turkey';
 
-    final countryCode = first.code.toUpperCase();
+    final operator = _text(json, ['operator_id', 'operatorId', 'display_brand', 'display_provider']).toLowerCase();
+    final llamayaEurope = provider.toLowerCase() == 'activationsim' &&
+        (const {'llamaya', 'lyca', 'lycamobile'}.contains(operator) ||
+         identity.toUpperCase().startsWith('LYCA-'));
+    if (llamayaEurope) destinationKey = 'europe';
+    final countryCode = destinationKey == 'europe' ? 'EU' : first.code.toUpperCase();
 
     var destination = rawDestination.isNotEmpty
         ? rawDestination
@@ -381,7 +386,7 @@ class MobilePackage {
               !json.containsKey('isPriceVisible') &&
               price > 0),
       badgeLabel: _badgeLabel(json),
-      description: _description(json),
+      description: llamayaEurope ? _llamayaDescription(json) : _description(json),
       supportedCountries: countries,
       renewalLabel: renewalLabel.isEmpty ? 'Not specified' : renewalLabel,
       voiceSmsLabel: voiceSmsLabel.isEmpty ? 'Not specified' : voiceSmsLabel,
@@ -686,6 +691,14 @@ class MobilePackage {
     }
 
     return result;
+  }
+
+  static String _llamayaDescription(Map<String, dynamic> j) {
+    final original = _description(j);
+    return original.replaceAllMapped(
+      RegExp(r'Includes minutes to GB nac, RLAH\+UK\+Suiza y\s*(\d+)\s*Gb', caseSensitive: false),
+      (m) => 'Includes minutes and ${m[1]} GB of data. Roaming coverage: EU, UK and Switzerland.',
+    );
   }
 
   static String _description(Map<String, dynamic> j) {

@@ -327,4 +327,20 @@ void main() {
     }
   });
 
+  test('Llamaya regional plan uses Europe rather than first coverage country', () {
+    final package = MobilePackage.fromJson({
+      'id': 'LYCA-ESIM-50', 'provider': 'activationsim',
+      'operator_id': 'llamaya', 'name': 'Travel 30',
+      'data_gb': 50, 'validity_days': 28, 'price': 12.30,
+      'supported_countries': ['Austria', 'Belgium', 'Spain'],
+      'description': 'Includes minutes to GB nac, RLAH+UK+Suiza y 50Gb',
+    });
+    expect(package.destination, 'Europe');
+    expect(package.destinationKey, 'europe');
+    expect(package.countryCode, 'EU');
+    expect(package.supportedCountries.map((c) => c.code), ['AT', 'BE', 'ES']);
+    expect(package.price, 12.30);
+    expect(package.description, contains('50 GB'));
+  });
+
 }

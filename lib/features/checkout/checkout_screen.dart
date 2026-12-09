@@ -82,6 +82,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'tsim',
       ].contains(widget.package.provider.toLowerCase());
 
+  bool get _fieldsReady {
+    if (_registeredCheckout && (_customer?.id == null || _customer!.id! <= 0)) return false;
+    if (_masorange || _cxphysical) return true;
+    if (_registeredCheckout && _paymentMethod == null) return false;
+    if (_llamaya) {
+      try {
+        _identity.toPayload(physical: _llamayaPhysical);
+      } on FormatException {
+        return false;
+      }
+    }
+    if (_tsimPhysical && !RegExp(r'^[0-9]{19,20}$').hasMatch(_simNumberController.text.trim())) return false;
+    if (widget.package.provider.toLowerCase() == 'worldmove' &&
+        widget.package.packageType == 'simcard' &&
+        _simNumberController.text.replaceAll(RegExp(r'\D'), '').length != 20) return false;
+    if (!_registeredCheckout) {
+      return _firstNameController.text.trim().isNotEmpty &&
+          _lastNameController.text.trim().isNotEmpty &&
+          _phoneController.text.replaceAll(RegExp(r'\D'), '').length >= 7;
+    }
+    return true;
+  }
+
   bool _accepted = false;
   bool _submitting = false;
   String? _error;
@@ -306,9 +329,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         controller: controller,
         enabled: !_submitting,
         maxLength: maxLength,
+        onChanged: (_) => setState(() => _accepted = false),
         keyboardType: keyboard,
         autocorrect: false,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, counterText: '', isDense: true),
         validator: (value) => (value ?? '').trim().isEmpty ? 'Required' : null,
       ),
     );
@@ -317,8 +341,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       children: [
         const SizedBox(height: 16),
         const Text('Customer identity for activation'),
-        field(_identityName, 'Legal first name', maxLength: 100),
-        field(_identitySurname, 'Legal surname', maxLength: 100),
+        Row(children: [
+          Expanded(child: field(_identityName, 'Legal first name', maxLength: 100)),
+          const SizedBox(width: 8),
+          Expanded(child: field(_identitySurname, 'Legal surname', maxLength: 100)),
+        ]),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _identityType,
@@ -337,7 +364,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ],
           onChanged: _submitting
               ? null
-              : (value) => setState(() => _identityType = value ?? 'passport'),
+              : (value) => setState(() { _identityType = value ?? 'passport'; _accepted = false; }),
         ),
         field(_identityDocument, 'Document number', maxLength: 64),
         field(
@@ -365,8 +392,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _accepted = false;
       _otaQuote = null;
       if (_llamaya) {
-        _identityName.clear();
-        _identitySurname.clear();
+        final parts = customer.name.trim().split(RegExp(r'\s+'));
+        _identityName.text = parts.length > 1 ? parts.take(parts.length - 1).join(' ') : customer.name.trim();
+        _identitySurname.text = parts.length > 1 ? parts.last : '';
         _identityDocument.clear();
         _identityBirth.clear();
         _identityNationality.clear();
@@ -432,7 +460,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ],
             onChanged: _submitting
                 ? null
-                : (value) => setState(() => _paymentMethod = value),
+                : (value) => setState(() { _paymentMethod = value; _accepted = false; }),
             validator: (value) =>
                 value == null ? 'Select payment method' : null,
           ),
@@ -498,13 +526,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           if (_registeredCheckout) ...[
                             _registeredCustomerFields(),
-                            if (_llamaya) _llamayaIdentityFields(),
+                            if (_llamaya && _customer != null) _llamayaIdentityFields(),
                           ] else ...[
                             Row(
                               children: [
                                 Expanded(
                                   child: TextFormField(
                                     controller: _firstNameController,
+                                    onChanged: (_) => setState(() => _accepted = false),
                                     enabled: !_submitting,
                                     textInputAction: TextInputAction.next,
                                     textCapitalization:
@@ -522,6 +551,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 Expanded(
                                   child: TextFormField(
                                     controller: _lastNameController,
+                                    onChanged: (_) => setState(() => _accepted = false),
                                     enabled: !_submitting,
                                     textInputAction: TextInputAction.next,
                                     textCapitalization:
@@ -540,6 +570,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             const SizedBox(height: 12),
                             TextFormField(
                               controller: _phoneController,
+                                    onChanged: (_) => setState(() => _accepted = false),
                               enabled: !_submitting,
                               keyboardType: TextInputType.phone,
                               textInputAction: requiresSimIdentifier
@@ -590,10 +621,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               autocorrect: false,
                               enableSuggestions: false,
                               maxLength: requiresTgtIccid ? 22 : 20,
+                              onChanged: (_) => setState(() { _accepted = false; _otaQuote = null; }),
                               onFieldSubmitted: (_) {
                                 FocusManager.instance.primaryFocus?.unfocus();
                               },
                               decoration: InputDecoration(
+                                counterText: '',
                                 labelText: _llamayaPhysical
                                     ? 'SIM ICCID (19–20 digits)'
                                     : _tsimPhysical
@@ -662,12 +695,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
-                    _SectionCard(
-                      step: '3',
-                      title: 'Final confirmation',
-                      subtitle:
-                          'Provisioning starts after the backend accepts this order.',
-                      child: CheckboxListTile(
+                    CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                         value: _accepted,
@@ -684,10 +712,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           'Customer and package information is correct',
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        subtitle: const Text(
-                          'The package price will be deducted from the business wallet.',
-                        ),
-                      ),
+                        subtitle: const Text('The package price will be deducted from the business wallet.'),
                     ),
                   ],
                   if (_error != null) ...[
@@ -707,6 +732,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               keyboardOpen: keyboardOpen,
               dedicated: _masorange || _cxphysical,
               accepted: _accepted,
+              ready: _fieldsReady,
               submitting: _submitting,
               outcomeUncertain: _outcomeUncertain,
               onCheckOrders: () => context.go('/orders'),
@@ -867,7 +893,6 @@ class _WalletSummary extends StatelessWidget {
       subtitle: 'Business wallet settlement',
       child: Column(
         children: [
-          _SummaryRow(label: 'Partner price', value: package.formattedPrice),
           _SummaryRow(label: 'Wallet balance', value: money(available)),
           _SummaryRow(
             label: 'Order total',
@@ -921,6 +946,7 @@ class _CheckoutAction extends StatelessWidget {
     required this.outcomeUncertain,
     required this.onCheckOrders,
     required this.accepted,
+    required this.ready,
     required this.submitting,
     required this.onCloseKeyboard,
     required this.onSubmit,
@@ -932,6 +958,7 @@ class _CheckoutAction extends StatelessWidget {
   final bool outcomeUncertain;
   final VoidCallback onCheckOrders;
   final bool accepted;
+  final bool ready;
   final bool submitting;
   final VoidCallback onCloseKeyboard;
   final VoidCallback onSubmit;
@@ -960,7 +987,7 @@ class _CheckoutAction extends StatelessWidget {
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF03A9F4), foregroundColor: Colors.white, elevation: 0, shadowColor: Colors.transparent, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed:
                     outcomeUncertain ? onCheckOrders :
-                    package.canPurchase && !submitting && (dedicated || accepted)
+                    package.canPurchase && !submitting && ready && (dedicated || accepted)
                     ? onSubmit : null,
                 icon: submitting
                     ? const SizedBox(
