@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'company_logo_image.dart';
 
 import '../../shared/widgets/r2w_toast.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +37,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   DashboardData? _dashboard;
   bool _loading = true;
   bool _savingPassword = false;
+  bool _uploadingLogo = false;
+  String? _uploadedLogoUrl;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
   bool _updatingBiometrics = false;
@@ -107,6 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _session = session;
       _profile = profile;
+      if (profile != null && !_uploadingLogo) _uploadedLogoUrl = null;
       _dashboard = dashboard;
       _loading = false;
     });
@@ -132,6 +137,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final code = _profile?.countryCode.trim() ?? '';
     if (number.isEmpty) return 'Not provided';
     return '$code $number'.trim();
+  }
+
+  Future<void> _uploadCompanyLogo() async {
+    if (_uploadingLogo || _loading) return;
+    setState(() => _uploadingLogo = true);
+    try {
+      final selection = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+        withData: false,
+      );
+      if (!mounted || selection == null) return;
+      final file = selection.files.single;
+      if (file.size == 0 || file.size > 3 * 1024 * 1024) {
+        throw const FormatException('Use PNG, JPG or WebP up to 3 MB.');
+      }
+      final bytes = await file.xFile.readAsBytes();
+      if (!mounted) return;
+      final url = await _profileRepository.uploadCompanyLogo(bytes, file.name);
+      if (!mounted) return;
+      setState(() => _uploadedLogoUrl = url);
+      R2WToast.success(context, 'Company logo updated.');
+    } catch (_) {
+      if (mounted) {
+        R2WToast.error(context, 'Could not upload logo. Use PNG, JPG or WebP up to 3 MB.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
+    }
+  }
+
+  Widget _companyLogo() {
+    final url = _uploadedLogoUrl ?? _profile?.companyLogoUrl ?? '';
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CompanyLogoImage(url: url, size: 80),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _uploadingLogo || _loading ? null : _uploadCompanyLogo,
+            icon: const Icon(Icons.upload_outlined),
+            label: Text(_uploadingLogo ? 'Uploading...' : 'Upload company logo'),
+          ),
+          const SizedBox(height: 6),
+          const Text('PNG, JPG or WebP • maximum 3 MB'),
+        ],
+      ),
+    );
   }
 
   Future<void> _editProfile() async {
@@ -374,6 +429,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               const SizedBox(height: 18),
+              if (parseAppRole(_profile?.role ?? _session?.role).isPartner) ...[
+                _section('Company Logo', _companyLogo()),
+                const SizedBox(height: 18),
+              ],
               _section('Personal Information', _personalInformation()),
               const SizedBox(height: 18),
               _section('Account Status', _accountStatus()),
