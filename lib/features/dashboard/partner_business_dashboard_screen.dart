@@ -15,6 +15,8 @@ import '../../shared/widgets/content_state.dart';
 import '../../shared/widgets/r2w_bottom_nav.dart';
 import '../../shared/widgets/currency_switcher_button.dart';
 import '../auth/auth_repository.dart';
+import '../profile/profile_repository.dart';
+import '../profile/company_logo_image.dart';
 import 'dashboard_data.dart';
 import 'dashboard_repository.dart';
 import 'dashboard_topup_sheet.dart';
@@ -44,6 +46,8 @@ class _PartnerBusinessDashboardScreenState
   bool _balanceVisible = true;
   String _period = '30d';
   String _displayName = '';
+  String _companyLogoUrl = '';
+  int _logoRevision = 0;
   int _requestRevision = 0;
 
   static const _periods = <(String, String)>[
@@ -62,6 +66,7 @@ class _PartnerBusinessDashboardScreenState
     WidgetsBinding.instance.addObserver(this);
     _load();
     _loadDisplayName();
+    _loadCompanyLogo();
     PushNotificationService.instance.refreshUnreadCount();
   }
 
@@ -75,6 +80,19 @@ class _PartnerBusinessDashboardScreenState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       PushNotificationService.instance.refreshUnreadCount();
+      _loadCompanyLogo();
+    }
+  }
+
+  Future<void> _loadCompanyLogo() async {
+    final revision = ++_logoRevision;
+    try {
+      final profile = await ProfileRepository().fetchProfile();
+      if (!mounted || revision != _logoRevision) return;
+      setState(() => _companyLogoUrl =
+          parseAppRole(profile.role) == widget.role ? profile.companyLogoUrl : '');
+    } catch (_) {
+      // Keep the existing branding when profile retrieval is unavailable.
     }
   }
 
@@ -122,7 +140,7 @@ class _PartnerBusinessDashboardScreenState
     setState(() => _refreshing = true);
     widget.repository.invalidateCache();
     try {
-      await _load(forceRefresh: true);
+      await Future.wait([_load(forceRefresh: true), _loadCompanyLogo()]);
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -241,9 +259,13 @@ class _PartnerBusinessDashboardScreenState
           ),
         ),
         const SizedBox(width: 6),
-        _SquareIconButton(
-          icon: Icons.person_outline_rounded,
-          onTap: () => context.push('/profile'),
+        InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () async {
+            await context.push('/profile');
+            if (mounted) await _loadCompanyLogo();
+          },
+          child: CompanyLogoImage(url: _companyLogoUrl, size: 40),
         ),
       ],
     );

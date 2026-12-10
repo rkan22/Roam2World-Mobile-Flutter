@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
 
@@ -12,12 +16,14 @@ class MobileUserProfile {
     required this.phoneNumber,
     required this.profile,
     required this.isActive,
+    this.companyName = '',
     this.createdAt,
     this.lastLogin,
   });
 
   final int id;
   final String email;
+  final String companyName;
   final String firstName;
   final String lastName;
   final String role;
@@ -27,6 +33,25 @@ class MobileUserProfile {
   final bool isActive;
   final DateTime? createdAt;
   final DateTime? lastLogin;
+
+  String get companyLogoUrl {
+    final preferences = profile['preferences'];
+    for (final value in [
+      profile['company_logo_url'],
+      preferences is Map ? preferences['company_logo_url'] : null,
+    ]) {
+      final url = safeCompanyLogoUrl(value);
+      if (url.isNotEmpty) return url;
+    }
+    return '';
+  }
+
+  static String safeCompanyLogoUrl(Object? value) {
+    final uri = Uri.tryParse(value?.toString().trim() ?? '');
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+        ? uri.toString()
+        : '';
+  }
 
   String get fullName => '$firstName $lastName'.trim();
 
@@ -43,14 +68,18 @@ class MobileUserProfile {
     return MobileUserProfile(
       id: int.tryParse('${user['id'] ?? 0}') ?? 0,
       email: (user['email'] ?? '').toString(),
+      companyName: (user['company_name'] ?? '').toString().trim(),
       firstName: (user['first_name'] ?? '').toString(),
       lastName: (user['last_name'] ?? '').toString(),
       role: (user['role'] ?? '').toString(),
       countryCode: (user['country_code'] ?? '').toString(),
       phoneNumber: (user['phone_number'] ?? '').toString(),
-      profile: user['profile'] is Map
-          ? Map<String, dynamic>.from(user['profile'] as Map)
-          : const {},
+      profile: {
+        if (user['profile'] is Map)
+          ...Map<String, dynamic>.from(user['profile'] as Map),
+        if (safeCompanyLogoUrl(user['company_logo_url']).isNotEmpty)
+          'company_logo_url': user['company_logo_url'],
+      },
       isActive: user['is_active'] != false,
       createdAt: DateTime.tryParse(
         (user['created_at'] ?? user['date_joined'] ?? '').toString(),
@@ -70,6 +99,39 @@ class ProfileRepository {
     ApiEndpoints.userProfile,
     parser: MobileUserProfile.fromResponse,
   );
+
+  Future<String> uploadCompanyLogo(Uint8List bytes, String filename) async {
+    final extension = filename.split('.').last.toLowerCase();
+    final mime = switch (extension) {
+      'png' => 'png',
+      'jpg' || 'jpeg' => 'jpeg',
+      'webp' => 'webp',
+      _ => null,
+    };
+    if (mime == null || bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
+      throw const FormatException('Use PNG, JPG or WebP up to 3 MB.');
+    }
+    return _apiClient.post<String>(
+      ApiEndpoints.uploadCompanyLogo,
+      data: FormData.fromMap({
+        'image': MultipartFile.fromBytes(
+          bytes,
+          filename: filename,
+          contentType: DioMediaType('image', mime),
+        ),
+      }),
+      parser: (response) {
+        final data = response is Map ? response['data'] : null;
+        final url = MobileUserProfile.safeCompanyLogoUrl(
+          data is Map ? data['company_logo_url'] : null,
+        );
+        if (response is! Map || response['success'] != true || url.isEmpty) {
+          throw const FormatException('Company logo upload failed.');
+        }
+        return url;
+      },
+    );
+  }
 
   Future<MobileUserProfile> updateProfile({
     String? firstName,

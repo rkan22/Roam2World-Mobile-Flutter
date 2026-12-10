@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'company_logo_image.dart';
 
 import '../../shared/widgets/r2w_toast.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +37,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   DashboardData? _dashboard;
   bool _loading = true;
   bool _savingPassword = false;
+  bool _uploadingLogo = false;
+  String? _uploadedLogoUrl;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
   bool _updatingBiometrics = false;
@@ -107,6 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _session = session;
       _profile = profile;
+      if (profile != null && !_uploadingLogo) _uploadedLogoUrl = null;
       _dashboard = dashboard;
       _loading = false;
     });
@@ -132,6 +137,148 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final code = _profile?.countryCode.trim() ?? '';
     if (number.isEmpty) return 'Not provided';
     return '$code $number'.trim();
+  }
+
+  Future<void> _uploadCompanyLogo() async {
+    if (_uploadingLogo || _loading) return;
+    setState(() => _uploadingLogo = true);
+    try {
+      final selection = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+        withData: false,
+      );
+      if (!mounted || selection == null) return;
+      final file = selection.files.single;
+      if (file.size == 0 || file.size > 3 * 1024 * 1024) {
+        throw const FormatException('Use PNG, JPG or WebP up to 3 MB.');
+      }
+      final bytes = await file.xFile.readAsBytes();
+      if (!mounted) return;
+      final url = await _profileRepository.uploadCompanyLogo(bytes, file.name);
+      if (!mounted) return;
+      setState(() => _uploadedLogoUrl = url);
+      R2WToast.success(context, 'Company logo updated.');
+    } catch (_) {
+      if (mounted) {
+        R2WToast.error(context, 'Could not upload logo. Use PNG, JPG or WebP up to 3 MB.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
+    }
+  }
+
+  Widget _companyIdentity() {
+    final url = _uploadedLogoUrl ?? _profile?.companyLogoUrl ?? '';
+    final company = _profile?.companyName.trim() ?? '';
+    final role = parseAppRole(_profile?.role ?? _session?.role);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return B2BSurface(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 88,
+            height: 88,
+            child: Stack(
+              children: [
+                const SizedBox.expand(),
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: CompanyLogoImage(url: url, size: 76),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: scheme.surface, width: 2),
+                          ),
+                          alignment: Alignment.center,
+                          child: _uploadingLogo
+                              ? SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: scheme.onPrimary,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.photo_camera_outlined,
+                                  size: 15,
+                                  color: scheme.onPrimary,
+                                ),
+                        ),
+                        Positioned.fill(
+                          child: Material(
+                            color: Colors.transparent,
+                            child: IconButton(
+                              tooltip: 'Change company logo',
+                              onPressed: _uploadingLogo || _loading
+                                  ? null
+                                  : _uploadCompanyLogo,
+                              padding: EdgeInsets.zero,
+                              icon: const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  company.isEmpty ? _fullName : company,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (company.isNotEmpty && company != _fullName) ...[
+                  const SizedBox(height: 4),
+                  Text(_fullName, style: theme.textTheme.bodySmall),
+                ],
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    role.label.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _editProfile() async {
@@ -374,6 +521,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               const SizedBox(height: 18),
+              if (parseAppRole(_profile?.role ?? _session?.role).isPartner) ...[
+                _companyIdentity(),
+                const SizedBox(height: 18),
+              ],
               _section('Personal Information', _personalInformation()),
               const SizedBox(height: 18),
               _section('Account Status', _accountStatus()),
