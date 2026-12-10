@@ -16,12 +16,14 @@ class MobileUserProfile {
     required this.phoneNumber,
     required this.profile,
     required this.isActive,
+    this.companyName = '',
     this.createdAt,
     this.lastLogin,
   });
 
   final int id;
   final String email;
+  final String companyName;
   final String firstName;
   final String lastName;
   final String role;
@@ -66,6 +68,7 @@ class MobileUserProfile {
     return MobileUserProfile(
       id: int.tryParse('${user['id'] ?? 0}') ?? 0,
       email: (user['email'] ?? '').toString(),
+      companyName: (user['company_name'] ?? '').toString().trim(),
       firstName: (user['first_name'] ?? '').toString(),
       lastName: (user['last_name'] ?? '').toString(),
       role: (user['role'] ?? '').toString(),
