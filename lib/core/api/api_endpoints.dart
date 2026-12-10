@@ -11,6 +11,7 @@ class ApiEndpoints {
   static const String passwordResetConfirm =
       '/api/v1/auth/password-reset-confirm/';
   static const String passwordChange = '/api/v1/auth/password-change/';
+  static const String uploadCompanyLogo = '/api/v1/upload/company-logo/';
   static const String userProfile = '/api/v1/auth/profile/';
   static const String updateUserProfile = '/api/v1/auth/update-profile/';
   static const String mobileDashboard = '/api/v1/mobile/dashboard/';

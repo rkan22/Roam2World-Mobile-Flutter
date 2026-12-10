@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
 
@@ -27,6 +31,19 @@ class MobileUserProfile {
   final bool isActive;
   final DateTime? createdAt;
   final DateTime? lastLogin;
+
+  String get companyLogoUrl {
+    final preferences = profile['preferences'];
+    final value = preferences is Map ? preferences['company_logo_url'] : null;
+    return safeCompanyLogoUrl(value);
+  }
+
+  static String safeCompanyLogoUrl(Object? value) {
+    final uri = Uri.tryParse(value?.toString().trim() ?? '');
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+        ? uri.toString()
+        : '';
+  }
 
   String get fullName => '$firstName $lastName'.trim();
 
@@ -70,6 +87,39 @@ class ProfileRepository {
     ApiEndpoints.userProfile,
     parser: MobileUserProfile.fromResponse,
   );
+
+  Future<String> uploadCompanyLogo(Uint8List bytes, String filename) async {
+    final extension = filename.split('.').last.toLowerCase();
+    final mime = switch (extension) {
+      'png' => 'png',
+      'jpg' || 'jpeg' => 'jpeg',
+      'webp' => 'webp',
+      _ => null,
+    };
+    if (mime == null || bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
+      throw const FormatException('Use PNG, JPG or WebP up to 3 MB.');
+    }
+    return _apiClient.post<String>(
+      ApiEndpoints.uploadCompanyLogo,
+      data: FormData.fromMap({
+        'image': MultipartFile.fromBytes(
+          bytes,
+          filename: filename,
+          contentType: DioMediaType('image', mime),
+        ),
+      }),
+      parser: (response) {
+        final data = response is Map ? response['data'] : null;
+        final url = MobileUserProfile.safeCompanyLogoUrl(
+          data is Map ? data['company_logo_url'] : null,
+        );
+        if (response is! Map || response['success'] != true || url.isEmpty) {
+          throw const FormatException('Company logo upload failed.');
+        }
+        return url;
+      },
+    );
+  }
 
   Future<MobileUserProfile> updateProfile({
     String? firstName,
