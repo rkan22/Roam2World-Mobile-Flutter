@@ -585,6 +585,8 @@ class _UsageSummary extends StatelessWidget {
     final u = usage;
     final expiry = DateTime.tryParse(u?.expiresAt ?? '');
     final deadline = DateTime.tryParse(u?.activationDeadline ?? '');
+    final multiple = (u?.packageCount ?? 0) > 1;
+    final latest = DateTime.tryParse(u?.latestPackageExpiry ?? '');
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text(u?.remaining != null
@@ -604,9 +606,16 @@ class _UsageSummary extends StatelessWidget {
       if (u?.highSpeed != null) Text('High-speed balance: ${_gb(u!.highSpeed!)}'),
       if (u?.estimatedRemaining != null && !failed && !u!.stale)
         Text('Estimated monthly balance: ${_gb(u.estimatedRemaining!)} (not supplier verified)'),
-      if (expiry != null) Text('Plan expiry: ${_date(expiry)}')
+      if (expiry != null) Text('${multiple ? 'Next package expiry' : 'Plan expiry'}: ${_date(expiry)}')
       else if (deadline != null) Text('Activation deadline: ${_date(deadline)}')
       else if (recordedExpiry != null) Text('Recorded expiry: ${_date(recordedExpiry!)}'),
+      if (multiple) ...[
+        Text('Active packages: ${u!.packageCount}'),
+        Text('Last package expiry: ${latest == null ? 'Not verified' : _date(latest)}'),
+        if (expiry != null)
+          Text('Until next expiry: ${(expiry.difference(DateTime.now()).inSeconds / 86400).ceil().clamp(0, 99999)} days'),
+        const Text('Each package has its own expiry date. Data balance may decrease as packages expire.'),
+      ],
       if (u?.observedAt != null) Text('Observed: ${u!.observedAt}'),
       if (failed || u?.stale == true) const Text('Last known data / live check unavailable'),
     ]);

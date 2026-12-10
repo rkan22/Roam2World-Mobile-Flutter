@@ -1,10 +1,11 @@
 class VerifiedUsage {
   const VerifiedUsage({this.total, this.used, this.remaining, this.highSpeed,
     this.estimatedRemaining, this.stale = false, this.monthly = false,
-    this.observedAt, this.expiresAt, this.activationDeadline});
+    this.observedAt, this.expiresAt, this.activationDeadline, this.latestPackageExpiry, this.packageCount});
   final double? total, used, remaining, highSpeed, estimatedRemaining;
   final bool stale, monthly;
-  final String? observedAt, expiresAt, activationDeadline;
+  final String? observedAt, expiresAt, activationDeadline, latestPackageExpiry;
+  final int? packageCount;
 
   static double? number(dynamic value) {
     if (value == null || value is bool || value.toString().trim().isEmpty) return null;
@@ -78,7 +79,9 @@ class VerifiedUsage {
         final t = number(v['total_gb']), u = number(v['used_gb']), r = number(v['remaining_gb']);
         if (t != null && t > 0 && u != null && r != null && (t-u-r).abs() <= .002) {
           return VerifiedUsage(total: t, used: u, remaining: r, stale: v['usage_stale'] == true,
-            observedAt: v['verified_at']?.toString(), expiresAt: v['expires_at']?.toString());
+            observedAt: v['verified_at']?.toString(), expiresAt: (v['first_package_expiry'] ?? v['expires_at'])?.toString(),
+            latestPackageExpiry: v['latest_package_expiry']?.toString(),
+            packageCount: v['package_count'] is int ? v['package_count'] as int : null);
         }
         return null;
       }
@@ -94,30 +97,35 @@ class VerifiedUsage {
       final seen = <String>{};
       final now = DateTime.now();
       double total = 0, used = 0, remaining = 0;
-      DateTime? earliest;
+      DateTime? earliest, latest;
+      int count = 0;
       for (final plan in plans) {
         final id = (plan['id'] ?? '').toString().trim();
         if (plans.length > 1 && (id.isEmpty || !seen.add(id))) return null;
-        final entries = (plan['consumptionSummary'] as List).whereType<Map>()
-          .where((e) => e['consumptionType'] == 'DATA' && e['unit'] == 'BYTE').toList();
-        if (entries.length != 1) return null;
-        final e = entries.single;
-        final t = number(e['totalAmount']), r = number(e['remainingAmount']), u = number(e['consumedAmount']);
-        if (t == null || t <= 0 || r == null || r > t ||
-            (u != null && (u > t || (t-u-r).abs() > 1048576))) {
-          return null;
-        }
         final expiry = DateTime.tryParse((plan['expirationDate'] ?? '').toString());
         final activation = DateTime.tryParse((plan['activationDate'] ?? '').toString());
         if (plans.length > 1 && (expiry == null || activation == null)) return null;
         if ((expiry != null && !expiry.isAfter(now)) || (activation != null && activation.isAfter(now))) continue;
-        total += t; remaining += r; used += u ?? (t-r);
-        if (expiry != null && expiry.year < 2090 && (earliest == null || expiry.isBefore(earliest))) earliest = expiry;
+        final entries = (plan['consumptionSummary'] as List).whereType<Map>()
+          .where((e) => e['consumptionType'] == 'DATA').toList();
+        if (entries.isEmpty) return null;
+        for (final e in entries) {
+          if (e['unit'] != 'BYTE') return null;
+          final t = number(e['totalAmount']), r = number(e['remainingAmount']), u = number(e['consumedAmount']);
+          if (t == null || t <= 0 || r == null || r > t ||
+              (u != null && (u > t || (t-u-r).abs() > 1048576))) return null;
+          total += t; remaining += r; used += u ?? (t-r);
+        }
+        count++;
+        if (expiry != null && expiry.year < 2090) {
+          if (earliest == null || expiry.isBefore(earliest)) earliest = expiry;
+          if (latest == null || expiry.isAfter(latest)) latest = expiry;
+        }
       }
       if (total <= 0) return null;
       const gib = 1073741824;
       return VerifiedUsage(total: total/gib, used: used/gib, remaining: remaining/gib,
-        observedAt: source['queriedAt']?.toString(), expiresAt: earliest?.toIso8601String());
+        observedAt: source['queriedAt']?.toString(), expiresAt: earliest?.toIso8601String(), latestPackageExpiry: latest?.toIso8601String(), packageCount: count);
     }
     return null;
   }
