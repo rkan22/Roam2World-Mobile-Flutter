@@ -191,26 +191,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Positioned(
                   right: 0,
                   bottom: 0,
-                  child: Material(
-                    color: scheme.primary,
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Change company logo',
-                      onPressed: _uploadingLogo || _loading
-                          ? null
-                          : _uploadCompanyLogo,
-                      color: scheme.onPrimary,
-                      disabledColor: scheme.onPrimary,
-                      icon: _uploadingLogo
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: scheme.onPrimary,
-                              ),
-                            )
-                          : const Icon(Icons.photo_camera_outlined, size: 19),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: scheme.surface, width: 2),
+                          ),
+                          alignment: Alignment.center,
+                          child: _uploadingLogo
+                              ? SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: scheme.onPrimary,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.photo_camera_outlined,
+                                  size: 15,
+                                  color: scheme.onPrimary,
+                                ),
+                        ),
+                        Positioned.fill(
+                          child: Material(
+                            color: Colors.transparent,
+                            child: IconButton(
+                              tooltip: 'Change company logo',
+                              onPressed: _uploadingLogo || _loading
+                                  ? null
+                                  : _uploadCompanyLogo,
+                              padding: EdgeInsets.zero,
+                              icon: const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
