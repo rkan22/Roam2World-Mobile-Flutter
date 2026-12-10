@@ -168,22 +168,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Widget _companyLogo() {
+  Widget _companyIdentity() {
     final url = _uploadedLogoUrl ?? _profile?.companyLogoUrl ?? '';
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final company = _profile?.companyName.trim() ?? '';
+    final role = parseAppRole(_profile?.role ?? _session?.role);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return B2BSurface(
+      padding: const EdgeInsets.all(16),
+      child: Row(
         children: [
-          CompanyLogoImage(url: url, size: 80),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _uploadingLogo || _loading ? null : _uploadCompanyLogo,
-            icon: const Icon(Icons.upload_outlined),
-            label: Text(_uploadingLogo ? 'Uploading...' : 'Upload company logo'),
+          SizedBox(
+            width: 88,
+            height: 88,
+            child: Stack(
+              children: [
+                const SizedBox.expand(),
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: CompanyLogoImage(url: url, size: 76),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Material(
+                    color: scheme.primary,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Change company logo',
+                      onPressed: _uploadingLogo || _loading
+                          ? null
+                          : _uploadCompanyLogo,
+                      color: scheme.onPrimary,
+                      disabledColor: scheme.onPrimary,
+                      icon: _uploadingLogo
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: scheme.onPrimary,
+                              ),
+                            )
+                          : const Icon(Icons.photo_camera_outlined, size: 19),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          const Text('PNG, JPG or WebP • maximum 3 MB'),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  company.isEmpty ? _fullName : company,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (company.isNotEmpty && company != _fullName) ...[
+                  const SizedBox(height: 4),
+                  Text(_fullName, style: theme.textTheme.bodySmall),
+                ],
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    role.label.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -430,7 +498,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
               if (parseAppRole(_profile?.role ?? _session?.role).isPartner) ...[
-                _section('Company Logo', _companyLogo()),
+                _companyIdentity(),
                 const SizedBox(height: 18),
               ],
               _section('Personal Information', _personalInformation()),
