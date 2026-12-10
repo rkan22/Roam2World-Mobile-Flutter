@@ -76,6 +76,8 @@ class ApiClient {
 
             request.extra['retried_after_refresh'] = true;
             request.headers['Authorization'] = 'Bearer $accessToken';
+            final body = request.data;
+            if (body is FormData) request.data = body.clone();
             final response = await _dio.fetch<dynamic>(request);
             handler.resolve(response);
           } catch (_) {
