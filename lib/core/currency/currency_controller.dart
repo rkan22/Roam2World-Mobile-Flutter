@@ -11,8 +11,8 @@ class CurrencyController extends ChangeNotifier {
   static const supportedCurrencies = ['EUR', 'USD', 'TRY'];
   static const _preferenceKey = 'display_currency';
   final ApiClient _api = ApiClient();
-  String _selectedCurrency = 'USD';
-  double _usdToEurRate = 0.85;
+  String _selectedCurrency = 'EUR';
+  double _usdToEurRate = double.nan;
   double? _usdToTryRate;
   bool _hasVerifiedRate = false;
   bool _initialized = false;
@@ -85,7 +85,7 @@ class CurrencyController extends ChangeNotifier {
 
   double? _usdRate(String currency) => switch (currency) {
     'USD' => 1.0,
-    'EUR' => _usdToEurRate,
+    'EUR' => _hasVerifiedRate ? _usdToEurRate : null,
     'TRY' => _usdToTryRate,
     _ => null,
   };
@@ -129,9 +129,7 @@ class CurrencyController extends ChangeNotifier {
       symbol: symbol,
       decimalDigits: 2,
     ).format(converted);
-    final approximate = source != _selectedCurrency &&
-        (source == 'EUR' || _selectedCurrency == 'EUR') && !_hasVerifiedRate;
-    return approximate ? '≈$formatted' : formatted;
+    return formatted;
   }
 
   double? _extractRate(dynamic response, String target) {
