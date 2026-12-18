@@ -1,7 +1,15 @@
+import 'package:roam2world_mobile_flutter/core/currency/display_currency_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/features/esims/esim_catalog.dart';
 
 void main() {
+  setUp(() {
+    DisplayCurrencyController.selected.value = DisplayCurrency.usd;
+  });
+  tearDown(() {
+    DisplayCurrencyController.selected.value = DisplayCurrency.eur;
+  });
+
   test('parses mobile eSIM list response', () {
     final catalog = EsimCatalog.fromResponse({
       'success': true,
