@@ -14,24 +14,21 @@ class DisplayCurrencyController {
   static const _storageKey = 'display_currency';
   static const _storage = FlutterSecureStorage();
   static final ValueNotifier<DisplayCurrency> selected =
-      ValueNotifier<DisplayCurrency>(DisplayCurrency.usd);
+      ValueNotifier<DisplayCurrency>(DisplayCurrency.eur);
 
-  // EUR received for one USD. Accounting and checkout remain USD.
+  // EUR received for one USD. Display only; the price source remains unchanged.
   static double? _usdToEur;
 
   static Future<void> initialize({ApiClient? apiClient}) async {
     try {
       final stored = await _storage.read(key: _storageKey);
-      selected.value = stored == 'EUR'
-          ? DisplayCurrency.eur
-          : DisplayCurrency.usd;
+      selected.value = stored == 'USD'
+          ? DisplayCurrency.usd
+          : DisplayCurrency.eur;
     } catch (_) {
-      selected.value = DisplayCurrency.usd;
+      selected.value = DisplayCurrency.eur;
     }
     await refreshRate(apiClient: apiClient);
-    if (selected.value == DisplayCurrency.eur && !hasEurRate) {
-      selected.value = DisplayCurrency.usd;
-    }
   }
 
   static Future<void> refreshRate({ApiClient? apiClient}) async {
@@ -47,7 +44,7 @@ class DisplayCurrencyController {
           return double.tryParse('${data['exchange_rate']}') ?? 0;
         },
       );
-      if (rate > 0) _usdToEur = rate;
+      if (rate.isFinite && rate > 0) _usdToEur = rate;
     } catch (_) {
       // USD remains available if the display-only rate endpoint is offline.
     }
@@ -56,7 +53,6 @@ class DisplayCurrencyController {
   static bool get hasEurRate => (_usdToEur ?? 0) > 0;
 
   static void setCurrency(DisplayCurrency value) {
-    if (value == DisplayCurrency.eur && !hasEurRate) return;
     selected.value = value;
     unawaited(_persist(value));
   }
@@ -70,10 +66,16 @@ class DisplayCurrencyController {
   static String code(DisplayCurrency value) =>
       value == DisplayCurrency.eur ? 'EUR' : 'USD';
 
-  static String formatUsd(num amount) {
-    final useEur = selected.value == DisplayCurrency.eur && hasEurRate;
-    final converted = useEur ? amount * _usdToEur! : amount;
-    final symbol = useEur ? '€' : r'$';
+  static String formatUsd(num amount) => formatMoney(amount, currency: 'USD');
+
+  static String formatMoney(num amount, {required String currency}) {
+    final source = currency.trim().toUpperCase();
+    final target = code(selected.value);
+    if (!amount.isFinite || !const ['EUR', 'USD'].contains(source)) return '—';
+    if (source != target && !hasEurRate) return '—';
+    final converted = source == target ? amount :
+        target == 'EUR' ? amount * _usdToEur! : amount / _usdToEur!;
+    final symbol = target == 'EUR' ? '€' : r'$';
     return '$symbol${NumberFormat('#,##0.00', 'en_US').format(converted)}';
   }
 }
