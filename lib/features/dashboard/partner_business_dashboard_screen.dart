@@ -19,6 +19,7 @@ import '../profile/profile_repository.dart';
 import 'dashboard_data.dart';
 import 'dashboard_repository.dart';
 import 'dashboard_topup_sheet.dart';
+import 'widgets/balance_alert_card.dart';
 
 class PartnerBusinessDashboardScreen extends StatefulWidget {
   const PartnerBusinessDashboardScreen({
@@ -43,6 +44,7 @@ class _PartnerBusinessDashboardScreenState
   bool _loading = true;
   bool _refreshing = false;
   bool _balanceVisible = true;
+  (double, String)? _dismissedBalance;
   String _period = '30d';
   String _displayName = '';
   String _companyLogoUrl = ''; 
@@ -121,6 +123,9 @@ class _PartnerBusinessDashboardScreenState
       );
       if (!mounted || revision != _requestRevision) return;
       setState(() {
+        if (_data?.balance != data.balance || _data?.currency != data.currency) {
+          _dismissedBalance = null;
+        }
         _data = data;
         _error = null;
       });
@@ -365,47 +370,16 @@ class _PartnerBusinessDashboardScreenState
   );
 
   bool _isLowBalance(DashboardData data) =>
-      data.balance <= (_isDealer ? 5 : 20);
+      _dismissedBalance != (data.balance, data.currency) &&
+      BalanceAlertCard.isLow(data.balance, data.currency, _isDealer);
 
-  Widget _lowBalanceBanner(DashboardData data) => Container(
-    padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(
-      color: AppColors.warningSoft,
-      borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: AppColors.warning.withValues(alpha: .3)),
-    ),
-    child: Row(
-      children: [
-        const Icon(
-          Icons.account_balance_wallet_outlined,
-          color: AppColors.warning,
-          size: 20,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Low balance',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _isDealer
-                    ? 'Request balance before the next customer order.'
-                    : 'Add funds to keep dealer and customer orders moving.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        TextButton(
-          onPressed: () => context.push('/finance'),
-          child: Text(_isDealer ? 'Request' : 'Open'),
-        ),
-      ],
-    ),
+  Widget _lowBalanceBanner(DashboardData data) => BalanceAlertCard(
+    balance: data.balance,
+    currency: data.currency,
+    isDealer: _isDealer,
+    hideBalance: !_balanceVisible,
+    onDismiss: () => setState(() => _dismissedBalance = (data.balance, data.currency)),
+    onAction: () => context.push('/finance'),
   );
 
   Widget _operationsCard(DashboardData data) {
