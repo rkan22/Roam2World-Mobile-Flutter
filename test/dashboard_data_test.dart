@@ -88,7 +88,20 @@ void main() {
 
     expect(data.role, 'dealer');
     expect(data.balance, 44.1);
-    expect(data.currency, 'USD');
+    expect(data.currency, isEmpty);
+  });
+
+  test('dealer wallet currency follows explicit accounting evidence', () {
+    for (final currency in ['EUR', 'USD']) {
+      final data = DashboardData.fromResponse({
+        'data': {
+          'role': 'dealer',
+          'wallet': {'balance': '44.10', 'currency': currency},
+        },
+      });
+      expect(data.currency, currency);
+      expect(data.balance, 44.1);
+    }
   });
 
   test('simplifies provider package names in recent orders like web', () {
