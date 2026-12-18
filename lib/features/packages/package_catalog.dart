@@ -391,7 +391,7 @@ class MobilePackage {
 
   bool get isPriceAvailable => isPriceVisible && price > 0;
   String get formattedPrice => isPriceAvailable
-      ? DisplayCurrencyController.formatUsd(price)
+      ? DisplayCurrencyController.formatMoney(price, currency: currency)
       : 'Contact Admin';
 
   num? get dataGb => num.tryParse(
