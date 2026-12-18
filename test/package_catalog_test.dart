@@ -1,7 +1,15 @@
+import 'package:roam2world_mobile_flutter/core/currency/display_currency_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:roam2world_mobile_flutter/features/packages/package_catalog.dart';
 
 void main() {
+  setUp(() {
+    DisplayCurrencyController.selected.value = DisplayCurrency.usd;
+  });
+  tearDown(() {
+    DisplayCurrencyController.selected.value = DisplayCurrency.eur;
+  });
+
   test('parses mobile package catalog response', () {
     final catalog = PackageCatalog.fromResponse({
       'success': true,
