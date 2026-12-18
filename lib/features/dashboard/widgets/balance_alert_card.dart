@@ -134,7 +134,31 @@ class BalanceAlertCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (isDealer) Center(child: Text('From your reseller', style: label)),
+                        if (isDealer) Center(child: Text('From your reseller', style: label))
+                        else if (currency.trim().toUpperCase() == 'EUR') ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            children: [
+                              for (final mark in const [
+                                ('assets/images/dashboard/payment_revolut.png', 'Revolut Pay'),
+                                ('assets/images/dashboard/payment_stripe.png', 'Stripe'),
+                              ])
+                                Container(
+                                  width: 80, height: 30,
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Image.asset(mark.$1, semanticLabel: mark.$2,
+                                    fit: BoxFit.contain),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

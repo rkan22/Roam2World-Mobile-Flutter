@@ -12,6 +12,7 @@ import '../../design_system/components/b2b_metric_card.dart';
 import '../../design_system/components/b2b_surface.dart';
 import '../../design_system/tokens/b2b_tokens.dart';
 import '../../shared/widgets/content_state.dart';
+import '../dashboard/dashboard_topup_sheet.dart';
 import 'wallet_data.dart';
 import 'wallet_repository.dart';
 import 'wallet_request.dart';
@@ -330,6 +331,12 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Future<void> _showTopUpRequest(WalletData wallet) async {
     if (!wallet.canRequestTopUp) return;
+    if (wallet.role == 'reseller' && wallet.currency == 'EUR' && !_showingStaleData) {
+      final submitted = await showDashboardTopUpSheet(context,
+        currency: wallet.currency, repository: _repository, allowEurCheckout: true);
+      if (submitted == true && mounted) await _load(forceRefresh: true);
+      return;
+    }
     final amountController = TextEditingController();
     final noteController = TextEditingController();
     final formKey = GlobalKey<FormState>();

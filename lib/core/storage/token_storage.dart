@@ -68,6 +68,16 @@ class TokenStorage {
   Future<void> clearPendingActivation(String scope) =>
       _storage.delete(key: 'pending_activation_$scope');
 
+  // Per-account checkout references are retained through app restarts.
+  Future<String?> readPendingWalletCheckout(String scope) =>
+      _storage.read(key: 'pending_wallet_checkout_$scope');
+
+  Future<void> savePendingWalletCheckout(String scope, String value) =>
+      _storage.write(key: 'pending_wallet_checkout_$scope', value: value);
+
+  Future<void> clearPendingWalletCheckout(String scope) =>
+      _storage.delete(key: 'pending_wallet_checkout_$scope');
+
   Future<void> clear() async {
     await Future.wait([
       _storage.delete(key: _accessTokenKey),

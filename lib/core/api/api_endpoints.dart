@@ -127,6 +127,11 @@ class ApiEndpoints {
   static String mobileVodafoneRenewalOptions(Object esimId) =>
       '/api/v1/mobile/airhub/vodafone/$esimId/renewal-options/';
   static const String mobileWallet = '/api/v1/mobile/wallet/';
+  static const String eurRevolutWalletCheckout = '/api/v1/revolut/checkout/balance-topup/';
+  static const String eurRevolutWalletVerify = '/api/v1/revolut/verify-balance-topup/';
+  static const String eurStripeWalletCheckout = '/api/v1/stripe/checkout/balance-topup/';
+  static const String eurStripeWalletVerify = '/api/v1/stripe/verify-payment-success/';
+  static const String eurStripeWalletStatus = '/api/v1/stripe/retrieve-checkout-session/';
   static const String mobileWalletRequests = '/api/v1/mobile/wallet/requests/';
   static const String mobileTransactions = '/api/v1/mobile/transactions/';
   static const String providerAllocations = '/api/v1/credits/my-allocations/';
