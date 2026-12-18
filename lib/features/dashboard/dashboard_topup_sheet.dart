@@ -3,13 +3,20 @@ import 'package:flutter/material.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../wallet/wallet_repository.dart';
+import '../wallet/widgets/eur_wallet_checkout_sheet.dart';
 
 Future<bool?> showDashboardTopUpSheet(
   BuildContext context, {
   required String currency,
   WalletRepository? repository,
-}) {
-  if (!const ['EUR', 'USD'].contains(currency.trim().toUpperCase())) return Future.value(false);
+  bool allowEurCheckout = false,
+}) async {
+  if (!const ['EUR', 'USD'].contains(currency.trim().toUpperCase())) return false;
+  if (allowEurCheckout && currency.trim().toUpperCase() == 'EUR') {
+    final result = await showEurWalletCheckoutSheet(context);
+    if (result == EurFundingResult.completed) return true;
+    if (result != EurFundingResult.manual || !context.mounted) return false;
+  }
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,

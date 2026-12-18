@@ -162,7 +162,8 @@ class _PartnerBusinessDashboardScreenState
   Future<void> _openTopUp(String currency) async {
     final submitted = await showDashboardTopUpSheet(
       context,
-      currency: currency.trim().isEmpty ? 'USD' : currency,
+      currency: currency,
+      allowEurCheckout: !_isDealer,
     );
     if (submitted == true && mounted) {
       await _refreshDashboard();
@@ -379,7 +380,13 @@ class _PartnerBusinessDashboardScreenState
     isDealer: _isDealer,
     hideBalance: !_balanceVisible,
     onDismiss: () => setState(() => _dismissedBalance = (data.balance, data.currency)),
-    onAction: () => context.push('/finance'),
+    onAction: () {
+      if (_isDealer) {
+        context.push('/finance');
+      } else {
+        _openTopUp(data.currency);
+      }
+    },
   );
 
   Widget _operationsCard(DashboardData data) {
