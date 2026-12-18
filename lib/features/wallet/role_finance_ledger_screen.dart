@@ -181,7 +181,7 @@ class _RoleFinanceLedgerScreenState extends State<RoleFinanceLedgerScreen> {
       final value = double.tryParse(
         _allocationControllers[key]?.text.trim() ?? '',
       );
-      if (value == null || value < 0) return null;
+      if (value == null || !value.isFinite || value < 0 || !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(_allocationControllers[key]?.text.trim() ?? '')) return null;
       values[key] = value;
     }
     return values;
@@ -190,7 +190,7 @@ class _RoleFinanceLedgerScreenState extends State<RoleFinanceLedgerScreen> {
   Future<void> _saveAllocations() async {
     final wallet = _wallet;
     final values = _currentAllocations();
-    if (wallet == null || values == null) {
+    if (wallet == null || values == null || !wallet.currencyVerified || _allocation?.currency != wallet.currency) {
       _message('Enter valid provider allocation amounts.');
       return;
     }
@@ -204,7 +204,7 @@ class _RoleFinanceLedgerScreenState extends State<RoleFinanceLedgerScreen> {
 
     setState(() => _savingAllocation = true);
     try {
-      final saved = await _repository.saveProviderAllocations(values);
+      final saved = await _repository.saveProviderAllocations(values, currency: wallet.currency);
       if (!mounted) return;
       _syncAllocationControllers(saved);
       setState(() => _allocation = saved);
@@ -221,7 +221,7 @@ class _RoleFinanceLedgerScreenState extends State<RoleFinanceLedgerScreen> {
 
   Future<void> _showTopUpRequest() async {
     final wallet = _wallet;
-    if (wallet == null) return;
+    if (wallet == null || !wallet.canRequestTopUp) return;
 
     final submitted = await showDashboardTopUpSheet(
       context,
