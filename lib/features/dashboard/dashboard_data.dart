@@ -242,7 +242,7 @@ class DashboardData {
       role: data['role']?.toString() ?? '',
       balance: _toDouble(balanceValue),
       currency:
-          _first([wallet['currency'], data['currency']])?.toString() ?? 'USD',
+          _first([wallet['currency'], data['currency']])?.toString() ?? '',
       todaySales: _toDouble(
         _first([
           data['today_sales'],
@@ -328,7 +328,7 @@ class DashboardData {
       role: 'Admin',
       adminRevenue: AdminRevenue.fromJson(kpis['revenue']),
       balance: 0,
-      currency: data['currency']?.toString() ?? 'USD',
+      currency: data['currency']?.toString() ?? '',
       todaySales: 0,
       monthlySales: AdminRevenue.fromJson(kpis['revenue']).scalar ?? 0,
       totalEsimCount: _toInt(kpis['active_esims']),
