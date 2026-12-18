@@ -9,6 +9,7 @@ Future<bool?> showDashboardTopUpSheet(
   required String currency,
   WalletRepository? repository,
 }) {
+  if (!const ['EUR', 'USD'].contains(currency.trim().toUpperCase())) return Future.value(false);
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -59,7 +60,7 @@ class _DashboardTopUpSheetState extends State<_DashboardTopUpSheet> {
 
   Future<void> _submit() async {
     final amount = _amount;
-    if (amount == null || amount <= 0) {
+    if (amount == null || !amount.isFinite || amount <= 0) {
       setState(() => _error = 'Enter a valid top-up amount.');
       return;
     }
@@ -94,9 +95,7 @@ class _DashboardTopUpSheetState extends State<_DashboardTopUpSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final currency = widget.currency.trim().isEmpty
-        ? 'USD'
-        : widget.currency.trim().toUpperCase();
+    final currency = widget.currency.trim().toUpperCase();
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Container(
