@@ -80,11 +80,12 @@ class WalletRepository {
   }
 
   Future<ProviderAllocationData> saveProviderAllocations(
-    Map<String, double> allocations,
+    Map<String, double> allocations, {String? currency}
   ) {
     return _apiClient.put<ProviderAllocationData>(
       ApiEndpoints.providerAllocations,
       data: {
+        if (currency != null) 'currency': currency,
         'allocations': allocations.map(
           (key, value) => MapEntry(key, value.toStringAsFixed(2)),
         ),
@@ -199,9 +200,11 @@ class ProviderAllocationData {
   const ProviderAllocationData({
     required this.walletBalance,
     required this.allocations,
+    this.currency = '',
   });
 
   final double walletBalance;
+  final String currency;
   final Map<String, double> allocations;
 
   double get allocated =>
@@ -218,6 +221,7 @@ class ProviderAllocationData {
         ? Map<String, dynamic>.from(data['allocations'] as Map)
         : const <String, dynamic>{};
     return ProviderAllocationData(
+      currency: data['currency']?.toString().trim().toUpperCase() ?? '',
       walletBalance: double.tryParse('${data['wallet_balance'] ?? 0}') ?? 0,
       allocations: raw.map(
         (key, value) => MapEntry(key, double.tryParse('$value') ?? 0),
