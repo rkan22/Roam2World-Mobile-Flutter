@@ -6,7 +6,7 @@ void main() {
     test('uses the deployed Roam2World backend by default', () {
       expect(
         AppEnvironment.apiBaseUrl,
-        'https://roam2world-panels-backend.onrender.com',
+        'https://api.roam2world.com',
       );
     });
 
