@@ -160,9 +160,10 @@ class _PartnerBusinessDashboardScreenState
   }
 
   Future<void> _openTopUp(String currency) async {
+    if (!const ['EUR', 'USD'].contains(currency)) return;
     final submitted = await showDashboardTopUpSheet(
       context,
-      currency: currency.trim().isEmpty ? 'USD' : currency,
+      currency: currency,
     );
     if (submitted == true && mounted) {
       await _refreshDashboard();
@@ -383,9 +384,7 @@ class _PartnerBusinessDashboardScreenState
   );
 
   Widget _operationsCard(DashboardData data) {
-    final currency = data.currency.trim().isEmpty
-        ? 'USD'
-        : data.currency.trim().toUpperCase();
+    final currency = data.currency.trim().toUpperCase();
     final balance = _balanceVisible
         ? _money(data.balance, currency)
         : '••••••••';
@@ -490,7 +489,9 @@ class _PartnerBusinessDashboardScreenState
               SizedBox(
                 height: 32,
                 child: FilledButton(
-                  onPressed: () => _openTopUp(currency),
+                  onPressed: const ['EUR', 'USD'].contains(currency)
+                      ? () => _openTopUp(currency)
+                      : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF03A9F4),
                     foregroundColor: Colors.white,
@@ -652,11 +653,11 @@ class _PartnerBusinessDashboardScreenState
         AppColors.primarySoft,
       ),
       _MetricData(
-        'Gross Profit',
+        'Order Spread',
         data.pricedOrders == 0 ? '—' : _money(data.grossProfit, data.currency),
         data.pricedOrders < data.successfulOrders
             ? 'Partial pricing coverage'
-            : 'Reported gross profit',
+            : 'Booked price vs supplier cost',
         Icons.percent_rounded,
         AppColors.primary,
         AppColors.primarySoft,
@@ -898,7 +899,7 @@ class _PartnerBusinessDashboardScreenState
             )
           else
             for (var i = 0; i < orders.length; i++) ...[
-              _orderRow(orders[i], data.currency),
+              _orderRow(orders[i]),
               if (i != orders.length - 1)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
@@ -911,7 +912,7 @@ class _PartnerBusinessDashboardScreenState
     );
   }
 
-  Widget _orderRow(DashboardOrderSummary order, String currency) {
+  Widget _orderRow(DashboardOrderSummary order) {
     final theme = Theme.of(context);
     final status = order.status.trim().isEmpty ? 'processing' : order.status;
     final lower = status.toLowerCase();
@@ -974,7 +975,7 @@ class _PartnerBusinessDashboardScreenState
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _money(order.totalAmount, currency),
+                order.recordedAmount,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurface,
                   fontWeight: FontWeight.w900,
@@ -1014,6 +1015,9 @@ class _PartnerBusinessDashboardScreenState
 
   String _money(double value, String currency) {
     final normalized = currency.trim().toUpperCase();
+    if (!value.isFinite || !const ['EUR', 'USD', 'TRY', 'GBP'].contains(normalized)) {
+      return '—';
+    }
     if (CurrencyController.supportedCurrencies.contains(normalized)) {
       return CurrencyController.instance.format(value, fromCurrency: normalized);
     }

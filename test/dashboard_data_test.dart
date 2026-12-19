@@ -1,7 +1,43 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:roam2world_mobile_flutter/features/dealer_performance/dealer_performance_repository.dart';
+import 'package:roam2world_mobile_flutter/features/orders/order_history.dart';
 import 'package:roam2world_mobile_flutter/features/dashboard/dashboard_data.dart';
 
 void main() {
+  test('dealer report never adds USD, pending or conflicting amounts to EUR', () {
+    MobileOrderSummary row(String currency, String status, String evidence) =>
+        MobileOrderSummary.fromJson({
+          'total_amount': '12.50',
+          'currency': currency,
+          'status': status,
+          'currency_status': evidence,
+        });
+    final performance = DealerPerformanceData(orders: [
+      row('EUR', 'completed', 'verified'),
+      row('USD', 'completed', 'verified'),
+      row('EUR', 'pending', 'verified'),
+      row('EUR', 'completed', 'conflict'),
+    ]);
+    expect(performance.revenueFor('EUR'), 12.5);
+    expect(performance.revenueFor('USD'), 12.5);
+    expect(performance.averageFor('EUR'), 12.5);
+  });
+
+  test('recent order uses its recorded currency, not the EUR wallet', () {
+    final usd = DashboardOrderSummary.fromJson({
+      'total_amount': '12.50',
+      'currency': 'USD',
+      'currency_status': 'verified',
+    });
+    final conflict = DashboardOrderSummary.fromJson({
+      'total_amount': '12.50',
+      'currency': 'EUR',
+      'currency_status': 'conflict',
+    });
+    expect(usd.recordedAmount, 'USD 12.50');
+    expect(conflict.recordedAmount, '—');
+  });
+
   test('parses reseller dashboard response', () {
     final data = DashboardData.fromResponse({
       'success': true,

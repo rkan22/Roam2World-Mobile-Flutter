@@ -83,10 +83,12 @@ class DashboardRepository {
         ApiEndpoints.mobileWallet,
         parser: WalletData.fromResponse,
       );
-      result = result.copyWith(
-        balance: wallet.currentAmount,
-        currency: wallet.currency,
-      );
+      // Dashboard amounts belong to its recorded accounting currency.
+      // Do not relabel sales with a newly fetched wallet's different unit.
+      if (wallet.currency == dashboard.currency &&
+          const ['EUR', 'USD'].contains(wallet.currency)) {
+        result = result.copyWith(balance: wallet.currentAmount);
+      }
     } catch (_) {}
 
     try {
@@ -94,32 +96,9 @@ class DashboardRepository {
         ApiEndpoints.mobileOrders,
         parser: OrderHistory.fromResponse,
       );
-      final successfulOrders = history.orders
-          .where((order) {
-            final status = order.status.toLowerCase();
-            return status != 'failed' &&
-                status != 'cancelled' &&
-                status != 'canceled' &&
-                status != 'refunded';
-          })
-          .toList(growable: false);
-      final now = DateTime.now();
-      final todaySales = successfulOrders
-          .where((order) {
-            final createdAt = order.createdAt?.toLocal();
-            return createdAt != null &&
-                createdAt.year == now.year &&
-                createdAt.month == now.month &&
-                createdAt.day == now.day;
-          })
-          .fold<double>(0, (sum, order) => sum + order.amount);
-      final totalSales = successfulOrders.fold<double>(
-        0,
-        (sum, order) => sum + order.amount,
-      );
+      // Server period totals are authoritative, including a genuine zero.
+      // A paginated order history is never a substitute for a sales report.
       result = result.copyWith(
-        todaySales: result.todaySales == 0 ? todaySales : null,
-        monthlySales: result.monthlySales == 0 ? totalSales : null,
         recentOrders: history.orders
             .take(5)
             .map(
@@ -130,6 +109,8 @@ class DashboardRepository {
                 status: order.status,
                 totalAmount: order.amount,
                 createdAt: order.createdAt,
+                currency: order.currency,
+                currencyVerified: order.hasVerifiedAmount,
               ),
             )
             .toList(growable: false),
