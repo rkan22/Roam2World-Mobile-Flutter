@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../orders/order_history.dart';
 import '../orders/orders_repository.dart';
+import 'dealer_performance_repository.dart';
 
 class DealerPerformanceScreen extends StatefulWidget {
   const DealerPerformanceScreen({super.key});
@@ -18,6 +19,7 @@ class _DealerPerformanceScreenState extends State<DealerPerformanceScreen> {
   List<MobileOrderSummary> _orders = const [];
   bool _loading = true;
   String? _error;
+  String _currency = 'EUR';
 
   @override
   void initState() {
@@ -47,17 +49,16 @@ class _DealerPerformanceScreenState extends State<DealerPerformanceScreen> {
 
   bool _completed(MobileOrderSummary order) {
     final status = order.status.toLowerCase();
-    return status == 'completed' || status == 'success';
+    return const ['completed', 'activated', 'delivered'].contains(status);
   }
 
   @override
   Widget build(BuildContext context) {
     final completed = _orders.where(_completed).toList(growable: false);
-    final revenue = completed.fold<double>(
-      0,
-      (sum, order) => sum + order.amount,
-    );
-    final average = completed.isEmpty ? 0 : revenue / completed.length;
+    final performance = DealerPerformanceData(orders: _orders);
+    final sales = performance.verifiedSales(_currency);
+    final revenue = performance.revenueFor(_currency);
+    final average = performance.averageFor(_currency);
     final successRate = _orders.isEmpty
         ? 0
         : completed.length / _orders.length * 100;
@@ -86,6 +87,17 @@ class _DealerPerformanceScreenState extends State<DealerPerformanceScreen> {
             else if (_error != null && _orders.isEmpty)
               _ErrorCard(message: _error!, onRetry: _load)
             else ...[
+              const Text('Loaded orders only · verified recorded currency'),
+              DropdownButton<String>(
+                value: _currency,
+                items: const [
+                  DropdownMenuItem(value: 'EUR', child: Text('EUR accounting')),
+                  DropdownMenuItem(value: 'USD', child: Text('USD history')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _currency = value);
+                },
+              ),
               GridView.count(
                 crossAxisCount: MediaQuery.sizeOf(context).width > 700 ? 4 : 2,
                 shrinkWrap: true,
@@ -106,9 +118,9 @@ class _DealerPerformanceScreenState extends State<DealerPerformanceScreen> {
                   ),
                   _Metric(
                     label: 'Revenue',
-                    value: completed.isEmpty
+                    value: sales.isEmpty
                         ? '—'
-                        : '${completed.first.currency} ${revenue.toStringAsFixed(2)}',
+                        : '$_currency ${revenue.toStringAsFixed(2)}',
                     icon: Icons.payments,
                   ),
                   _Metric(
@@ -121,9 +133,9 @@ class _DealerPerformanceScreenState extends State<DealerPerformanceScreen> {
               const SizedBox(height: 12),
               _Metric(
                 label: 'Average completed order',
-                value: completed.isEmpty
+                value: sales.isEmpty
                     ? '—'
-                    : '${completed.first.currency} ${average.toStringAsFixed(2)}',
+                    : '$_currency ${average.toStringAsFixed(2)}',
                 icon: Icons.calculate,
               ),
               const SizedBox(height: 24),
