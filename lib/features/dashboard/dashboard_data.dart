@@ -1,4 +1,5 @@
 import '../../shared/formatters/order_package_name_formatter.dart';
+import 'partner_profit_data.dart';
 
 class DashboardSalesTrendPoint {
   const DashboardSalesTrendPoint({required this.label, required this.value});
@@ -84,6 +85,7 @@ class DashboardData {
     required this.expiredEsimCount,
     required this.recentOrders,
     this.adminRevenue,
+    this.partnerProfit = const PartnerProfitData(),
     this.salesTrend = const [],
     this.period = '30d',
     this.grossProfit = 0,
@@ -109,6 +111,7 @@ class DashboardData {
   });
 
   final AdminRevenue? adminRevenue;
+  final PartnerProfitData partnerProfit;
   final String role;
   final double balance;
   final String currency;
@@ -176,6 +179,7 @@ class DashboardData {
     return DashboardData(
       role: role,
       adminRevenue: adminRevenue,
+      partnerProfit: partnerProfit,
       balance: balance ?? this.balance,
       currency: currency ?? this.currency,
       todaySales: todaySales ?? this.todaySales,
@@ -246,11 +250,26 @@ class DashboardData {
       sales['monthly_sales'],
     ]);
 
+    final role = data['role']?.toString().trim().toLowerCase() ?? '';
+    final currency =
+        _first([wallet['currency'], data['currency']])?.toString() ?? '';
+    // A mismatch cannot establish the booked order currency. Subscription
+    // settlement is independently recorded in EUR by the backend.
+    final orderCurrency = data['currency']?.toString().trim().toUpperCase() ?? '';
+    final walletCurrency = wallet['currency']?.toString().trim().toUpperCase();
+    final partnerProfit = PartnerProfitData.fromSales(
+      sales: sales,
+      role: role,
+      currency: walletCurrency == null || walletCurrency == orderCurrency
+          ? orderCurrency
+          : '',
+    );
+
     return DashboardData(
-      role: data['role']?.toString() ?? '',
+      role: role,
       balance: _toDouble(balanceValue),
-      currency:
-          _first([wallet['currency'], data['currency']])?.toString() ?? '',
+      currency: currency,
+      partnerProfit: partnerProfit,
       todaySales: _toDouble(
         _first([
           data['today_sales'],
@@ -308,8 +327,10 @@ class DashboardData {
         ]),
       ),
       period: data['period']?.toString() ?? '30d',
-      grossProfit: _toDouble(sales['gross_profit']),
-      grossMarginPercent: _toDouble(sales['gross_margin_percent']),
+      // Legacy numeric properties remain for compatibility; partner UI uses
+      // the nullable evidence above, never a default-zero supplier spread.
+      grossProfit: partnerProfit.gross ?? 0,
+      grossMarginPercent: partnerProfit.grossMarginPercent ?? 0,
       successfulOrders: _toInt(sales['successful_orders']),
       pricedOrders: _toInt(sales['priced_orders']),
       totalOrders: _toInt(ordersMap['total']),
