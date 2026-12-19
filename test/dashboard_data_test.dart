@@ -252,4 +252,107 @@ void main() {
     expect(data.availableBlankSims, 147);
     expect(data.recentOrders.single.id, 917);
   });
+  DashboardData partner(String role, Map<String, dynamic> sales, {
+    String currency = 'EUR',
+    String? walletCurrency,
+  }) => DashboardData.fromResponse({
+    'success': true,
+    'data': {
+      'role': role,
+      'currency': currency,
+      'wallet': {'currency': walletCurrency ?? currency, 'balance': '100'},
+      'sales': sales,
+    },
+  });
+
+  test('legacy supplier spread cannot be shown as partner profit', () {
+    for (final role in ['reseller', 'dealer']) {
+      final data = partner(role, {
+        'gross_profit': '50.00',
+        'gross_margin_percent': '40.00',
+        'priced_orders': 1,
+        'reviewed_subscription_net_profit_eur': '10.00',
+        'reviewed_subscription_count': 1,
+      });
+      expect(data.partnerProfit.gross, isNull);
+      expect(data.partnerProfit.netEur, isNull);
+      expect(data.grossProfit, 0);
+      expect(data.partnerProfit.matchesRole(role), isFalse);
+    }
+  });
+
+  test('reseller own booked margin and reviewed EUR subscription net stay separate', () {
+    final data = partner('reseller', {
+      'profit_basis': 'own_booked_dealer_sales',
+      'gross_profit': '2.00',
+      'gross_margin_percent': '7.14',
+      'priced_orders': 1,
+      'eligible_profit_orders': 1,
+      'reviewed_subscription_net_profit_eur': '6.00',
+      'reviewed_subscription_count': 1,
+    }, currency: 'USD');
+    expect(data.partnerProfit.gross, 2);
+    expect(data.partnerProfit.grossCurrency, 'USD');
+    expect(data.partnerProfit.netEur, 6);
+    expect(data.partnerProfit.partial, isFalse);
+    expect(data.partnerProfit.matchesRole('dealer'), isFalse);
+    expect(data.copyWith(balance: 20).partnerProfit.netEur, 6);
+    expect(data.copyWith(balance: 20).partnerProfit.gross, 2);
+  });
+
+  test('dealer retail margin is unavailable, not another partner margin', () {
+    final data = partner('dealer', {
+      'profit_basis': 'retail_sale_evidence_unavailable',
+      'gross_profit': '25.00',
+      'priced_orders': 1,
+      'eligible_profit_orders': 1,
+      'reviewed_subscription_count': 1,
+      'reviewed_subscription_net_profit_eur': '3.00',
+    });
+    expect(data.partnerProfit.gross, isNull);
+    expect(data.partnerProfit.grossMarginPercent, isNull);
+    expect(data.partnerProfit.netEur, 3);
+    expect(data.partnerProfit.grossDetail, 'Retail sale evidence unavailable');
+    final mismatch = partner('dealer', {
+      'profit_basis': 'own_booked_dealer_sales',
+      'gross_profit': '25.00',
+      'priced_orders': 1,
+      'eligible_profit_orders': 1,
+    });
+    expect(mismatch.partnerProfit.gross, isNull);
+    expect(mismatch.partnerProfit.matchesRole('dealer'), isFalse);
+  });
+
+  test('partial negative booked margin is preserved, absent settlement stays null', () {
+    final data = partner('reseller', {
+      'profit_basis': 'own_booked_dealer_sales',
+      'gross_profit': '-2.00',
+      'priced_orders': 1,
+      'eligible_profit_orders': 2,
+      'reviewed_subscription_count': 0,
+      'reviewed_subscription_net_profit_eur': '0.00',
+    });
+    expect(data.partnerProfit.gross, -2);
+    expect(data.partnerProfit.partial, isTrue);
+    expect(data.partnerProfit.netEur, isNull);
+  });
+
+  test('verified zero is different from missing and currency conflict', () {
+    final sales = {
+      'profit_basis': 'own_booked_dealer_sales',
+      'gross_profit': '0.00',
+      'priced_orders': 1,
+      'eligible_profit_orders': 1,
+      'reviewed_subscription_count': 1,
+      'reviewed_subscription_net_profit_eur': '0.00',
+    };
+    expect(partner('reseller', sales).partnerProfit.gross, 0);
+    expect(partner('reseller', sales).partnerProfit.netEur, 0);
+    final conflict = partner('reseller', sales, walletCurrency: 'USD');
+    expect(conflict.partnerProfit.gross, isNull);
+    expect(conflict.partnerProfit.netEur, 0);
+    expect(partner('reseller', {...sales, 'gross_profit': 'NaN'}).partnerProfit.gross, isNull);
+    expect(partner('reseller', {...sales, 'reviewed_subscription_count': null}).partnerProfit.netEur, isNull);
+  });
+
 }

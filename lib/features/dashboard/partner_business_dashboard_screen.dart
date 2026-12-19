@@ -18,6 +18,7 @@ import '../auth/auth_repository.dart';
 import '../profile/profile_repository.dart';
 import 'dashboard_data.dart';
 import 'dashboard_repository.dart';
+import 'partner_profit_data.dart';
 import 'dashboard_topup_sheet.dart';
 import 'widgets/balance_alert_card.dart';
 
@@ -627,6 +628,9 @@ class _PartnerBusinessDashboardScreenState
 
   Widget _kpiGrid(DashboardData data) {
     final theme = Theme.of(context);
+    final profit = data.partnerProfit.matchesRole(widget.role.name)
+        ? data.partnerProfit
+        : const PartnerProfitData();
     final items = <_MetricData>[
       _MetricData(
         'Total Orders',
@@ -653,12 +657,18 @@ class _PartnerBusinessDashboardScreenState
         AppColors.primarySoft,
       ),
       _MetricData(
-        'Order Spread',
-        data.pricedOrders == 0 ? '—' : _money(data.grossProfit, data.currency),
-        data.pricedOrders < data.successfulOrders
-            ? 'Partial pricing coverage'
-            : 'Booked price vs supplier cost',
+        'My Gross Profit',
+        profit.gross == null ? '—' : _money(profit.gross!, profit.grossCurrency),
+        profit.grossDetail,
         Icons.percent_rounded,
+        AppColors.primary,
+        AppColors.primarySoft,
+      ),
+      _MetricData(
+        'My Net Profit',
+        profit.netEur == null ? '—' : _money(profit.netEur!, 'EUR'),
+        profit.netDetail,
+        Icons.account_balance_wallet_outlined,
         AppColors.primary,
         AppColors.primarySoft,
       ),
@@ -694,11 +704,12 @@ class _PartnerBusinessDashboardScreenState
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
-              final columns =
-                  constraints.maxWidth < 250 ||
-                      MediaQuery.textScalerOf(context).scale(12) > 16
+              final largeText = MediaQuery.textScalerOf(context).scale(12) > 16;
+              final columns = constraints.maxWidth < 250 || largeText
                   ? 1
-                  : 2;
+                  : constraints.maxWidth >= 1000
+                      ? 5
+                      : 2;
               final width =
                   (constraints.maxWidth - (columns - 1) * 8) / columns;
               return Wrap(
@@ -707,7 +718,9 @@ class _PartnerBusinessDashboardScreenState
                 children: [
                   for (final metric in items)
                     SizedBox(
-                      width: width,
+                      width: columns == 2 && metric.label == 'Revenue'
+                          ? constraints.maxWidth
+                          : width,
                       height: MediaQuery.textScalerOf(context).scale(12) > 14
                           ? null
                           : 80,
@@ -767,15 +780,26 @@ class _PartnerBusinessDashboardScreenState
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: AnimatedMetricValue(
-                    value: metric.value,
-                    maxLines: 1,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 19,
-                      letterSpacing: -.4,
-                    ),
-                  ),
+                  child: metric.label == 'My Gross Profit' ||
+                          metric.label == 'My Net Profit'
+                      ? Text(
+                          metric.value,
+                          maxLines: 1,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 19,
+                            letterSpacing: -.4,
+                          ),
+                        )
+                      : AnimatedMetricValue(
+                          value: metric.value,
+                          maxLines: 1,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 19,
+                            letterSpacing: -.4,
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 3),
                 Text(
