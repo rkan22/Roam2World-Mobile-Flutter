@@ -22,7 +22,8 @@ class PartnerProfitData {
   final String basis;
 
   bool get partial =>
-      gross != null && pricedOrders! < eligibleOrders!;
+      gross != null && pricedOrders != null && eligibleOrders != null &&
+      pricedOrders! < eligibleOrders!;
 
   bool matchesRole(String role) =>
       (role == 'reseller' && basis == 'own_booked_dealer_sales') ||
