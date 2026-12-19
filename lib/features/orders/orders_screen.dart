@@ -255,18 +255,20 @@ class _OrdersHeader extends StatelessWidget {
 }
 
 String _orderTotals(List<MobileOrderSummary> orders) {
-  final fx = CurrencyController.instance;
-  var total = 0.0;
+  final cents = <String, int>{};
   for (final order in orders) {
-    final converted = fx.conversionOrNull(order.amount, fromCurrency: order.currency);
-    if (converted == null) return '—';
-    total += converted;
+    if (!order.hasVerifiedAmount) continue;
+    cents.update(
+      order.currency,
+      (value) => value + (order.amount * 100).round(),
+      ifAbsent: () => (order.amount * 100).round(),
+    );
   }
-  final formatted = fx.format(total, fromCurrency: fx.selectedCurrency);
-  final approximate = !fx.hasVerifiedRate && orders.any((order) =>
-      order.currency.toUpperCase() != fx.selectedCurrency &&
-      (order.currency.toUpperCase() == 'EUR' || fx.selectedCurrency == 'EUR'));
-  return approximate ? '≈$formatted' : formatted;
+  if (cents.isEmpty) return '—';
+  return ['EUR', 'USD', 'TRY', 'GBP']
+      .where(cents.containsKey)
+      .map((code) => '$code ${(cents[code]! / 100).toStringAsFixed(2)}')
+      .join(' · ');
 }
 
 class _OrdersSummary extends StatelessWidget {
@@ -375,7 +377,12 @@ class _OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    CurrencyController.instance.format(order.amount, fromCurrency: order.currency),
+                    order.hasVerifiedAmount
+                        ? CurrencyController.instance.format(
+                            order.amount,
+                            fromCurrency: order.currency,
+                          )
+                        : '—',
                     style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: B2BSpacing.xs),

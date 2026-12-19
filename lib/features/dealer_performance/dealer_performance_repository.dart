@@ -8,14 +8,32 @@ class DealerPerformanceData {
   int get totalOrders => orders.length;
   int get completedOrders => orders.where((order) {
     final status = order.status.toLowerCase();
-    return status == 'completed' || status == 'success';
+    return const ['completed', 'activated', 'delivered'].contains(status);
   }).length;
-  double get completedRevenue => orders
-      .where((order) {
-        final status = order.status.toLowerCase();
-        return status == 'completed' || status == 'success';
-      })
-      .fold<double>(0, (sum, order) => sum + order.amount);
+  List<MobileOrderSummary> verifiedSales(String currency) => orders.where(
+    (order) => order.hasVerifiedAmount &&
+        order.currency == currency &&
+        const ['completed', 'activated', 'delivered'].contains(
+          order.status.toLowerCase(),
+        ),
+  ).toList(growable: false);
+
+  double revenueFor(String currency) => verifiedSales(currency).fold<int>(
+    0,
+    (sum, order) => sum + (order.amount * 100).round(),
+  ) / 100;
+
+  double averageFor(String currency) {
+    final sales = verifiedSales(currency);
+    return sales.isEmpty ? 0 : revenueFor(currency) / sales.length;
+  }
+
+  double get completedRevenue {
+    final currencies = orders.where((order) => order.hasVerifiedAmount)
+        .map((order) => order.currency).toSet();
+    return currencies.length == 1 ? revenueFor(currencies.single) : double.nan;
+  }
+
   double get successRate =>
       totalOrders == 0 ? 0 : completedOrders / totalOrders * 100;
   double get averageCompletedOrder =>

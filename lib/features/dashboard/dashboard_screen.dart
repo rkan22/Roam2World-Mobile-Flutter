@@ -121,7 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onAction: () => context.go('/orders'),
           ),
           const SizedBox(height: B2BSpacing.md),
-          _RecentOrders(orders: data.recentOrders, currency: data.currency),
+          _RecentOrders(orders: data.recentOrders),
         ],
       ),
     );
@@ -558,10 +558,9 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _RecentOrders extends StatelessWidget {
-  const _RecentOrders({required this.orders, required this.currency});
+  const _RecentOrders({required this.orders});
 
   final List<DashboardOrderSummary> orders;
-  final String currency;
 
   @override
   Widget build(BuildContext context) {
@@ -611,7 +610,7 @@ class _RecentOrders extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '$currency ${orders[index].totalAmount.toStringAsFixed(2)}',
+                    orders[index].recordedAmount,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 3),

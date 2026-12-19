@@ -44,6 +44,14 @@ class DashboardOrderSummary {
   final String currency;
   final bool currencyVerified;
 
+  String get recordedAmount =>
+      currencyVerified &&
+          _moneyCurrencies.contains(currency) &&
+          totalAmount.isFinite &&
+          totalAmount >= 0
+      ? '$currency ${totalAmount.toStringAsFixed(2)}'
+      : '—';
+
   factory DashboardOrderSummary.fromJson(Map<String, dynamic> json) {
     return DashboardOrderSummary(
       id: int.tryParse(json['id']?.toString() ?? ''),
@@ -293,6 +301,7 @@ class DashboardData {
         _first([
           sales['series'],
           sales['trend'],
+          data['chart'],
           data['sales_series'],
           data['revenue_series'],
           data['revenue_history'],
