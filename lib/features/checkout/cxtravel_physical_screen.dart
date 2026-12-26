@@ -14,7 +14,7 @@ const cxtravelPhysicalSkus = {
 class CxtravelPhysicalScreen extends StatefulWidget {
   const CxtravelPhysicalScreen({super.key, required this.package, required this.clientId});
   final MobilePackage package;
-  final int clientId;
+  final int? clientId;
   @override
   State<CxtravelPhysicalScreen> createState() => _CxtravelPhysicalScreenState();
 }
@@ -53,7 +53,7 @@ class _CxtravelPhysicalScreenState extends State<CxtravelPhysicalScreen> {
     final iccid = _iccid.text.trim();
     final date = _date;
     if (p.provider != 'cxtravel' || p.packageType != 'simcard' ||
-        !cxtravelPhysicalSkus.containsKey(p.id) || !p.canPurchase || client <= 0 ||
+        !cxtravelPhysicalSkus.containsKey(p.id) || !p.canPurchase || (client != null && client <= 0) ||
         !RegExp(r'^[0-9]{18,22}$').hasMatch(iccid) || date == null ||
         _day(date).compareTo(_day(DateTime.now())) < 0) {
       setState(() => _error = 'Check ICCID and activation date.');
@@ -85,14 +85,14 @@ class _CxtravelPhysicalScreenState extends State<CxtravelPhysicalScreen> {
         'inventory_id': id, 'client_id': client, 'package_id': p.id,
         'activation_date': _day(date),
       });
-      final usd = quote['wallet_quote_usd'];
+      final amount = quote['expected_eur'];
       final eur = double.tryParse('${quote['price_eur']}');
       if (quote['inventory_id'] != id || quote['customer_id'] != client ||
           quote['package_id'] != p.id || quote['activation_date'] != _day(date) ||
           quote['wallet_debited'] != false || quote['order_created'] != false ||
-          usd is! String || !RegExp(r'^[0-9]+\.[0-9]{2}$').hasMatch(usd) ||
-          double.parse(usd) <= 0 || !double.parse(usd).isFinite ||
-          eur == null || !eur.isFinite || p.currency != 'EUR' || (eur - p.price).abs() >= .005) {
+          amount is! String || !RegExp(r'^[0-9]+\.[0-9]{2}$').hasMatch(amount) ||
+          double.parse(amount) <= 0 || !double.parse(amount).isFinite ||
+          quote['currency'] != 'EUR' || eur == null || !eur.isFinite || (double.parse(amount) - eur).abs() >= .005 || p.currency != 'EUR' || (eur - p.price).abs() >= .005) {
         throw StateError('Quote identity or price changed');
       }
       _quote = quote;
@@ -104,8 +104,7 @@ class _CxtravelPhysicalScreenState extends State<CxtravelPhysicalScreen> {
     }
   }
   bool get _released => _quote?['checkout_enabled'] == true &&
-      _quote?['supplier_cost_certified'] == true && _quote?['wallet_sufficient'] == true &&
-      _quote?['allocation_sufficient'] == true;
+      _quote?['currency'] == 'EUR' && _quote?['wallet_sufficient'] == true;
   Future<void> _pay() async {
     if (_busy || _attempted || !_released || _scope == null) return;
     final q = _quote!;
@@ -116,7 +115,7 @@ class _CxtravelPhysicalScreenState extends State<CxtravelPhysicalScreen> {
       final result = await _post('checkout/', {
         'inventory_id': q['inventory_id'], 'client_id': widget.clientId,
         'package_id': widget.package.id, 'activation_date': q['activation_date'],
-        'expected_usd': q['wallet_quote_usd'], 'request_id': _reference, 'confirm': true,
+        'currency': 'EUR', 'expected_eur': q['expected_eur'], 'request_id': _reference, 'confirm': true,
       });
       final order = result['order_id'];
       if (order is! int || order <= 0 || result['activation_confirmed'] != false ||
@@ -151,7 +150,7 @@ class _CxtravelPhysicalScreenState extends State<CxtravelPhysicalScreen> {
         icon: const Icon(Icons.calendar_today),
         label: Text(_date == null ? 'Activation date' : _day(_date!))),
       if (_quote != null) ...[
-        Text('Verified wallet charge: USD ${_quote!['wallet_quote_usd']}'),
+        Text('Verified wallet charge: EUR ${_quote!['expected_eur']}'),
         Text('Price: EUR ${_quote!['price_eur']}'),
       ],
       if (_reference != null) Text('Reference: $_reference'),
