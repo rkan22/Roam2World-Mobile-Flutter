@@ -111,10 +111,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_currentStep == 1) {
       if (!(_formKey.currentState?.validate() ?? false)) return;
-      if (_registeredCheckout && (_customer == null || (!_masorange && !_cxphysical && _paymentMethod == null))) return;
+      if (_registeredCheckout && ((!_cxphysical && _customer == null) || (!_masorange && !_cxphysical && _paymentMethod == null))) return;
       if (_cxphysical) {
         if (!widget.package.canPurchase) return;
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CxtravelPhysicalScreen(package: widget.package, clientId: _customer!.id!)));
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CxtravelPhysicalScreen(package: widget.package, clientId: _customer?.id)));
         return;
       }
       if (_masorange) {
@@ -293,15 +293,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 if (item.id != null && item.id! > 0 && item.isActive != false) item.id!: item,
             }.values.toList();
             return DropdownButtonFormField<int>(
-              initialValue: _customer?.id,
+              initialValue: _customer?.id ?? (_cxphysical ? 0 : null),
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Registered customer'),
+              decoration: InputDecoration(labelText: _cxphysical ? 'Registered customer (optional)' : 'Registered customer'),
               items: [
+                if (_cxphysical) const DropdownMenuItem<int>(value: 0, child: Text('No registered customer')),
                 for (final item in customers)
                   DropdownMenuItem(value: item.id, child: Text(item.name,
                     overflow: TextOverflow.ellipsis)),
               ],
               onChanged: _submitting ? null : (id) => setState(() {
+                if (_cxphysical && (id == null || id == 0)) {
+                  _customer = null;
+                  _firstNameController.clear();
+                  _lastNameController.clear();
+                  _phoneController.clear();
+                  return;
+                }
                 _customer = customers.firstWhere((item) => item.id == id);
                 _firstNameController.text = _customer!.name;
                 _lastNameController.clear();
@@ -313,7 +321,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _simNumberController.clear();
                 }
               }),
-              validator: (value) => value == null ? 'Select a registered customer' : null,
+              validator: (value) => !_cxphysical && value == null ? 'Select a registered customer' : null,
             );
           },
         ),
