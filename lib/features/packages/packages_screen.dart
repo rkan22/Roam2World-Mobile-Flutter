@@ -1,3 +1,4 @@
+import 'widgets/cxtravel_v2_review.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -315,6 +316,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 const SizedBox(height: 14),
               ],
               _catalogTitle(),
+              if (const [AppRole.admin, AppRole.reseller, AppRole.dealer].contains(_role))
+                CXTravelV2Review(key: ValueKey(_role), role: _role),
               const SizedBox(height: 12),
               CatalogFilterToolbar(
                 searchController: _searchController,
